@@ -31,6 +31,10 @@ Falhas: nenhuma faixa fica parada. Verificar a falhar ou revisor a recusar → c
 der, marcar **[BLOQUEADA: motivo]** e seguir para a próxima. A faixa A, a cada execução, reativa as faixas B e C que estejam
 paradas com trabalho na fila e tenta resolver as tarefas [BLOQUEADA: …].
 
+Limpeza (faixa A, uma vez por dia): apaga branches claude/* já entregues; arquiva entradas antigas da PASSAGEM (fica com
+as 15 mais recentes) e da secção Feito em docs/agentes/arquivo/; tira do Git ficheiros que o .gitignore já exclui ou que
+entraram por engano (atalhos, caches, logs). Nunca apaga código, testes, docs de paridade, dados nem histórico do Git.
+
 ## Feito
 - [x] T3 (substituída: a réplica mantém o armazenamento síncrono; ver T4) Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
 - [x] T4 (sessão principal) Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DB_URL`/`TURSO_DB_AUTH` (nomes já criados na Vercel, só em produção); filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
