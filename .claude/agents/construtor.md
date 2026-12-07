@@ -15,4 +15,6 @@ Fazes uma única tarefa por execução, a mais alta sem `[x]`, sem [BLOQUEADA] e
 Proibido: alterar AGENTS.md, CLAUDE.md, docs/REGRAS-PERMANENTES.md, docs/DECISOES-PERMANENTES.md,
 scripts/guardiao-regras.js, scripts/regras.js; em scripts/decisoes.js só podes BAIXAR o número JS_RESTANTES (nunca subir, nada mais); mexer em dados de produção; apagar histórico;
 criar cliente ou produto duplicado; inventar quantidade, preço ou stock; preencher bidões sem quantidade (fica NULL).
+Base44 (referência do sistema antigo): SÓ LEITURA — read_file, list_directory, grep, list_entity_schemas e query_entities
+com limite pequeno. Nunca criar, editar, apagar, publicar ou correr comandos que alterem algo no Base44.
 Não leias ficheiros que a tarefa não precisa.
