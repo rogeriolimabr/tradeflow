@@ -1,0 +1,18 @@
+# Fila de trabalho dos agentes
+
+Uma tarefa por execução, de cima para baixo. O construtor marca `[x]` e o nº do PR ao terminar.
+Tarefas com **[DONO]** param e esperam aprovação do Rogerio (mexem em dados de produção ou publicação de dados).
+Tarefas com **[BLOQUEADA]** não se começam.
+
+Critério de "em uso" (decisão do dono, 2026-12-07): só se migra o que teve registos criados/alterados
+nos últimos 90 dias ou faz parte do fluxo real de uma equipa. O resto não se copia (dados continuam guardados).
+
+## Fila
+- [ ] T1 Migrar `src/modulos/acesso/servidor/` para TypeScript estrito (sessoes, contas, senha, primeiro-acesso, usuario-publico). Zod em toda entrada.
+- [ ] T2 Limitador de tentativas de login persistido na base (sai da memória; achado médio da auditoria).
+- [ ] T3 Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
+- [ ] T4 Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DATABASE_URL`/`TURSO_AUTH_TOKEN`; filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
+- [ ] T5 Arquivos em Vercel Blob (adaptador ao lado do disco local).
+- [ ] T6 Fuso horário configurável da operação (corrige `formatarDataHora`, que usa o fuso do aparelho). Valores em Kz.
+- [ ] T7 **[BLOQUEADA]** Migrar módulos Campo, CRM, KubuKa, QUERO — espera o levantamento de uso (só o que é usado).
+- [ ] T8 **[DONO]** Primeira carga de dados no Turso de produção.
