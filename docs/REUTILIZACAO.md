@@ -52,3 +52,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 - Usado: `@tursodatabase/serverless` (autorizado) só como transporte HTTP. A réplica é nossa e pequena
   (`src/nucleo/servidor/replica.ts`): mantém o SQLite local com todas as regras da base e o resto do código síncrono.
 - Se o dono autorizar `@libsql/client`, a réplica pode passar a usar a sincronização oficial do Turso.
+
+## T13 · Check diário (ficha por visita)
+- Procurado: pacotes de checklist/auditoria de loja em GitHub/npm; nenhum cobre as regras do CheckDiario (loja fechada, ficha de papel, relógio, gerente). Reutilizado o que já existe no repositório: `definirRecurso`, `escopoDoColaborador`, `fixarColaborador`, padrões de reabastecimentos/vencimentos. Nada novo instalado.
