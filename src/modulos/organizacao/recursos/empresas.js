@@ -29,6 +29,7 @@ export const empresas = definirRecurso({
     { nome: 'cor_primaria', rotulo: 'Cor da marca', tipo: 'cor', secao: 'Operação' },
     { nome: 'horas_esperadas_dia', rotulo: 'Horas esperadas por dia', tipo: 'numero', min: 1, max: 24, padrao: 8, secao: 'Operação' },
     { nome: 'tolerancia_checkin_min', rotulo: 'Tolerância de check-in (min)', tipo: 'inteiro', min: 0, max: 240, padrao: 15, secao: 'Operação' },
+    { nome: 'vendas_catalogo_obrigatorio', rotulo: 'Vendas só com produtos do catálogo', tipo: 'booleano', secao: 'Operação', apenasAdmin: true },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
   ],
   unicos: [['nome'], ['nif']],
