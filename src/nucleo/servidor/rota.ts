@@ -1,6 +1,8 @@
 // Envolve os Route Handlers do Next.js: autenticação (fornecida por um módulo), CSRF e erros.
 import type { Servicos, Usuario } from '../tipos.ts';
-import { contexto } from './contexto.ts';
+import { contextoPronto, type Pronto } from './contexto.ts';
+import { Replica } from './replica.ts';
+import type { Escrita } from './store-sqlite.ts';
 import { ErroHttp, ehErroHttp } from './http.ts';
 import { RECURSOS } from '../registro.ts';
 import { origemDaApp } from './origens.ts';
@@ -72,9 +74,7 @@ export function rota(
   fn: (ctx: ContextoAutenticado) => Resposta | Response | Promise<Resposta | Response>,
   { publica = false, limite = 1_000_000 }: { publica?: boolean; limite?: number } = {},
 ): Handler {
-  return async (request, info) => {
-    const servicos = contexto();
-    const url = new URL(request.url);
+  async function atender(request: Request, info: InfoRota, url: URL, servicos: Servicos): Promise<Response> {
     try {
       if (request.method !== 'GET' && request.method !== 'HEAD') conferirOrigem(request);
       const { usuario, token } = servicos.autenticacao.resolver(request, { publica, caminho: url.pathname });
@@ -94,6 +94,29 @@ export function rota(
       console.error(`[erro ${ref}] ${request.method} ${url.pathname}:`, e);
       return json({ erro: `Erro interno (ref. ${ref}). O detalhe ficou no terminal.` }, 500);
     }
+  }
+
+  return async (request, info) => {
+    const url = new URL(request.url);
+    let pronto: Pronto;
+    try {
+      pronto = await contextoPronto();
+      await pronto.replica?.puxar(); // com Turso: traz o que outras instâncias gravaram
+    } catch (e) {
+      console.error(`[base] ${request.method} ${url.pathname}:`, e);
+      return json({ erro: 'Base de dados indisponível. Tente de novo em instantes.' }, 503);
+    }
+    const escritas: Escrita[] = [];
+    const resposta = await Replica.noPedido(escritas, () => atender(request, info, url, pronto.servicos));
+    if (pronto.replica) {
+      try {
+        await pronto.replica.empurrar(escritas);
+      } catch (e) {
+        console.error(`[base] envio ao Turso falhou em ${request.method} ${url.pathname}:`, e);
+        return json({ erro: 'Não foi possível gravar na base central: nada foi guardado. Tente de novo.' }, 503);
+      }
+    }
+    return resposta;
   };
 }
 

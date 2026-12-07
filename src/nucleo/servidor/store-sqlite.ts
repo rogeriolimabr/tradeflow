@@ -76,6 +76,24 @@ export interface OpcoesPagina {
   deslocamento?: number;
 }
 
+/**
+ * Uma escrita feita na base local, guardada para ser repetida noutra base (réplica Turso, D11).
+ * `id` null = escrita que não identifica um registo (ex.: SQL direto): a coleção inteira é relida.
+ */
+export interface Escrita {
+  sql: string;
+  args: SQLInputValue[];
+  tabela: string;
+  id: string | null;
+}
+
+const ESCRITA_SQL = /^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+["`]?([a-z_][a-z0-9_]*)/i;
+
+/** Nome da tabela escrita por um SQL de escrita, ou null se o SQL não escreve. */
+export function tabelaEscrita(sql: string): string | null {
+  return ESCRITA_SQL.exec(sql)?.[1]?.toLowerCase() ?? null;
+}
+
 const SEM_BOOLEANOS = (): ReadonlySet<string> => new Set<string>();
 
 /** Converte um valor da aplicação no que o SQLite guarda. */
@@ -105,6 +123,10 @@ export class StoreSqlite {
   private readonly tocadas = new Set<string>();
   private readonly dir: string | null;
   private base: BaseSqlite | null = null;
+  /** Recebe cada escrita confirmada (fora de transação, ou no COMMIT). Sem ouvinte, nada é guardado. */
+  private ouvinte: ((e: Escrita) => void) | null = null;
+  private suspenso = 0;
+  private readonly daTransacao: Escrita[] = [];
 
   constructor(arquivo: string, { esquemaDir, semCache = new Set<string>(), booleanos = SEM_BOOLEANOS, json = {} }: OpcoesStore) {
     this.arquivo = arquivo;
@@ -123,7 +145,7 @@ export class StoreSqlite {
 
   abrir(colecoes: readonly string[]): this {
     if (this.dir) fs.mkdirSync(this.dir, { recursive: true });
-    this.base = new ClasseSqlite(this.arquivo);
+    this.base = this.comCaptura(new ClasseSqlite(this.arquivo));
     this.db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
     if (this.arquivo !== ':memory:') this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
     this.aplicarEsquema();
@@ -136,8 +158,85 @@ export class StoreSqlite {
     return this;
   }
 
+  /** Liga (ou desliga com null) quem recebe as escritas confirmadas. */
+  aoEscrever(fn: ((e: Escrita) => void) | null): void {
+    this.ouvinte = fn;
+  }
+
+  /** Corre fn sem registar escritas (cópias vindas da réplica, esquema). */
+  semRegisto<T>(fn: () => T): T {
+    this.suspenso++;
+    try {
+      return fn();
+    } finally {
+      this.suspenso--;
+    }
+  }
+
+  private registar(e: Escrita): void {
+    if (!this.ouvinte || this.suspenso) return;
+    if (this.emTransacao) this.daTransacao.push(e);
+    else this.ouvinte(e);
+  }
+
+  /** SQL de escrita feito diretamente em `db` (módulos) também fica registado, sem id (relê a coleção). */
+  private comCaptura(base: BaseSqlite): BaseSqlite {
+    const preparar = base.prepare.bind(base);
+    base.prepare = ((sql: string) => {
+      const st = preparar(sql);
+      const tabela = tabelaEscrita(sql);
+      if (!tabela) return st;
+      const correr = st.run.bind(st);
+      st.run = ((...args: SQLInputValue[]) => {
+        const r = correr(...args);
+        if (args.some((a) => a !== null && typeof a === 'object' && !ArrayBuffer.isView(a))) {
+          throw new Error('Escritas com parâmetros nomeados não são suportadas na réplica: use parâmetros posicionais (?).');
+        }
+        if (!this.diretoDoStore) this.registar({ sql, args, tabela, id: null });
+        return r;
+      }) as typeof st.run;
+      return st;
+    }) as typeof base.prepare;
+    return base;
+  }
+
+  /** Verdadeiro enquanto o próprio store escreve (ele regista a escrita com o id certo). */
+  private diretoDoStore = false;
+
+  private escreverDoStore<T>(fn: () => T): T {
+    this.diretoDoStore = true;
+    try {
+      return fn();
+    } finally {
+      this.diretoDoStore = false;
+    }
+  }
+
+  /** Relê do disco a cópia em memória destas coleções (depois de a réplica as atualizar). */
+  recarregarColecoes(nomes: Iterable<string>): void {
+    for (const nome of nomes) if (this.cache.has(nome)) this.recarregar(nome);
+  }
+
+  /** Tabelas de dados da base (sem as de controlo), pela ordem do esquema. */
+  tabelasDeDados(): string[] {
+    return this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('esquema_versoes', 'tf_alteracoes') ORDER BY rowid")
+      .all().map((l) => String(l.name));
+  }
+
+  /** Ficheiros de esquema, por ordem: [nome, conteúdo, sha256]. */
+  ficheirosEsquema(): [string, string, string][] {
+    return fs.readdirSync(this.esquemaDir).filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort().map((f) => {
+      const sql = fs.readFileSync(path.join(this.esquemaDir, f), 'utf8');
+      return [f, sql, sha(sql)];
+    });
+  }
+
   /** Aplica, por ordem, os ficheiros de esquema ainda não aplicados. Recusa ficheiros alterados depois de aplicados. */
   aplicarEsquema(): void {
+    this.semRegisto(() => this.aplicarEsquemaLocal());
+  }
+
+  private aplicarEsquemaLocal(): void {
     this.db.exec('CREATE TABLE IF NOT EXISTS esquema_versoes (arquivo TEXT PRIMARY KEY, sha256 TEXT NOT NULL, aplicado_em TEXT NOT NULL)');
     const aplicados = new Map(this.db.prepare('SELECT arquivo, sha256 FROM esquema_versoes').all().map((r) => [String(r.arquivo), String(r.sha256)]));
     const arquivos = fs.readdirSync(this.esquemaDir).filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort();
@@ -276,7 +375,9 @@ export class StoreSqlite {
     const { nomes, valores } = this.paraLinha(nome, r);
     this.marcar(nome);
     // sql-seguro: nomes de colunas vêm do esquema (paraLinha recusa colunas inexistentes); valores com '?'
-    this.db.prepare(`INSERT INTO ${this.ident(nome)} (${nomes.join(', ')}) VALUES (${nomes.map(() => '?').join(', ')})`).run(...valores);
+    const sqlIns = `INSERT INTO ${this.ident(nome)} (${nomes.join(', ')}) VALUES (${nomes.map(() => '?').join(', ')})`;
+    this.escreverDoStore(() => this.db.prepare(sqlIns).run(...valores));
+    this.registar({ sql: sqlIns, args: valores, tabela: nome, id });
     if (this.semCache.has(nome)) return r;
     const lida = this.db.prepare(`SELECT * FROM ${this.ident(nome)} WHERE id = ?`).get(id);
     if (!lida) throw new Error(`Registro ${id} não ficou gravado em ${nome}.`);
@@ -290,9 +391,11 @@ export class StoreSqlite {
     const sets = nomes.filter((n) => n !== 'id');
     this.marcar(nome);
     // sql-seguro: colunas vêm do esquema (paraLinha); valores e id com '?'
-    const r = this.db.prepare(`UPDATE ${this.ident(nome)} SET ${sets.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`)
-      .run(...sets.map((n) => valores[nomes.indexOf(n)] ?? null), registro.id);
+    const sqlUpd = `UPDATE ${this.ident(nome)} SET ${sets.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`;
+    const argsUpd: SQLInputValue[] = [...sets.map((n) => valores[nomes.indexOf(n)] ?? null), registro.id];
+    const r = this.escreverDoStore(() => this.db.prepare(sqlUpd).run(...argsUpd));
     if (Number(r.changes) !== 1) throw new Error(`Registro ${registro.id} não existe em ${nome}.`);
+    this.registar({ sql: sqlUpd, args: argsUpd, tabela: nome, id: registro.id });
     if (!this.semCache.has(nome)) {
       const linha = this.db.prepare(`SELECT * FROM ${this.ident(nome)} WHERE id = ?`).get(registro.id);
       if (linha) this.mapa(nome).set(registro.id, this.deLinha(nome, linha));
@@ -302,8 +405,10 @@ export class StoreSqlite {
 
   remover(nome: string, id: string): boolean {
     this.marcar(nome);
-    const r = this.db.prepare(`DELETE FROM ${this.ident(nome)} WHERE id = ?`).run(id);
+    const sqlDel = `DELETE FROM ${this.ident(nome)} WHERE id = ?`;
+    const r = this.escreverDoStore(() => this.db.prepare(sqlDel).run(id));
     if (!this.semCache.has(nome)) this.mapa(nome).delete(id);
+    if (Number(r.changes) > 0) this.registar({ sql: sqlDel, args: [id], tabela: nome, id });
     return Number(r.changes) > 0;
   }
 
@@ -312,13 +417,18 @@ export class StoreSqlite {
     if (this.emTransacao) return fn();
     this.emTransacao = true;
     this.tocadas.clear();
+    this.daTransacao.length = 0;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const r = fn();
       this.db.exec('COMMIT');
+      this.emTransacao = false;
+      const confirmadas = this.daTransacao.splice(0);
+      for (const e of confirmadas) this.ouvinte?.(e);
       return r;
     } catch (e) {
       this.db.exec('ROLLBACK');
+      this.daTransacao.length = 0;
       for (const nome of this.tocadas) if (!this.semCache.has(nome)) this.recarregar(nome);
       throw recusaDaBase(e);
     } finally {

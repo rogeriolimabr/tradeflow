@@ -43,6 +43,8 @@ const nextConfig = {
     config.resolve.extensionAlias = { '.js': ['.ts', '.tsx', '.js', '.jsx'], '.jsx': ['.tsx', '.jsx'] };
     return config;
   },
+  // O esquema da base é lido em tempo de execução (réplica Turso na Vercel): tem de ir junto com as funções.
+  outputFileTracingIncludes: { '/**': ['./db/esquema/**/*'] },
   env: { NEXT_PUBLIC_TF_ALVO: app ? 'app' : 'site' },
   ...(app
     ? { output: 'export', trailingSlash: true, images: { unoptimized: true } }

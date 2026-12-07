@@ -30,7 +30,8 @@ export function lerConfig(): Config {
   return {
     raiz: RAIZ,
     versao: String(pacote.version ?? '0.0.0'),
-    dadosDir: path.resolve(RAIZ, process.env.TF_DADOS || 'data'),
+    // Na Vercel só /tmp aceita escrita (a cópia local da réplica Turso vive lá).
+    dadosDir: path.resolve(RAIZ, process.env.TF_DADOS || (process.env.VERCEL ? '/tmp/tradeflow' : 'data')),
     // HTTPS na Vercel: cookie sempre Secure (só se desliga explicitamente fora da Vercel, para testes locais).
     cookieSeguro: process.env.TF_COOKIE_SEGURO === '1' || (Boolean(process.env.VERCEL) && process.env.TF_COOKIE_SEGURO !== '0'),
     blobToken: (process.env.BLOB_READ_WRITE_TOKEN ?? '').trim(),
