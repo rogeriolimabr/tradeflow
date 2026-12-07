@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-07 · T2 · pronto (verificar passou) · limitador de login na tabela `limite_login` (id = SHA-256 de e-mail|IP; novo esquema 110), partilhado entre instâncias e replicado pelo Turso; 4 testes (tests/limitador.test.ts). Falta: nada.
 - 2026-12-07 · T5 · PR 2 · pronto (verificar passou) · ficheiros em Vercel Blob privado quando há BLOB_READ_WRITE_TOKEN (senão disco); serviço `arquivos` agora assíncrono. Falta (dono): criar o Blob store na Vercel e ligar o token ao projeto; testado só com SDK falso.
 - 2026-12-07 · T3+T4 · sessão principal · réplica local + Turso (src/nucleo/servidor/replica.ts): SQLite em /tmp, esquema aplicado no Turso, cada pedido puxa tf_alteracoes e envia as suas escritas num lote atómico. 7 testes novos (tests/replica.test.ts). Por testar contra o Turso real: só dá na Vercel.
 - 2026-12-07 · T1 · PR 1 · merge feito pelo revisor desta sessão (a execução não tinha como fazer merge); catraca JS baixada; revisor passa a fazer merge por push de avanço rápido quando não houver ferramenta de merge.
