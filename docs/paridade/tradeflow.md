@@ -1,6 +1,6 @@
 # Paridade: app TradeFlow (appId 6a8e1571ff7707553d5d1667)
 
-Inventário PARCIAL (T9a), gerado em 2026-12-07, só leitura no Base44. Janela de uso: 90 dias, ou seja, alterações desde 2026-09-08.
+Inventário (T9a + T9a2), gerado em 2026-12-07, só leitura no Base44. Janela de uso: 90 dias, ou seja, alterações desde 2026-09-08.
 
 ## Totais encontrados
 - Entidades: 284 (base44/entities)
@@ -11,7 +11,7 @@ Inventário PARCIAL (T9a), gerado em 2026-12-07, só leitura no Base44. Janela d
 - Agentes: 18, conectores: 2, e-mails: 9
 
 ## O que foi medido e o que falta
-Uso medido (último updated_date) em 40 de 284 entidades, as centrais do negócio. Faltam 244 entidades (maioria de logs, IA, segurança, formação, rede social, gamificação, Vis_*): ficam para a T9a2. Funções e workflows estão só listados, sem cruzamento de uso. Páginas: cruzadas por entidade principal, não por visitas.  Entidades vazias não têm dados para migrar.
+Uso medido (último updated_date) nas 284 entidades (40 na T9a, 244 na T9a2). Funções e workflows estão só listados, sem cruzamento de uso (T9a3). Páginas: cruzadas por entidade principal, não por visitas.  Entidades vazias não têm dados para migrar.
 
 ## Entidades medidas (mais recente primeiro)
 
@@ -136,6 +136,259 @@ Uso medido (último updated_date) em 40 de 284 entidades, as centrais do negóci
 - Guardião no Signup
 - Progresso Roteiro Check
 
-## Entidades por medir (T9a2)
+## Entidades medidas na T9a2 (244, mais recente primeiro)
 
-AvisoIntegridadeUsuario, ReflexaoDiariaVisita, GrupoSocial, PedidoAjudaEquipa, TradePoolFuncionario, PedidoServico, AcaoTrade, SortidoRede, MaterialPOP, Curso, Vis_Ativo, Arquivos_Auto_Organizados, Correcao, RelatorioCampanha, Score_Usuario, ServicoCatalogo, AtaPresenca, MissaoFreelance, RevisaoVinculoUsuario, AssinaturaAviso, Vis_LogAtivacao, Resgate, NotificacaoApp, PlanoIncentivo, Candidatos, LogErrosDeus, PoliticaDados, SystemDataAuditSnapshot, AtividadeSazonal, FichaCadastro, ParticipacaoCampanha, FeatureFlag, ServicosAvulsosWFCR, RespostaQuiz, Correcoes_Manuais_Importacao, Vis_MetaMerchandising, CampanhaGamificacao, AtaMelhoria, Planograma, Aprendizado_IA_Correcoes, DicionarioIndicador, SessionsConfig, TradeDicionario, StoryRedeSocial, PesquisaCampoResposta, CandidatoWFCR, TradePdvOrganizado, SessaoTreinamento, VideosApresentacao, GestorAcesso, MensagemGlobal, PesquisaSupervisorConfidencial, TradeFaturaLinkada, LegalDocs, ProgressoTreinamento, ServicoContratadoEmpresa, FuncionarioWfcr, ExecutiveShareMAFCOM, Localizacao, ConfiguracaoCliente, Vis_Oportunidade, PostRedeSocial, SolicitacaoProdutoEAN, Configuracao, Arquivos_Temporarios, Wallet, TradeSpyConfig, ApresentacaoPromotor, AcaoPromocional, AprendizadoOperacao, AmizadeRede, Auditoria, HistoricoAtribuicao, RegistroAtivacao, Treinamento, ApprovalRequest, PerguntaPesquisaSemanal, TransferenciaDados, TradeSpyLog, PesquisaSatisfacao, EdicaoApp, Vis_ProdutoLevantamento, DificuldadeUsuario, TokenTreinamento, ConsolidacaoHistorico, VideoDemoServicos, Vis_Ordem, Vis_Concorrente, ExecutiveShareEmpresa, Indicacao, FuncaoUsuario, ProdutoConcorrente, AlertaIntegridade, ColaboradorRH, PreCadastroConviteEmpresa, Protocolo, Vis_ConfigEmpresa, TradeAuditoria, CertificadoCurso, AlteracaoEstoque, DuplicidadeDetectada, EspectadorTV, Vis_LogMembro, SentinelAcessoLog, Projeto, AlertaSeguranca, Apresentacao, PerguntaTreinamento, PremioIncentivo, CheckFotografico, ArranqueDiagnostico, AssinaturaAta, PesquisaSemanalResposta, OrientacaoDesempenho, MensagemProgramada, TestMatrix, IncidenteGovernanca, PesquisaConcorrente, BoaPratica, PesquisaSemanalIA, Relatorios_Semanais, AnaliseCorrecaoIA, ResultadoTesteSistema, Leilao, SombraAudio, ValidacaoRejeitada, Vis_Controlo, AuditLog, Permissao, AtribuicaoConfirmar, SolicitacaoVinculoEmpresa, TradeLotes, Vis_MaterialMovimento, InteligenciaConcorrente, Transaction, Log_Exclusao_Arquivos, AuditoriaProcesso, InscricaoSessions, Divergencias_Resolvidas, AvisoAtencao, PlanoAcaoPesquisa, LeituraScanner, ReforcoVisitaBaixa, DashboardPersonalizado, HistoricoPontuacaoPromotor, PontoExtra, Metricas_Ganhos, DocumentoAssinatura, Vis_PedidoPDV, MensagemChat, MissaoDiaria, AvaliacaoSemanalOperacional, SystemDataIntegrityRule, HistoricoProdutoLoja, AvaliacaoSupervisor, Vis_Membro, FichaPapel, ImportacaoBruta, IncidenteOperacional, AtestadoMedico, DiagnosticoSeguranca, SolicitacaoAcao, FalhaGuardarStock, ServicoPorCargo, TradeAlocacaoContrato, AvaliacaoEquipe, Servico, MetaFinanceira, PermissaoPadraoCargo, ExportacaoDados, Vozes_Simulador, BriefingLog, Simulacoes_Apresentacao, ContratosPrePagosWFCR, Vis_Aplicacao, CasoIntegridade, ConfiguracaoGlobal, PacotePromocional, VotoCampanha, PrecoSugerido, MetaCampo, DespesaAcao, TradeEquipeWfcr, InsightIA, CheckFotoItem, SystemErrorLog, SupportTicket, HistoricoComandos, VagaFreelance, SocialMidia, ConfiguracaoRotulos, AutomacaoOperacional, RelatorioDiarioAcao, UsuarioPermissao, PlanilhaDado, ModuloSistema, PortfolioEsperadoPorLoja, FuncaoCargo, CheckItem, Vis_AtribuicaoLojas, ServicoAtivo, RespostaAjudaEquipa, Pastas_Por_Cadastro, MensagemGrupo, FamiliaCliente, Sugestao, AnuncioInterno, ConfiguracaoOperacional, VersionRegistry, Vis_MaterialCatalogo, Indicador, Log_Trafego, NotificacaoEscalonada, AlertaPreco, DisparoMensagem, TradeCliente, ConviteEmpresaTradeFlow, Pergunta, ProcessoRecrutamento, SentinelVerificacao, VisitaBacia, MensagemPrivada, ValidacaoPontoMerito, SlaConfig, CobrancaPendencia, RelocacaoLog, InscricaoTreinamento, CerebroBaseConhecimento, ConsumoIA, ControloProprietario, ProducaoAudioVideo, PanicRequest, FichaFuncao, MaterialTreinamento, ChatUniversal, Vis_Levantamento, ProgressoCurso, HistoricoEdicao, PrecoProdutoLoja, CatalogoSnapshot, SentinelIncidente, AjudaTopico, PedidoDashboard, VideoEquipaTV
+Coluna "Tarefa": réplica criada na FILA. "—" = técnica/telemetria/IA/segurança/sem páginas de negócio (não se replica; ver nota abaixo). Ninguém dos 244 existe ainda no TradeFlow novo.
+
+| Entidade | Último registo alterado | Usada nos últimos 90 dias | Página Base44 | Tarefa |
+|---|---|---|---|---|
+| ReflexaoDiariaVisita | 2026-12-07 | sim | — | — |
+| Arquivos_Auto_Organizados | 2026-12-07 | sim | — | — |
+| Score_Usuario | 2026-12-07 | sim | — | — |
+| AtaPresenca | 2026-12-07 | sim | Ponto.jsx / FechadosSistema.jsx / PainelPontosSemGPS.jsx | — |
+| NotificacaoApp | 2026-12-07 | sim | — | — |
+| LogErrosDeus | 2026-12-07 | sim | — | — |
+| RespostaQuiz | 2026-12-07 | sim | Treinamentos.jsx / GestaoCertificados.jsx | T25 |
+| AtaMelhoria | 2026-12-07 | sim | AtaDiariaMelhorias.jsx | T24 |
+| StoryRedeSocial | 2026-12-07 | sim | — | — |
+| PesquisaCampoResposta | 2026-12-07 | sim | — | — |
+| CandidatoWFCR | 2026-12-07 | sim | — | — |
+| PostRedeSocial | 2026-12-07 | sim | RedeSocial.jsx | T32 |
+| Configuracao | 2026-12-07 | sim | — | — |
+| Wallet | 2026-12-07 | sim | Wallet.jsx / BotaoPanico.jsx | T33 |
+| ApprovalRequest | 2026-12-07 | sim | ConstrutorIA.jsx (ferramenta interna) | — |
+| ProdutoConcorrente | 2026-12-07 | sim | MarketIntelligence.jsx | T26 |
+| AlertaIntegridade | 2026-12-07 | sim | — | — |
+| EspectadorTV | 2026-12-07 | sim | — | — |
+| ArranqueDiagnostico | 2026-12-07 | sim | — | — |
+| PesquisaSemanalResposta | 2026-12-07 | sim | — | — |
+| IncidenteGovernanca | 2026-12-07 | sim | — | — |
+| PesquisaConcorrente | 2026-12-07 | sim | ConcorrenciaIA.jsx / VendasConcorrencia.jsx (T16) | — |
+| BoaPratica | 2026-12-07 | sim | — | — |
+| PesquisaSemanalIA | 2026-12-07 | sim | — | — |
+| ResultadoTesteSistema | 2026-12-07 | sim | — | — |
+| AuditLog | 2026-12-07 | sim | — | — |
+| AtribuicaoConfirmar | 2026-12-07 | sim | — | — |
+| AuditoriaProcesso | 2026-12-07 | sim | — | — |
+| AvisoAtencao | 2026-12-07 | sim | GestaoAlertas.jsx | T28 |
+| LeituraScanner | 2026-12-07 | sim | TelemetriaScanner.jsx (telemetria) | — |
+| HistoricoPontuacaoPromotor | 2026-12-07 | sim | — | — |
+| DiagnosticoSeguranca | 2026-12-07 | sim | — | — |
+| BriefingLog | 2026-12-07 | sim | — | — |
+| CasoIntegridade | 2026-12-07 | sim | — | — |
+| ConfiguracaoGlobal | 2026-12-07 | sim | — | — |
+| InsightIA | 2026-12-07 | sim | — | — |
+| SystemErrorLog | 2026-12-07 | sim | — | — |
+| UsuarioPermissao | 2026-12-07 | sim | — | — |
+| CheckItem | 2026-12-07 | sim | CheckDiario.jsx (T13) | — |
+| Log_Trafego | 2026-12-07 | sim | — | — |
+| CobrancaPendencia | 2026-12-07 | sim | MinhasPendencias.jsx | T22 |
+| ConsumoIA | 2026-12-07 | sim | — | — |
+| HistoricoEdicao | 2026-12-07 | sim | — | — |
+| PrecoProdutoLoja | 2026-12-07 | sim | — | — |
+| SentinelIncidente | 2026-12-07 | sim | — | — |
+| SolicitacaoProdutoEAN | 2026-12-06 | sim | — | — |
+| DificuldadeUsuario | 2026-12-06 | sim | PainelDificuldades.jsx | T27 |
+| InteligenciaConcorrente | 2026-12-06 | sim | MarketIntelligence.jsx | T26 |
+| SupportTicket | 2026-12-06 | sim | AdminSuporte.jsx / CentralComunicacao.jsx | T27 |
+| ModuloSistema | 2026-12-06 | sim | — | — |
+| PesquisaSupervisorConfidencial | 2026-12-05 | sim | — | — |
+| FalhaGuardarStock | 2026-12-05 | sim | PainelFalhasStock.jsx | T28 |
+| AlertaPreco | 2026-12-05 | sim | GuerraPreco.jsx (T16) | — |
+| Treinamento | 2026-12-04 | sim | Treinamentos.jsx / BibliotecaTreinamento.jsx | T25 |
+| MissaoDiaria | 2026-12-04 | sim | MissaoDiaria.jsx / PainelMotivador.jsx | T21 |
+| Pergunta | 2026-12-04 | sim | — | — |
+| FichaCadastro | 2026-12-03 | sim | FichaCadastro.jsx / CrachaDigital.jsx | T23 |
+| ExecutiveShareMAFCOM | 2026-12-01 | sim | — | — |
+| SentinelAcessoLog | 2026-11-28 | sim | — | — |
+| CertificadoCurso | 2026-11-26 | sim | Academia.jsx / GestaoCertificados.jsx | T25 |
+| AvaliacaoSemanalOperacional | 2026-11-25 | sim | — | — |
+| CatalogoSnapshot | 2026-11-24 | sim | — | — |
+| ExportacaoDados | 2026-11-23 | sim | — | — |
+| AssinaturaAviso | 2026-11-17 | sim | — | — |
+| HistoricoComandos | 2026-11-17 | sim | — | — |
+| DicionarioIndicador | 2026-11-16 | sim | — | — |
+| ConfiguracaoCliente | 2026-11-16 | sim | — | — |
+| ServicoAtivo | 2026-11-16 | sim | Clientes.jsx / Contratos.jsx (T20) | — |
+| ConviteEmpresaTradeFlow | 2026-11-16 | sim | — | — |
+| Curso | 2026-11-15 | sim | Academia.jsx | T25 |
+| FichaFuncao | 2026-11-15 | sim | — | — |
+| ValidacaoRejeitada | 2026-11-12 | sim | — | — |
+| SolicitacaoVinculoEmpresa | 2026-11-11 | sim | — | — |
+| SessionsConfig | 2026-11-10 | sim | — | — |
+| PerguntaPesquisaSemanal | 2026-11-10 | sim | — | — |
+| InscricaoSessions | 2026-11-10 | sim | — | — |
+| Transaction | 2026-11-09 | sim | — | — |
+| MetaCampo | 2026-11-09 | sim | — | — |
+| ParticipacaoCampanha | 2026-11-08 | sim | — | — |
+| MensagemGlobal | 2026-11-08 | sim | — | — |
+| Permissao | 2026-11-08 | sim | — | — |
+| PermissaoPadraoCargo | 2026-11-08 | sim | — | — |
+| CampanhaGamificacao | 2026-11-06 | sim | — | — |
+| IncidenteOperacional | 2026-11-06 | sim | RegistroIncidentes.jsx / CentroSeguranca.jsx | T30 |
+| PlanoIncentivo | 2026-11-05 | sim | PlanoIncentivoPage.jsx | T31 |
+| PremioIncentivo | 2026-11-05 | sim | — | — |
+| VersionRegistry | 2026-11-04 | sim | — | — |
+| EdicaoApp | 2026-11-03 | sim | — | — |
+| FeatureFlag | 2026-10-30 | sim | — | — |
+| TestMatrix | 2026-10-30 | sim | — | — |
+| AprendizadoOperacao | 2026-10-28 | sim | — | — |
+| AlertaSeguranca | 2026-10-27 | sim | — | — |
+| SentinelVerificacao | 2026-10-27 | sim | — | — |
+| Auditoria | 2026-10-26 | sim | — | — |
+| Sugestao | 2026-10-26 | sim | — | — |
+| AnuncioInterno | 2026-10-26 | sim | — | — |
+| SortidoRede | 2026-10-23 | sim | SortidoRede.jsx | T29 |
+| GestorAcesso | 2026-10-20 | sim | — | — |
+| PreCadastroConviteEmpresa | 2026-10-19 | sim | — | — |
+| SystemDataIntegrityRule | 2026-10-19 | sim | — | — |
+| Vis_Membro | 2026-10-19 | sim | — | — |
+| AutomacaoOperacional | 2026-10-19 | sim | — | — |
+| RelatorioDiarioAcao | 2026-10-19 | sim | — | — |
+| CerebroBaseConhecimento | 2026-10-19 | sim | — | — |
+| AnaliseCorrecaoIA | 2026-10-17 | sim | — | — |
+| Vis_Ordem | 2026-10-13 | sim | — | — |
+| Vis_LogMembro | 2026-10-12 | sim | — | — |
+| FuncionarioWfcr | 2026-10-09 | sim | — | — |
+| FuncaoUsuario | 2026-10-08 | sim | — | — |
+| ServicoCatalogo | 2026-10-07 | sim | — | — |
+| Vis_LogAtivacao | 2026-10-07 | sim | — | — |
+| Vis_ConfigEmpresa | 2026-10-07 | sim | — | — |
+| ProcessoRecrutamento | 2026-10-06 | sim | — | — |
+| ApresentacaoPromotor | 2026-10-05 | sim | — | — |
+| AcaoTrade | 2026-10-04 | sim | — | — |
+| SystemDataAuditSnapshot | 2026-10-04 | sim | — | — |
+| Correcao | 2026-10-01 | sim | — | — |
+| TradeDicionario | 2026-10-01 | sim | — | — |
+| TradePdvOrganizado | 2026-10-01 | sim | — | — |
+| SessaoTreinamento | 2026-10-01 | sim | — | — |
+| TradeFaturaLinkada | 2026-10-01 | sim | — | — |
+| TradeAuditoria | 2026-10-01 | sim | — | — |
+| Relatorios_Semanais | 2026-10-01 | sim | — | — |
+| TradeLotes | 2026-10-01 | sim | — | — |
+| AvaliacaoEquipe | 2026-10-01 | sim | — | — |
+| TradeEquipeWfcr | 2026-10-01 | sim | — | — |
+| ConfiguracaoOperacional | 2026-10-01 | sim | — | — |
+| TradeCliente | 2026-10-01 | sim | — | — |
+| MaterialTreinamento | 2026-10-01 | sim | — | — |
+| HistoricoAtribuicao | 2026-09-30 | sim | — | — |
+| Localizacao | 2026-09-26 | sim | — | — |
+| Planograma | 2026-09-23 | sim | — | — |
+| AcaoPromocional | 2026-09-22 | sim | — | — |
+| ConsolidacaoHistorico | 2026-09-22 | sim | — | — |
+| Projeto | 2026-09-22 | sim | — | — |
+| Apresentacao | 2026-09-22 | sim | — | — |
+| PontoExtra | 2026-09-22 | sim | — | — |
+| Metricas_Ganhos | 2026-09-21 | sim | — | — |
+| PoliticaDados | 2026-09-20 | sim | — | — |
+| DuplicidadeDetectada | 2026-09-20 | sim | — | — |
+| MetaFinanceira | 2026-09-20 | sim | — | — |
+| Correcoes_Manuais_Importacao | 2026-09-16 | sim | — | — |
+| Aprendizado_IA_Correcoes | 2026-09-16 | sim | — | — |
+| PedidoServico | 2026-09-14 | sim | — | — |
+| ServicoContratadoEmpresa | 2026-09-14 | sim | — | — |
+| TradeSpyConfig | 2026-09-14 | sim | — | — |
+| Indicacao | 2026-09-14 | sim | — | — |
+| PlanilhaDado | 2026-09-14 | sim | — | — |
+| TradePoolFuncionario | 2026-09-11 | sim | — | — |
+| Divergencias_Resolvidas | 2026-09-08 | sim | — | — |
+| ServicoPorCargo | 2026-09-08 | sim | — | — |
+| FuncaoCargo | 2026-09-08 | sim | — | — |
+| FamiliaCliente | 2026-09-08 | sim | — | — |
+| Servico | 2026-09-05 | não | — | — |
+| AvisoIntegridadeUsuario | (vazia) | não (vazia) | — | — |
+| GrupoSocial | (vazia) | não (vazia) | — | — |
+| PedidoAjudaEquipa | (vazia) | não (vazia) | — | — |
+| MaterialPOP | (vazia) | não (vazia) | — | — |
+| Vis_Ativo | (vazia) | não (vazia) | — | — |
+| RelatorioCampanha | (vazia) | não (vazia) | — | — |
+| MissaoFreelance | (vazia) | não (vazia) | — | — |
+| RevisaoVinculoUsuario | (vazia) | não (vazia) | — | — |
+| Resgate | (vazia) | não (vazia) | — | — |
+| Candidatos | (vazia) | não (vazia) | — | — |
+| AtividadeSazonal | (vazia) | não (vazia) | — | — |
+| ServicosAvulsosWFCR | (vazia) | não (vazia) | — | — |
+| Vis_MetaMerchandising | (vazia) | não (vazia) | — | — |
+| VideosApresentacao | (vazia) | não (vazia) | — | — |
+| LegalDocs | (vazia) | não (vazia) | — | — |
+| ProgressoTreinamento | (vazia) | não (vazia) | — | — |
+| Vis_Oportunidade | (vazia) | não (vazia) | — | — |
+| Arquivos_Temporarios | (vazia) | não (vazia) | — | — |
+| AmizadeRede | (vazia) | não (vazia) | — | — |
+| RegistroAtivacao | (vazia) | não (vazia) | — | — |
+| TransferenciaDados | (vazia) | não (vazia) | — | — |
+| TradeSpyLog | (vazia) | não (vazia) | — | — |
+| PesquisaSatisfacao | (vazia) | não (vazia) | — | — |
+| Vis_ProdutoLevantamento | (vazia) | não (vazia) | — | — |
+| TokenTreinamento | (vazia) | não (vazia) | — | — |
+| VideoDemoServicos | (vazia) | não (vazia) | — | — |
+| Vis_Concorrente | (vazia) | não (vazia) | — | — |
+| ExecutiveShareEmpresa | (vazia) | não (vazia) | — | — |
+| ColaboradorRH | (vazia) | não (vazia) | — | — |
+| Protocolo | (vazia) | não (vazia) | — | — |
+| AlteracaoEstoque | (vazia) | não (vazia) | — | — |
+| PerguntaTreinamento | (vazia) | não (vazia) | — | — |
+| CheckFotografico | (vazia) | não (vazia) | — | — |
+| AssinaturaAta | (vazia) | não (vazia) | — | — |
+| OrientacaoDesempenho | (vazia) | não (vazia) | — | — |
+| MensagemProgramada | (vazia) | não (vazia) | — | — |
+| Leilao | (vazia) | não (vazia) | — | — |
+| SombraAudio | (vazia) | não (vazia) | — | — |
+| Vis_Controlo | (vazia) | não (vazia) | — | — |
+| Vis_MaterialMovimento | (vazia) | não (vazia) | — | — |
+| Log_Exclusao_Arquivos | (vazia) | não (vazia) | — | — |
+| PlanoAcaoPesquisa | (vazia) | não (vazia) | — | — |
+| ReforcoVisitaBaixa | (vazia) | não (vazia) | — | — |
+| DashboardPersonalizado | (vazia) | não (vazia) | — | — |
+| DocumentoAssinatura | (vazia) | não (vazia) | — | — |
+| Vis_PedidoPDV | (vazia) | não (vazia) | — | — |
+| MensagemChat | (vazia) | não (vazia) | — | — |
+| HistoricoProdutoLoja | (vazia) | não (vazia) | — | — |
+| AvaliacaoSupervisor | (vazia) | não (vazia) | — | — |
+| FichaPapel | (vazia) | não (vazia) | — | — |
+| ImportacaoBruta | (vazia) | não (vazia) | — | — |
+| AtestadoMedico | (vazia) | não (vazia) | — | — |
+| SolicitacaoAcao | (vazia) | não (vazia) | — | — |
+| TradeAlocacaoContrato | (vazia) | não (vazia) | — | — |
+| Vozes_Simulador | (vazia) | não (vazia) | — | — |
+| Simulacoes_Apresentacao | (vazia) | não (vazia) | — | — |
+| ContratosPrePagosWFCR | (vazia) | não (vazia) | — | — |
+| Vis_Aplicacao | (vazia) | não (vazia) | — | — |
+| PacotePromocional | (vazia) | não (vazia) | — | — |
+| VotoCampanha | (vazia) | não (vazia) | — | — |
+| PrecoSugerido | (vazia) | não (vazia) | — | — |
+| DespesaAcao | (vazia) | não (vazia) | — | — |
+| CheckFotoItem | (vazia) | não (vazia) | — | — |
+| VagaFreelance | (vazia) | não (vazia) | — | — |
+| SocialMidia | (vazia) | não (vazia) | — | — |
+| ConfiguracaoRotulos | (vazia) | não (vazia) | — | — |
+| PortfolioEsperadoPorLoja | (vazia) | não (vazia) | — | — |
+| Vis_AtribuicaoLojas | (vazia) | não (vazia) | — | — |
+| RespostaAjudaEquipa | (vazia) | não (vazia) | — | — |
+| Pastas_Por_Cadastro | (vazia) | não (vazia) | — | — |
+| MensagemGrupo | (vazia) | não (vazia) | — | — |
+| Vis_MaterialCatalogo | (vazia) | não (vazia) | — | — |
+| Indicador | (vazia) | não (vazia) | — | — |
+| NotificacaoEscalonada | (vazia) | não (vazia) | — | — |
+| DisparoMensagem | (vazia) | não (vazia) | — | — |
+| VisitaBacia | (vazia) | não (vazia) | — | — |
+| MensagemPrivada | (vazia) | não (vazia) | — | — |
+| ValidacaoPontoMerito | (vazia) | não (vazia) | — | — |
+| SlaConfig | (vazia) | não (vazia) | — | — |
+| RelocacaoLog | (vazia) | não (vazia) | — | — |
+| InscricaoTreinamento | (vazia) | não (vazia) | — | — |
+| ControloProprietario | (vazia) | não (vazia) | — | — |
+| ProducaoAudioVideo | (vazia) | não (vazia) | — | — |
+| PanicRequest | (vazia) | não (vazia) | — | — |
+| ChatUniversal | (vazia) | não (vazia) | — | — |
+| Vis_Levantamento | (vazia) | não (vazia) | — | — |
+| ProgressoCurso | (vazia) | não (vazia) | — | — |
+| AjudaTopico | (vazia) | não (vazia) | — | — |
+| PedidoDashboard | (vazia) | não (vazia) | — | — |
+| VideoEquipaTV | (vazia) | não (vazia) | — | — |
+
+Resumo: 153 entidades usadas nos últimos 90 dias, 90 vazias, 1 sem alterações no período.
+
+Nota: muitas das usadas são técnicas (Log_Trafego, SystemErrorLog, LogErrosDeus, AuditLog, ConsumoIA, InsightIA, BriefingLog, ResultadoTesteSistema, Sentinel*, DiagnosticoSeguranca, IncidenteGovernanca, CasoIntegridade, HistoricoEdicao, ArranqueDiagnostico, EspectadorTV, Score_Usuario, HistoricoPontuacaoPromotor, ConfiguracaoGlobal, Configuracao, NotificacaoApp, UsuarioPermissao, Permissao…). Não têm página de negócio própria e não entram em tarefas de réplica; o dono decide mais tarde se algum se migra.
+
+Páginas cruzadas por grep das entidades em src/pages (120 ocorrências, T9a2). Funções (432) e workflows (75) ainda sem cruzamento: T9a3.
