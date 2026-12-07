@@ -4,7 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
-- 2026-12-07 · T9a · PR #NN · pronto (verificar passou) · inventário PARCIAL do app TradeFlow em docs/paridade/tradeflow.md: 284 entidades/432 funções/75 workflows listados; uso medido em 40 entidades (as centrais); páginas cruzadas só por entidade. Criadas T10–T20 (réplicas) e T9a2. Falta: medir as 244 entidades restantes e cruzar funções (T9a2).
+- 2026-12-07 · T9a · PR #6 · pronto (verificar passou) · inventário PARCIAL do app TradeFlow em docs/paridade/tradeflow.md: 284 entidades/432 funções/75 workflows listados; uso medido em 40 entidades (as centrais); páginas cruzadas só por entidade. Criadas T10–T20 (réplicas) e T9a2. Falta: medir as 244 entidades restantes e cruzar funções (T9a2).
 - 2026-12-07 · T9 · só FILA · T9 dividida em T9a–T9e (um app por execução); nenhum inventário feito ainda. Nota: o app TradeFlow tem 284 entidades e ~330 páginas; a lista de entidades fica por recolher de novo com list_directory base44/entities (resultado grande, gravar em ficheiro).
 - 2026-12-07 · T6 · PR 4 · pronto (verificar passou) · `formatarDataHora` passa a usar o fuso da operação (Luanda por omissão; `NEXT_PUBLIC_TF_FUSO` ou `definirFusoOperacao`), não o do aparelho; 4 testes (tests/fuso.test.ts). Valores em Kz já eram formatados por `formatarKz`. Falta: nada.
 - 2026-12-07 · T2 · PR 3 · pronto (verificar passou) · limitador de login na tabela `limite_login` (id = SHA-256 de e-mail|IP; novo esquema 110), partilhado entre instâncias e replicado pelo Turso; 4 testes (tests/limitador.test.ts). Falta: nada.

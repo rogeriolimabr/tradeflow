@@ -20,7 +20,7 @@ nos últimos 90 dias ou faz parte do fluxo real de uma equipa. O resto não se c
 - [x] T5 (PR #2) Arquivos em Vercel Blob (adaptador ao lado do disco local).
 - [x] T6 (PR #4) Fuso horário configurável da operação (corrige `formatarDataHora`, que usa o fuso do aparelho). Valores em Kz.
 - [ ] T9 **[BLOQUEADA]** (substituída) (dividida por app: T9a–T9e; uma por execução, porque só o TradeFlow tem 284 entidades e ~330 páginas)
-- [x] T9a (PR #NN, inventário parcial: 40 de 284 entidades medidas; resto na T9a2) App TradeFlow, appId 6a8e1571ff7707553d5d1667 Resultado em docs/paridade/tradeflow.md.
+- [x] T9a (PR #6, inventário parcial: 40 de 284 entidades medidas; resto na T9a2) App TradeFlow, appId 6a8e1571ff7707553d5d1667 Resultado em docs/paridade/tradeflow.md.
 - [ ] T9a2 Completar docs/paridade/tradeflow.md (SÓ LEITURA no Base44, appId 6a8e1571ff7707553d5d1667): medir o uso das 244 entidades listadas no fim do ficheiro (query_entities, sort -updated_date, limit 1, fields ["updated_date"]), cruzar páginas e funções (base44/functions, 432) com as entidades usadas, e acrescentar tarefas de réplica para as páginas usadas que faltem.
 - [ ] T10 Réplica TradeFlow: Vendas diárias (entidade Venda, usada hoje; recurso novo não existe). Base44: src/pages/VendasDiario.jsx. Listar travas, teste por trava.
 - [ ] T11 Réplica TradeFlow: Vencimentos (entidade Vencimento, usada hoje; não existe). Base44: src/pages/Vencimentos.jsx e RegistroVencimentos.jsx.
