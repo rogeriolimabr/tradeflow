@@ -2,7 +2,8 @@
 // unicidade (visita aberta, produto por visita, ponto por dia) e ficheiros por empresa.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente, erroDe } from './ajuda.js';
+import { ambiente, erroDe, erroDeAsync } from './ajuda.js';
+import { armazenamentoBlob, criarArquivos } from '../src/nucleo/servidor/arquivos.ts';
 import { avaliarCheckin, instanteDeLuanda, diaDaSemana, minutosEntre } from '../src/modulos/campo/regras.js';
 
 const JPEG = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')}`;
@@ -134,17 +135,17 @@ test('dia de trabalho: roteiro do dia, visitas e catálogo ativo', () => {
   } finally { t.fechar(); }
 });
 
-test('ficheiros: só imagens verdadeiras e cada empresa só lê os seus', () => {
+test('ficheiros: só imagens verdadeiras e cada empresa só lê os seus', async () => {
   const t = cenario();
   try {
-    const { valor } = t.arquivos.guardar(t.promotor1, JPEG);
+    const { valor } = await t.arquivos.guardar(t.promotor1, JPEG);
     assert.match(valor, /^arq:/);
     const [empresa, nome] = valor.slice(4).split('/');
-    assert.equal(t.arquivos.ler(t.supervisor, empresa, nome).mime, 'image/jpeg');
+    assert.equal((await t.arquivos.ler(t.supervisor, empresa, nome)).mime, 'image/jpeg');
     const outra = { ...t.gestor1, empresa_id: t.emp2.id };
-    assert.equal(erroDe(() => t.arquivos.ler(outra, empresa, nome)).status, 404);
-    assert.equal(erroDe(() => t.arquivos.guardar(t.promotor1, 'data:image/jpeg;base64,PGh0bWw+')).status, 422, 'HTML disfarçado de JPEG');
-    assert.equal(erroDe(() => t.arquivos.ler(t.supervisor, empresa, '../../tradeflow.db')).status, 404);
+    assert.equal((await erroDeAsync(() => t.arquivos.ler(outra, empresa, nome))).status, 404);
+    assert.equal((await erroDeAsync(() => t.arquivos.guardar(t.promotor1, 'data:image/jpeg;base64,PGh0bWw+'))).status, 422, 'HTML disfarçado de JPEG');
+    assert.equal((await erroDeAsync(() => t.arquivos.ler(t.supervisor, empresa, '../../tradeflow.db'))).status, 404);
     const f = t.r.criar(t.promotor1, 'fotos_visita', { tipo: 'FACHADA', arquivo: valor });
     assert.equal(f.arquivo, valor);
   } finally { t.fechar(); }
@@ -215,4 +216,42 @@ test('próxima ação do supervisor: uma só, pela ordem de prioridade', async (
   assert.equal(proximaAcaoSupervisor({ ...base, hora: '07:30' }).tom, 'ok');
   const validar = { chave: 'por_validar', total: 1, href: '/x' };
   assert.equal(proximaAcaoSupervisor({ ...base, pendencias: [{ chave: 'sem_checkout', total: 3, href: '/y' }, validar] }).titulo, 'Validar 1 evidência');
+});
+
+
+/** SDK falso em memória com o mesmo contrato do @vercel/blob (put/get privados). */
+function sdkFalso() {
+  const guardados = new Map();
+  return {
+    guardados,
+    put: async (pathname, body, o) => {
+      assert.equal(o.access, 'private');
+      assert.equal(o.allowOverwrite, false);
+      guardados.set(pathname, { body, mime: o.contentType });
+    },
+    get: async (pathname, o) => {
+      assert.equal(o.access, 'private');
+      const g = guardados.get(pathname);
+      if (!g) return null;
+      return { statusCode: 200, stream: new Response(g.body).body };
+    },
+  };
+}
+
+test('ficheiros no Vercel Blob: guardar, ler e isolamento por empresa', async () => {
+  const t = ambiente();
+  try {
+    const sdk = sdkFalso();
+    const arquivos = criarArquivos({ config: t.config, armazenamento: armazenamentoBlob('token-falso', sdk) });
+    const { valor } = await arquivos.guardar(t.promotor1, JPEG);
+    const [empresa, nome] = valor.slice(4).split('/');
+    assert.ok(sdk.guardados.has(`arquivos/${empresa}/${nome}`));
+    const lido = await arquivos.ler(t.gestor1, empresa, nome);
+    assert.equal(lido.mime, 'image/jpeg');
+    assert.equal(lido.bytes[0], 0xff);
+    const outra = { ...t.gestor1, empresa_id: t.emp2.id };
+    assert.equal((await erroDeAsync(() => arquivos.ler(outra, empresa, nome))).status, 404);
+    assert.equal((await erroDeAsync(() => arquivos.ler(t.gestor1, empresa, 'inexistente.jpg'))).status, 404);
+    assert.equal((await erroDeAsync(() => arquivos.guardar(t.promotor1, 'data:image/jpeg;base64,PGh0bWw+'))).status, 422);
+  } finally { t.fechar(); }
 });

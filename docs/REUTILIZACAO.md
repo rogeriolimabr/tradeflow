@@ -40,3 +40,9 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 ## 07/12/2026 — T1: Acesso/servidor em TypeScript com Zod
 - Nada novo a construir: validação com o `zod` já adotado (D14) e `validar()` do núcleo; migração com `scripts/migrar-ts.ts`
   (ver entrada de migração acima). Hash de senha segue `node:crypto` scrypt, sem dependência extra.
+
+## 07/12/2026 — Ficheiros na Vercel (T5)
+- **@vercel/blob** (Apache-2.0, SDK oficial da Vercel): armazenamento de objetos. **Usado**, em modo `private`
+  (leitura só pelo nosso serviço, que confere a empresa), ativo quando existe `BLOB_READ_WRITE_TOKEN`.
+- **S3/R2 + SDK AWS**: mais configuração e outra conta. **Não usado** — o Blob já está ligado ao projeto Vercel.
+- **Decisão:** `ArmazenamentoBytes` (disco | Blob) dentro de `arquivos.ts`; disco continua no Termux e nos testes.
