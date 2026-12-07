@@ -12,7 +12,7 @@ export const acesso = definirModulo({
   rotulo: 'Acesso',
   recursos: [usuarios],
   papeis: PAPEIS,
-  colecoesInternas: ['sessoes'],
+  colecoesInternas: ['sessoes', 'limite_login'],
   permissoes: {
     gestor: { usuarios: ACOES_CRUD, auditoria: ['ler'], importar: ['criar'], arquivos: ['criar'] },
   },

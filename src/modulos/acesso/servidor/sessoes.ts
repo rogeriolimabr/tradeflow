@@ -102,25 +102,40 @@ export interface Limitador {
   bloqueado: (chave: string) => boolean;
   falhou: (chave: string) => void;
   sucesso: (chave: string) => void;
+  limparExpirados: () => number;
 }
 
-/** Limita tentativas de login: 8 falhas em 15 min por e-mail+IP. */
-export function criarLimitador(opcoes: z.input<typeof OpcoesLimitador> = {}): Limitador {
+/** Limita tentativas de login: 8 falhas em 15 min por e-mail+IP. Contagem guardada na base (partilhada entre instâncias). */
+export function criarLimitador(store: Pick<StoreSqlite, 'obter' | 'inserir' | 'substituir' | 'remover' | 'todos'>, opcoes: z.input<typeof OpcoesLimitador> = {}): Limitador {
   const { maximo, janelaMs } = OpcoesLimitador.parse(opcoes);
-  const falhas = new Map<string, { n: number; inicio: number }>();
+  const idDe = (chave: string): string => crypto.createHash('sha256').update(chave).digest('hex');
+  const ler = (id: string): { n: number; inicio: number } | null => {
+    const f = store.obter('limite_login', id);
+    if (!f) return null;
+    const n = Number(f['n']);
+    const inicio = Number(f['inicio']);
+    if (Date.now() - inicio > janelaMs) { store.remover('limite_login', id); return null; }
+    return { n, inicio };
+  };
   return {
     bloqueado(chave) {
-      const f = falhas.get(chave);
-      if (!f) return false;
-      if (Date.now() - f.inicio > janelaMs) { falhas.delete(chave); return false; }
-      return f.n >= maximo;
+      const f = ler(idDe(chave));
+      return !!f && f.n >= maximo;
     },
     falhou(chave) {
-      const f = falhas.get(chave);
-      if (!f || Date.now() - f.inicio > janelaMs) falhas.set(chave, { n: 1, inicio: Date.now() });
-      else f.n++;
-      if (falhas.size > 10000) falhas.clear();
+      const id = idDe(chave);
+      const f = ler(id);
+      if (!f) store.inserir('limite_login', { id, n: 1, inicio: Date.now() });
+      else store.substituir('limite_login', { id, n: f.n + 1, inicio: f.inicio });
     },
-    sucesso(chave) { falhas.delete(chave); },
+    sucesso(chave) { store.remover('limite_login', idDe(chave)); },
+    limparExpirados() {
+      const agora = Date.now();
+      let n = 0;
+      for (const f of store.todos('limite_login')) {
+        if (agora - Number(f['inicio']) > janelaMs) { store.remover('limite_login', f.id); n++; }
+      }
+      return n;
+    },
   };
 }

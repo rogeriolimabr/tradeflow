@@ -16,8 +16,9 @@ declare module '../../../nucleo/tipos.ts' {
 
 export function criarServidorAcesso({ store, auditoria, config }: Servicos): ParteServidor {
   const sessoes = criarSessoes(store);
-  const contas = criarContas({ store, sessoes, limitador: criarLimitador(), auditoria });
-  setInterval(() => sessoes.limparExpiradas(), 60 * 60 * 1000).unref?.();
+  const limitador = criarLimitador(store);
+  const contas = criarContas({ store, sessoes, limitador, auditoria });
+  setInterval(() => { sessoes.limparExpiradas(); limitador.limparExpirados(); }, 60 * 60 * 1000).unref?.();
   const servicos: ServicosAcesso = { ...contas, sessoes };
   return {
     nome: 'acesso',
