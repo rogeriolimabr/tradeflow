@@ -35,7 +35,7 @@ const raiz = JSON.parse(ler('package.json'));
 for (const d of Object.keys({ ...raiz.dependencies, ...raiz.devDependencies })) if (d.startsWith('@capacitor')) falhar('package.json', 'D8', `${d} pertence a movel/package.json`);
 
 // D14 — TypeScript estrito, sem any, unknown só justificado, Zod nas entradas, JavaScript só a descer
-const JS_RESTANTES = 212; // só pode descer (cada migração atualiza para o novo número, nunca para cima)
+const JS_RESTANTES = 207; // só pode descer (cada migração atualiza para o novo número, nunca para cima)
 const VERIFICADORES_BLOQUEADOS = [path.join('scripts', 'regras.js'), path.join('scripts', 'guardiao-regras.js')];
 const pastasCodigo = ['src', 'scripts', 'tests'].flatMap((d) => (fs.existsSync(d) ? todos(d) : []));
 const js = pastasCodigo.filter((f) => /\.(js|jsx|mjs)$/.test(f) && !VERIFICADORES_BLOQUEADOS.includes(f));

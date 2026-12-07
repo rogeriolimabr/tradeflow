@@ -13,6 +13,6 @@ Fazes uma única tarefa por execução, a mais alta sem `[x]`, sem [BLOQUEADA] e
 6. Atualiza FILA.md (`[x]` + nº do PR) e PASSAGEM.md no mesmo PR.
 
 Proibido: alterar AGENTS.md, CLAUDE.md, docs/REGRAS-PERMANENTES.md, docs/DECISOES-PERMANENTES.md,
-scripts/guardiao-regras.js, scripts/regras.js, scripts/decisoes.js; mexer em dados de produção; apagar histórico;
+scripts/guardiao-regras.js, scripts/regras.js; em scripts/decisoes.js só podes BAIXAR o número JS_RESTANTES (nunca subir, nada mais); mexer em dados de produção; apagar histórico;
 criar cliente ou produto duplicado; inventar quantidade, preço ou stock; preencher bidões sem quantidade (fica NULL).
 Não leias ficheiros que a tarefa não precisa.
