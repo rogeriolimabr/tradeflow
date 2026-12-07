@@ -12,6 +12,14 @@ listar as travas encontradas no PR, e ter teste para cada trava.
 Critério de "em uso" (decisão do dono, 2026-12-07): só se migra o que teve registos criados/alterados
 nos últimos 90 dias ou faz parte do fluxo real de uma equipa. O resto não se copia (dados continuam guardados).
 
+## Faixas (execuções em paralelo)
+Três turnos trabalham ao mesmo tempo, cada um na sua faixa, para não pisarem o mesmo trabalho:
+- **Faixa A** — inventário e tarefas sem número par/ímpar de réplica: T2…T9x e tudo o que não for réplica.
+- **Faixa B** — réplicas com número PAR (T10, T12, T14…).
+- **Faixa C** — réplicas com número ÍMPAR (T11, T13, T15…).
+Branch de cada execução: `claude/<faixa>-<tarefa>` (ex.: `claude/b-T10`). A trava é por faixa.
+Ao fazer merge: se a main andou, rebase e tenta de novo (até 3 vezes); conflito na FILA/PASSAGEM resolve-se mantendo as duas linhas.
+
 ## Fila
 - [x] T3 (substituída: a réplica mantém o armazenamento síncrono; ver T4) Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
 - [x] T4 (sessão principal) Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DB_URL`/`TURSO_DB_AUTH` (nomes já criados na Vercel, só em produção); filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
