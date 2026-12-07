@@ -7,5 +7,5 @@ export const dynamic = 'force-dynamic';
 export const POST = rota(async (ctx) => {
   const corpo = await ctx.corpo();
   ctx.status = 201;
-  return ctx.servicos.arquivos.guardar(ctx.usuario, corpo.dados, { empresaId: corpo.empresa_id });
+  return await ctx.servicos.arquivos.guardar(ctx.usuario, corpo.dados, { empresaId: corpo.empresa_id });
 }, { limite: 2_200_000 });

@@ -12,7 +12,7 @@ nos últimos 90 dias ou faz parte do fluxo real de uma equipa. O resto não se c
 - [x] T4 (sessão principal) Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DB_URL`/`TURSO_DB_AUTH` (nomes já criados na Vercel, só em produção); filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
 - [x] T1 (PR #1) Migrar `src/modulos/acesso/servidor/` para TypeScript estrito (sessoes, contas, senha, primeiro-acesso, usuario-publico). Zod em toda entrada.
 - [ ] T2 Limitador de tentativas de login persistido na base (sai da memória; achado médio da auditoria).
-- [ ] T5 Arquivos em Vercel Blob (adaptador ao lado do disco local).
+- [x] T5 (PR #2) Arquivos em Vercel Blob (adaptador ao lado do disco local).
 - [ ] T6 Fuso horário configurável da operação (corrige `formatarDataHora`, que usa o fuso do aparelho). Valores em Kz.
 - [ ] T7 **[BLOQUEADA]** Migrar módulos Campo, CRM, KubuKa, QUERO — espera o levantamento de uso (só o que é usado).
 - [ ] T8 **[DONO]** Primeira carga de dados no Turso de produção.

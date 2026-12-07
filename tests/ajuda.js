@@ -24,3 +24,9 @@ export function erroDe(fn) {
   try { fn(); } catch (e) { return e; }
   throw new Error('Era esperado um erro.');
 }
+
+/** Versão assíncrona de erroDe. */
+export async function erroDeAsync(fn) {
+  try { await fn(); } catch (e) { return e; }
+  throw new Error('Era esperado um erro.');
+}

@@ -26,6 +26,7 @@
   "dependencies": {
     "@next/swc-wasm-nodejs": "16.5.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "@vercel/blob": "^2.9.0",
     "@tursodatabase/serverless": "^1.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -47,5 +48,8 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "typescript": "6.0.3"
+  },
+  "overrides": {
+    "zod": "4.6.7"
   }
 }
