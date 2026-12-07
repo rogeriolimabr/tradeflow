@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-07 · T9 · só FILA · T9 dividida em T9a–T9e (um app por execução); nenhum inventário feito ainda. Nota: o app TradeFlow tem 284 entidades e ~330 páginas; a lista de entidades fica por recolher de novo com list_directory base44/entities (resultado grande, gravar em ficheiro).
 - 2026-12-07 · T6 · PR 4 · pronto (verificar passou) · `formatarDataHora` passa a usar o fuso da operação (Luanda por omissão; `NEXT_PUBLIC_TF_FUSO` ou `definirFusoOperacao`), não o do aparelho; 4 testes (tests/fuso.test.ts). Valores em Kz já eram formatados por `formatarKz`. Falta: nada.
 - 2026-12-07 · T2 · PR 3 · pronto (verificar passou) · limitador de login na tabela `limite_login` (id = SHA-256 de e-mail|IP; novo esquema 110), partilhado entre instâncias e replicado pelo Turso; 4 testes (tests/limitador.test.ts). Falta: nada.
 - 2026-12-07 · T5 · PR 2 · pronto (verificar passou) · ficheiros em Vercel Blob privado quando há BLOB_READ_WRITE_TOKEN (senão disco); serviço `arquivos` agora assíncrono. Falta (dono): criar o Blob store na Vercel e ligar o token ao projeto; testado só com SDK falso.
