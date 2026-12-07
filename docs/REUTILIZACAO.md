@@ -40,3 +40,10 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 ## 07/12/2026 — T1: Acesso/servidor em TypeScript com Zod
 - Nada novo a construir: validação com o `zod` já adotado (D14) e `validar()` do núcleo; migração com `scripts/migrar-ts.ts`
   (ver entrada de migração acima). Hash de senha segue `node:crypto` scrypt, sem dependência extra.
+
+## 07/12/2026 — T3+T4: base central Turso com réplica local
+- Avaliado: `@libsql/client`/`libsql` (réplica embutida oficial, síncrona) — melhor encaixe, mas não está na lista de
+  dependências autorizadas (R11, ficheiro trancado). PowerSync/ElectricSQL — exigem servidor próprio, recusados.
+- Usado: `@tursodatabase/serverless` (autorizado) só como transporte HTTP. A réplica é nossa e pequena
+  (`src/nucleo/servidor/replica.ts`): mantém o SQLite local com todas as regras da base e o resto do código síncrono.
+- Se o dono autorizar `@libsql/client`, a réplica pode passar a usar a sincronização oficial do Turso.
