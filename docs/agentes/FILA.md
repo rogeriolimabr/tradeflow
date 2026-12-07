@@ -24,8 +24,12 @@ Branch de cada execução: `claude/<faixa>-<tarefa>` (ex.: `claude/c-T13`). A tr
 
 Conflitos: ao fazer merge, se a main andou, rebase e tenta de novo (até 3 vezes). Conflito só em FILA.md, PASSAGEM.md ou
 em listas de registo (módulos, navegação, permissões) resolve-se mantendo as duas entradas. Qualquer outro conflito: NÃO
-forçar; pôr **[CONFLITO]** no título do PR e uma linha na PASSAGEM, e parar a cadeia dessa faixa. A faixa A ou a sessão
-principal resolvem.
+forçar; pôr **[CONFLITO]** no título do PR e uma linha na PASSAGEM, e seguir para a próxima tarefa da faixa. A faixa A ou a
+sessão principal resolvem.
+
+Falhas: nenhuma faixa fica parada. Verificar a falhar ou revisor a recusar → corrigir até 2 vezes na mesma execução; se não
+der, marcar **[BLOQUEADA: motivo]** e seguir para a próxima. A faixa A, a cada execução, reativa as faixas B e C que estejam
+paradas com trabalho na fila e tenta resolver as tarefas [BLOQUEADA: …].
 
 ## Feito
 - [x] T3 (substituída: a réplica mantém o armazenamento síncrono; ver T4) Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
