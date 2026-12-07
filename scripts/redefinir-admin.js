@@ -4,7 +4,7 @@
 import { lerConfig } from '../src/nucleo/servidor/config.ts';
 import { criarArmazenamento } from '../src/nucleo/servidor/armazenamento.ts';
 import { ehAdmin } from '../src/nucleo/papel.ts';
-import { gerarHash, senhaTemporaria } from '../src/modulos/acesso/servidor/senha.js';
+import { gerarHash, senhaTemporaria } from '../src/modulos/acesso/servidor/senha.ts';
 
 const config = lerConfig();
 const store = criarArmazenamento(config);

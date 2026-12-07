@@ -1,8 +1,8 @@
 // Parte de servidor do módulo Acesso: serviços de contas e a autenticação usada pelo núcleo.
-import { criarSessoes, criarLimitador } from './sessoes.js';
-import { criarContas } from './contas.js';
+import { criarSessoes, criarLimitador } from './sessoes.ts';
+import { criarContas } from './contas.ts';
 import { criarAutenticacao } from './autenticacao.ts';
-import { garantirAdministrador } from './primeiro-acesso.js';
+import { garantirAdministrador } from './primeiro-acesso.ts';
 import type { Servicos } from '../../../nucleo/tipos.ts';
 import type { ParteServidor } from '../../../nucleo/servidor/contexto.ts';
 

@@ -36,3 +36,7 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 ## Módulos construídos antes da D15 (reavaliar na migração de cada um)
 - **organizacao, pdv, catalogo, campo, crm, quero, kubuka, acesso** — construídos antes da regra. Na migração de
   cada módulo para TypeScript/Turso, pesquisar alternativas e acrescentar aqui a decisão.
+
+## 07/12/2026 — T1: Acesso/servidor em TypeScript com Zod
+- Nada novo a construir: validação com o `zod` já adotado (D14) e `validar()` do núcleo; migração com `scripts/migrar-ts.ts`
+  (ver entrada de migração acima). Hash de senha segue `node:crypto` scrypt, sem dependência extra.
