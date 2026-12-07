@@ -6,6 +6,7 @@ import { levantamentos } from './recursos/levantamentos.js';
 import { fotosVisita } from './recursos/fotos.js';
 import { ponto } from './recursos/ponto.js';
 import { vendas } from './recursos/vendas.ts';
+import { vencimentos } from './recursos/vencimentos.ts';
 import { ocorrencias } from './recursos/ocorrencias.js';
 import { VER_EQUIPA } from './opcoes.js';
 import { CAPACIDADE } from './regras.js';
@@ -19,11 +20,11 @@ const PROPRIO = ['ler', 'criar', 'editar'];
 export const campo = definirModulo({
   nome: 'campo',
   rotulo: 'Campo',
-  recursos: [roteiros, visitas, levantamentos, fotosVisita, ocorrencias, ponto, vendas],
+  recursos: [roteiros, visitas, levantamentos, fotosVisita, ocorrencias, ponto, vendas, vencimentos],
   permissoes: {
-    gestor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
-    supervisor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
-    promotor: { roteiros: SO_LEITURA, visitas: PROPRIO, levantamentos: PROPRIO, fotos_visita: ['ler', 'criar'], ponto: PROPRIO, ocorrencias: PROPRIO, vendas: PROPRIO, arquivos: ['criar'] },
-    cliente: { roteiros: SO_LEITURA, visitas: SO_LEITURA, levantamentos: SO_LEITURA, fotos_visita: SO_LEITURA, ponto: SO_LEITURA, ocorrencias: SO_LEITURA, vendas: SO_LEITURA, [CAPACIDADE]: [VER_EQUIPA] },
+    gestor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, vencimentos: ACOES_CRUD, [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
+    supervisor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, vencimentos: ACOES_CRUD, [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
+    promotor: { roteiros: SO_LEITURA, visitas: PROPRIO, levantamentos: PROPRIO, fotos_visita: ['ler', 'criar'], ponto: PROPRIO, ocorrencias: PROPRIO, vendas: PROPRIO, vencimentos: PROPRIO, arquivos: ['criar'] },
+    cliente: { roteiros: SO_LEITURA, visitas: SO_LEITURA, levantamentos: SO_LEITURA, fotos_visita: SO_LEITURA, ponto: SO_LEITURA, ocorrencias: SO_LEITURA, vendas: SO_LEITURA, vencimentos: SO_LEITURA, [CAPACIDADE]: [VER_EQUIPA] },
   },
 });
