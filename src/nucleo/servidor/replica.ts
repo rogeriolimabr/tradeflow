@@ -87,7 +87,11 @@ export class Replica {
         continue;
       }
       await this.remoto.script(sql);
-      await this.remoto.lote([{ sql: 'INSERT INTO esquema_versoes (arquivo, sha256, aplicado_em) VALUES (?, ?, ?)', args: [arquivo, sha, new Date().toISOString()] }]);
+      // INSERT OR IGNORE: duas instâncias a arrancar ao mesmo tempo podem aplicar o mesmo ficheiro (os
+      // ficheiros usam IF NOT EXISTS); a segunda só confirma que o registado é igual.
+      await this.remoto.lote([{ sql: 'INSERT OR IGNORE INTO esquema_versoes (arquivo, sha256, aplicado_em) VALUES (?, ?, ?)', args: [arquivo, sha, new Date().toISOString()] }]);
+      const [registado] = await this.remoto.consultar('SELECT sha256 FROM esquema_versoes WHERE arquivo = ?', [arquivo]);
+      if (String(registado?.sha256) !== sha) throw new Error(`db/esquema/${arquivo} difere do que está aplicado no Turso.`);
     }
   }
 
