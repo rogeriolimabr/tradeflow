@@ -34,7 +34,7 @@ test('trava: o total é calculado no servidor (quantidade × preço), nunca o en
   try {
     const v = t.r.criar(t.promotor1, 'vendas', { ...t.base, valor_total_kz: 1 });
     assert.equal(v.valor_total_kz, 4500);
-    assert.equal(v.produto_nome, 'Óleo Fula 1L', 'nome vem do catálogo');
+    assert.equal(v.produto_nome ?? null, null, 'com catálogo guarda-se só o id (P5)');
     assert.equal(t.r.atualizar(t.promotor1, 'vendas', v.id, { quantidade: 4 }).valor_total_kz, 6000);
   } finally { t.fechar(); }
 });

@@ -51,11 +51,7 @@ export const vendas = definirRecurso({
       if (vazio(final.data)) { valores.data = dataDeLuanda(); final.data = valores.data; }
       // A venda é do dia: depois de gravada só a equipa que vê tudo corrige a data (promotor não retrocede).
       if (atual && 'data' in valores && valores.data !== atual.data && !veEquipa(pode)) erros.data = 'A data da venda não se altera.';
-      if (!vazio(final.produto_id)) {
-        const produto = servicos.store.obter('produtos', String(final.produto_id));
-        if (produto && vazio(final.produto_nome)) { valores.produto_nome = produto.nome; final.produto_nome = produto.nome; }
-        return;
-      }
+      if (!vazio(final.produto_id)) return; // do catálogo: guarda-se só o id (P5)
       // Produto manual: empresas que exigem catálogo só aceitam com exceção justificada do administrador.
       const empresaId = final.empresa_id ?? usuario.empresa_id;
       const empresa = empresaId ? servicos.store.obter('empresas', String(empresaId)) : null;
