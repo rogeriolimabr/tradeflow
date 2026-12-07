@@ -11,7 +11,7 @@ nos últimos 90 dias ou faz parte do fluxo real de uma equipa. O resto não se c
 Prioridade: pôr a produção na Vercel a funcionar (hoje dá 500 porque grava em disco local). Por isso T3 e T4 vêm primeiro.
 - [ ] T3 Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
 - [ ] T4 Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DB_URL`/`TURSO_DB_AUTH` (nomes já criados na Vercel, só em produção); filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
-- [x] T1 (PR #PRNUM) Migrar `src/modulos/acesso/servidor/` para TypeScript estrito (sessoes, contas, senha, primeiro-acesso, usuario-publico). Zod em toda entrada.
+- [x] T1 (PR #1) Migrar `src/modulos/acesso/servidor/` para TypeScript estrito (sessoes, contas, senha, primeiro-acesso, usuario-publico). Zod em toda entrada.
 - [ ] T2 Limitador de tentativas de login persistido na base (sai da memória; achado médio da auditoria).
 - [ ] T5 Arquivos em Vercel Blob (adaptador ao lado do disco local).
 - [ ] T6 Fuso horário configurável da operação (corrige `formatarDataHora`, que usa o fuso do aparelho). Valores em Kz.
