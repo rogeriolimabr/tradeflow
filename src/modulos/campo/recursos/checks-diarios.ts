@@ -1,0 +1,89 @@
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { diferencaRelogioMin, motivoNaoSelo, relogioSuspeito, statusGeral, validarCheckDiario } from '../checkdiario.ts';
+
+/**
+ * Ficha do Check Diário (réplica parcial de CheckDiario do Base44): uma por visita.
+ * Loja, colaborador e data vêm da visita; estado geral, motivo do selo e desvio do relógio são calculados aqui.
+ */
+export const checksDiarios = definirRecurso({
+  nome: 'checks_diarios',
+  rotulo: 'Check diário',
+  singular: 'Check diário',
+  icone: 'checklist',
+  campoTitulo: 'data',
+  ordemPadrao: '-data',
+  descricao: 'Ficha do dia de trabalho numa loja: como foi preenchida, loja fechada, fotos e conferência do gerente.',
+  campos: [
+    { nome: 'visita_id', rotulo: 'Visita', tipo: 'ref', ref: 'visitas', obrigatorio: true, lista: true, filtro: true },
+    { nome: 'data', rotulo: 'Data', tipo: 'data', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'loja_id', rotulo: 'Loja', tipo: 'ref', ref: 'lojas', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'colaborador_id', rotulo: 'Promotor / repositor', tipo: 'ref', ref: 'colaboradores', filtro: true },
+    { nome: 'status_geral', rotulo: 'Estado', tipo: 'enum', opcoes: [op('CONCLUIDO', 'Concluído', 'verde'), op('PENDENTE', 'Pendente', 'amarelo'), op('TRANSCRITO', 'Transcrito', 'azul'), op('LOJA_FECHADA', 'Loja fechada', 'cinza')], somenteLeitura: true, padrao: 'PENDENTE', lista: true, filtro: true },
+    { nome: 'tipo_preenchimento', rotulo: 'Como foi preenchido', tipo: 'enum', opcoes: [op('TENHO_CELULAR', 'Com telemóvel', 'verde'), op('SEM_CELULAR_FOTO_SUPERVISOR', 'Sem telemóvel: foto do supervisor', 'azul'), op('SEM_CELULAR_FICHA_PAPEL', 'Sem telemóvel: ficha de papel', 'azul'), op('SEM_INTERNET', 'Sem internet', 'amarelo')], padrao: 'TENHO_CELULAR', filtro: true },
+    { nome: 'supervisor_foto_nome', rotulo: 'Supervisor que tirou a foto', tipo: 'texto', max: 120 },
+    { nome: 'codigo_ficha', rotulo: 'Código da ficha de papel', tipo: 'texto', max: 60 },
+    { nome: 'hora_manual', rotulo: 'Horas introduzidas à mão', tipo: 'booleano', ajuda: 'Só a equipa de supervisão pode preencher horas por outra pessoa.' },
+    { nome: 'hora_chegada', rotulo: 'Hora de chegada', tipo: 'texto', max: 5 },
+    { nome: 'hora_saida', rotulo: 'Hora de saída', tipo: 'texto', max: 5 },
+    { nome: 'loja_fechada', rotulo: 'Loja fechada', tipo: 'booleano', secao: 'Loja fechada' },
+    { nome: 'motivo_fechada', rotulo: 'Motivo', tipo: 'texto', max: 500, secao: 'Loja fechada' },
+    { nome: 'gerente_nome', rotulo: 'Nome do gerente', tipo: 'texto', max: 120, secao: 'Gerente' },
+    { nome: 'checkout_gerente_alt', rotulo: 'Como o gerente confirmou', tipo: 'enum', opcoes: [op('ASSINATURA', 'Assinatura', 'verde'), op('FOTO_REPOSITOR', 'Foto do repositor na loja', 'azul'), op('JUSTIFICATIVA', 'Justificativa', 'amarelo')], secao: 'Gerente' },
+    { nome: 'assinatura_gerente', rotulo: 'Assinatura (texto)', tipo: 'texto', max: 200, secao: 'Gerente' },
+    { nome: 'foto_prova', rotulo: 'Foto-prova', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_fachada', rotulo: 'Foto da fachada', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_antes', rotulo: 'Foto antes da gôndola', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_depois', rotulo: 'Foto depois da gôndola', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_ponto_extra', rotulo: 'Foto do ponto extra', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_concorrente', rotulo: 'Foto da concorrência', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
+    { nome: 'timezone_dispositivo', rotulo: 'Fuso do telemóvel', tipo: 'texto', max: 60, secao: 'Relógio' },
+    { nome: 'timestamp_dispositivo', rotulo: 'Hora do telemóvel (check-in)', tipo: 'dataHora', secao: 'Relógio' },
+    { nome: 'diff_dispositivo_servidor_min', rotulo: 'Diferença telemóvel/servidor (min)', tipo: 'inteiro', somenteLeitura: true, lista: true, secao: 'Relógio' },
+    { nome: 'observacao', rotulo: 'Dificuldades / observações', tipo: 'textoLongo' },
+    { nome: 'ideia_trade', rotulo: 'Ideia de trade marketing', tipo: 'textoLongo' },
+    { nome: 'descricao', rotulo: 'Descrição / justificativa', tipo: 'texto', max: 1000 },
+    { nome: 'client_id', rotulo: 'Identificador do envio', tipo: 'texto', max: 64, oculto: true },
+  ],
+  unicos: [['client_id'], ['visita_id']],
+  escopo: escopoDoColaborador,
+  validar: (r) => validarCheckDiario(r),
+  pendencias: [
+    { chave: 'relogio_suspeito', rotulo: 'Hora do telemóvel diferente do servidor', teste: (r) => relogioSuspeito(r.diff_dispositivo_servidor_min as number | null) },
+    { chave: 'transcrito', rotulo: 'Transcritos por validar', teste: (r) => r.status_geral === 'TRANSCRITO' },
+  ],
+  distribuicoes: [{ titulo: 'Check diário por estado', campo: 'status_geral' }],
+  regras: {
+    antesDeGravar(ctx) {
+      const { usuario, atual, valores, final, erros, pode, servicos } = ctx;
+      const semColaborador = fixarColaborador(ctx);
+      if (semColaborador) erros.colaborador_id = semColaborador;
+      // A visita não muda (arquiva-se a ficha e cria-se outra).
+      if (atual && 'visita_id' in valores && valores.visita_id !== atual.visita_id) erros.visita_id = 'A visita não se altera.';
+      // Horas à mão: só a equipa.
+      if (final.hora_manual === true && !veEquipa(pode)) erros.hora_manual = 'Só a equipa de supervisão preenche horas por outra pessoa.';
+      let visitaConcluida = false;
+      if (!vazio(final.visita_id) && !erros.visita_id) {
+        try {
+          const visita = servicos.registros.obterNoEscopo(usuario, 'visitas', String(final.visita_id));
+          for (const k of ['loja_id', 'colaborador_id', 'data']) { valores[k] = visita[k] ?? null; final[k] = valores[k]; }
+          visitaConcluida = visita.status === 'CONCLUIDA';
+        } catch { erros.visita_id = 'Visita inexistente ou de outra pessoa.'; }
+      }
+      // Relógio: carimbado só na criação (o check-out nunca o sobrescreve).
+      if (atual) {
+        for (const k of ['timestamp_dispositivo', 'diff_dispositivo_servidor_min']) { valores[k] = atual[k] ?? null; final[k] = valores[k]; }
+      } else {
+        const diff = diferencaRelogioMin(final.timestamp_dispositivo as string | null, new Date().toISOString());
+        valores.diff_dispositivo_servidor_min = diff; final.diff_dispositivo_servidor_min = diff;
+      }
+      const estado = statusGeral(final, visitaConcluida);
+      valores.status_geral = estado; final.status_geral = estado;
+      const motivo = motivoNaoSelo(final);
+      valores.motivo_nao_selo = motivo; final.motivo_nao_selo = motivo;
+    },
+  },
+});
