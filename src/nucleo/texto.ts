@@ -72,12 +72,48 @@ export function formatarData(iso: Entrada): string {
   return r ? `${r[3]}/${r[2]}/${r[1]}` : '';
 }
 
-export function formatarDataHora(iso: Entrada): string {
+export const FUSO_PADRAO = 'Africa/Luanda';
+const LUANDA_MS = 3600000; // Luanda é UTC+1 o ano todo (sem horário de verão)
+
+function fusoValido(fuso: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: fuso });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// O fuso da operação: definido por NEXT_PUBLIC_TF_FUSO (igual no servidor e no navegador); inválido ou vazio = Luanda.
+let fusoOperacao = FUSO_PADRAO;
+
+/** Fuso (nome IANA) em que se mostram as datas e horas; um nome inválido é recusado. */
+export function definirFusoOperacao(fuso: string): void {
+  if (!fusoValido(fuso)) throw new Error(`Fuso horário inválido: ${fuso}`);
+  fusoOperacao = fuso;
+}
+
+export const fusoDaOperacao = (): string => fusoOperacao;
+
+const fusoDoAmbiente = (typeof process !== 'undefined' ? process.env['NEXT_PUBLIC_TF_FUSO'] : undefined)?.trim();
+if (fusoDoAmbiente && fusoValido(fusoDoAmbiente)) fusoOperacao = fusoDoAmbiente;
+
+/** "DD/MM/AAAA HH:MM" no fuso da operação (Luanda por omissão), igual em qualquer aparelho. */
+export function formatarDataHora(iso: Entrada, fuso: string = fusoOperacao): string {
   if (!iso || typeof iso === 'boolean') return '';
   const dt = new Date(iso);
   if (Number.isNaN(dt.getTime())) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${p(dt.getDate())}/${p(dt.getMonth() + 1)}/${dt.getFullYear()} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
+  if (fuso === FUSO_PADRAO || !fusoValido(fuso)) {
+    // Sem Intl (Termux sem ICU) e para Luanda: aritmética em UTC.
+    const l = new Date(dt.getTime() + LUANDA_MS);
+    const p2 = (n: number) => String(n).padStart(2, '0');
+    return `${p2(l.getUTCDate())}/${p2(l.getUTCMonth() + 1)}/${l.getUTCFullYear()} ${p2(l.getUTCHours())}:${p2(l.getUTCMinutes())}`;
+  }
+  const partes = new Intl.DateTimeFormat('en-GB', {
+    timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(dt);
+  const v = (t: string): string => partes.find((x) => x.type === t)?.value ?? '';
+  return `${v('day')}/${v('month')}/${v('year')} ${v('hour')}:${v('minute')}`;
 }
 
 /**
