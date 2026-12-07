@@ -1,0 +1,24 @@
+{
+  "name": "tradeflow-movel",
+  "version": "2.0.0",
+  "private": true,
+  "description": "App nativa TradeFlow (Capacitor) para equipas no terreno. Usa os ecrãs gerados por `npm run build:app` na raiz (decisões D5/D8).",
+  "scripts": {
+    "ecras": "cd .. && npm run build:app",
+    "sincronizar": "cap sync android",
+    "abrir": "cap open android",
+    "apk": "npm run sincronizar && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/network": "9.0.2",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/geolocation": "9.0.0",
+    "@capacitor/camera": "9.0.0",
+    "@capacitor-community/sqlite": "8.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.0"
+  }
+}

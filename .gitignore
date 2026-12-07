@@ -1,0 +1,14 @@
+node_modules/
+.next/
+data/
+.env
+*.log
+
+# app nativa
+/out
+/movel/node_modules
+/movel/android
+
+# dados reais (clientes, telefones, NIF) — nunca no repositório (D12)
+/seed/base44/
+/tsconfig.tsbuildinfo

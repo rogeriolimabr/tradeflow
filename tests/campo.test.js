@@ -1,0 +1,218 @@
+// Módulo Campo: GPS do check-in, escopo por colaborador, sincronização offline idempotente,
+// unicidade (visita aberta, produto por visita, ponto por dia) e ficheiros por empresa.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe } from './ajuda.js';
+import { avaliarCheckin, instanteDeLuanda, diaDaSemana, minutosEntre } from '../src/modulos/campo/regras.js';
+
+const JPEG = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64')}`;
+
+function cenario() {
+  const t = ambiente();
+  const { registros: r, admin, emp1, gestor1 } = t;
+  const p1 = r.criar(gestor1, 'colaboradores', { nome: 'Ana Promotora', funcao: 'PROMOTOR' });
+  const p2 = r.criar(gestor1, 'colaboradores', { nome: 'Rui Promotor', funcao: 'PROMOTOR' });
+  const loja = r.criar(gestor1, 'lojas', { nome: 'Kero Talatona', latitude: -8.9187, longitude: 13.1867, geofence_metros: 200 });
+  const produto = r.criar(gestor1, 'produtos', { nome: 'Óleo Fula 1L', ean: '5601234567894' });
+  const promotor1 = { ...t.promotor1, colaborador_id: p1.id };
+  const promotor2 = { id: 'u-p2', nome: 'Promotor 2', papel: 'promotor', ativo: true, empresa_id: emp1.id, colaborador_id: p2.id };
+  const supervisor = { id: 'u-s1', nome: 'Supervisor', papel: 'supervisor', ativo: true, empresa_id: emp1.id };
+  return { ...t, r, admin, p1, p2, loja, produto, promotor1, promotor2, supervisor };
+}
+
+test('regras puras: raio, horas de Luanda, dia da semana e duração', () => {
+  const loja = { latitude: -8.9187, longitude: 13.1867, geofence_metros: 200 };
+  assert.deepEqual(avaliarCheckin(loja, -8.9188, 13.1868), { distancia_loja_m: 16, dentro_raio: true });
+  assert.equal(avaliarCheckin(loja, -8.93, 13.1867).dentro_raio, false);
+  assert.deepEqual(avaliarCheckin({ latitude: -8.8147, longitude: 13.2308 }, -8.8, 13.2), { distancia_loja_m: null, dentro_raio: null }, 'GPS genérico não conta');
+  assert.equal(instanteDeLuanda('2026-12-04', '08:10'), '2026-12-04T07:10:00.000Z');
+  assert.equal(instanteDeLuanda('2026-12-04', ''), null);
+  assert.equal(diaDaSemana('2026-12-07'), 'SEG');
+  assert.equal(minutosEntre('2026-12-04T07:10:00Z', '2026-12-04T15:16:00Z'), 486);
+});
+
+test('check-in fora do raio exige motivo; o servidor calcula a distância', () => {
+  const t = cenario();
+  try {
+    const e = erroDe(() => t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id, checkin_lat: -8.93, checkin_lng: 13.1867 }));
+    assert.equal(e.status, 422);
+    assert.match(e.detalhes.erros.motivo_fora_raio, /Diga o motivo/);
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id, checkin_lat: -8.93, checkin_lng: 13.1867, motivo_fora_raio: 'GPS do telemóvel fraco', distancia_loja_m: 0, dentro_raio: true });
+    assert.equal(v.dentro_raio, false, 'o valor enviado pelo telemóvel é ignorado');
+    assert.ok(v.distancia_loja_m > 1000);
+    assert.equal(v.colaborador_id, t.p1.id, 'o promotor grava sempre em seu nome');
+    assert.equal(v.status, 'EM_CURSO');
+    const fechada = t.r.atualizar(t.promotor1, 'visitas', v.id, { checkout_em: new Date(Date.now() + 30 * 60000).toISOString() });
+    assert.equal(fechada.status, 'CONCLUIDA');
+    assert.ok(fechada.duracao_minutos >= 29);
+    assert.equal(erroDe(() => t.r.atualizar(t.promotor1, 'visitas', v.id, { observacoes: 'x' })).status, 422, 'visita fechada só o supervisor altera');
+    assert.equal(t.r.atualizar(t.supervisor, 'visitas', v.id, { observacoes: 'Corrigido pelo supervisor' }).observacoes, 'Corrigido pelo supervisor');
+  } finally { t.fechar(); }
+});
+
+test('uma só visita em curso por colaborador; acesso sem ficha de colaborador não regista', () => {
+  const t = cenario();
+  try {
+    t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    assert.match(erroDe(() => t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id })).detalhes.erros.loja_id, /check-out/);
+    const semFicha = { ...t.promotor1, colaborador_id: null };
+    assert.match(erroDe(() => t.r.criar(semFicha, 'visitas', { loja_id: t.loja.id })).detalhes.erros.colaborador_id, /ficha de colaborador/);
+  } finally { t.fechar(); }
+});
+
+test('escopo: o promotor só vê o que é seu; supervisor e gestor veem a equipa', () => {
+  const t = cenario();
+  try {
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    assert.equal(t.r.listar(t.promotor2, 'visitas').total, 0);
+    assert.equal(erroDe(() => t.r.obter(t.promotor2, 'visitas', v.id)).status, 404);
+    assert.equal(t.r.listar(t.supervisor, 'visitas').total, 1);
+    assert.equal(t.r.listar(t.gestor1, 'visitas').total, 1);
+    const e = erroDe(() => t.r.criar(t.promotor2, 'levantamentos', { visita_id: v.id, produto_id: t.produto.id, situacao: 'ABASTECIDO' }));
+    assert.match(e.detalhes.erros.visita_id, /outra pessoa/);
+  } finally { t.fechar(); }
+});
+
+test('levantamento: loja/data vêm da visita, stock fica vazio se não medido, produto não repete na visita', () => {
+  const t = cenario();
+  try {
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const l = t.r.criar(t.promotor1, 'levantamentos', { visita_id: v.id, produto_id: t.produto.id, situacao: 'RUPTURA_TOTAL' });
+    assert.equal(l.loja_id, t.loja.id);
+    assert.equal(l.data, v.data);
+    const gravado = t.r.obter(t.gestor1, 'levantamentos', l.id);
+    assert.equal(gravado.estoque_qtd, null);
+    assert.equal(gravado.preco_kz, null);
+    assert.equal(erroDe(() => t.r.criar(t.promotor1, 'levantamentos', { visita_id: v.id, produto_id: t.produto.id, situacao: 'BAIXO' })).status, 422);
+  } finally { t.fechar(); }
+});
+
+test('sincronização offline: reenviar não duplica e "cli:" liga registros criados sem rede', () => {
+  const t = cenario();
+  try {
+    const ops = [
+      { op_id: 1, recurso: 'visitas', acao: 'criar', client_id: 'vis-offline-0001', dados: { loja_id: t.loja.id, checkin_lat: -8.9188, checkin_lng: 13.1868, modo: 'SEM_INTERNET' } },
+      { op_id: 2, recurso: 'levantamentos', acao: 'criar', client_id: 'lev-offline-0001', dados: { visita_id: 'cli:vis-offline-0001', produto_id: t.produto.id, situacao: 'BAIXO', estoque_qtd: 3 } },
+      { op_id: 3, recurso: 'visitas', acao: 'editar', id: 'cli:vis-offline-0001', dados: { checkout_em: new Date(Date.now() + 60000).toISOString() } },
+    ];
+    const a = t.campo.sincronizar(t.promotor1, ops);
+    assert.ok(a.resultados.every((x) => x.ok), JSON.stringify(a));
+    const b = t.campo.sincronizar(t.promotor1, ops.slice(0, 2));
+    assert.ok(b.resultados.every((x) => x.ok && x.repetido));
+    assert.equal(b.resultados[0].id, a.resultados[0].id);
+    assert.equal(t.r.listar(t.gestor1, 'visitas').total, 1);
+    assert.equal(t.r.listar(t.gestor1, 'levantamentos').total, 1);
+    const espera = t.campo.sincronizar(t.promotor1, [{ op_id: 9, recurso: 'levantamentos', acao: 'criar', client_id: 'lev-offline-0002', dados: { visita_id: 'cli:nao-existe-ainda', produto_id: t.produto.id, situacao: 'OFF' } }]);
+    assert.equal(espera.resultados[0].ok, false);
+    assert.equal(espera.resultados[0].aguardar, true, 'a fila guarda e tenta de novo depois');
+    assert.equal(t.campo.sincronizar(t.promotor1, [{ recurso: 'usuarios', acao: 'criar', client_id: 'x-12345678' }]).resultados[0].status, 400);
+  } finally { t.fechar(); }
+});
+
+test('ponto: um registo válido por dia; só o supervisor anula', () => {
+  const t = cenario();
+  try {
+    const p = t.r.criar(t.promotor1, 'ponto', { entrada_em: new Date().toISOString(), anulado: true, motivo_anulacao: 'tentativa' });
+    assert.equal(p.anulado, false);
+    assert.equal(p.origem, 'APP');
+    assert.match(erroDe(() => t.r.criar(t.promotor1, 'ponto', { entrada_em: new Date().toISOString() })).detalhes.erros.data, /Já existe/);
+    const anulado = t.r.atualizar(t.supervisor, 'ponto', p.id, { anulado: true, motivo_anulacao: 'Registo em duplicado' });
+    assert.equal(anulado.anulado, true);
+    assert.ok(t.r.criar(t.promotor1, 'ponto', { entrada_em: new Date().toISOString() }).id, 'depois de anulado pode registar de novo');
+  } finally { t.fechar(); }
+});
+
+test('dia de trabalho: roteiro do dia, visitas e catálogo ativo', () => {
+  const t = cenario();
+  try {
+    t.r.criar(t.gestor1, 'roteiros', { colaborador_id: t.p1.id, loja_id: t.loja.id, dia_semana: 'SEG' });
+    const d = t.campo.hoje(t.promotor1, { data: '2026-12-07' });
+    assert.equal(d.dia_semana, 'SEG');
+    assert.deepEqual(d.roteiro.map((x) => x.loja_id), [t.loja.id]);
+    assert.equal(d.produtos.length, 1);
+    assert.equal(t.campo.hoje(t.promotor2, { data: '2026-12-07' }).roteiro.length, 0);
+  } finally { t.fechar(); }
+});
+
+test('ficheiros: só imagens verdadeiras e cada empresa só lê os seus', () => {
+  const t = cenario();
+  try {
+    const { valor } = t.arquivos.guardar(t.promotor1, JPEG);
+    assert.match(valor, /^arq:/);
+    const [empresa, nome] = valor.slice(4).split('/');
+    assert.equal(t.arquivos.ler(t.supervisor, empresa, nome).mime, 'image/jpeg');
+    const outra = { ...t.gestor1, empresa_id: t.emp2.id };
+    assert.equal(erroDe(() => t.arquivos.ler(outra, empresa, nome)).status, 404);
+    assert.equal(erroDe(() => t.arquivos.guardar(t.promotor1, 'data:image/jpeg;base64,PGh0bWw+')).status, 422, 'HTML disfarçado de JPEG');
+    assert.equal(erroDe(() => t.arquivos.ler(t.supervisor, empresa, '../../tradeflow.db')).status, 404);
+    const f = t.r.criar(t.promotor1, 'fotos_visita', { tipo: 'FACHADA', arquivo: valor });
+    assert.equal(f.arquivo, valor);
+  } finally { t.fechar(); }
+});
+
+test('ruptura no levantamento abre ocorrência; a repetição soma no contador em vez de duplicar', () => {
+  const t = cenario();
+  try {
+    const v1 = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    t.r.criar(t.promotor1, 'levantamentos', { visita_id: v1.id, produto_id: t.produto.id, situacao: 'RUPTURA_TOTAL' });
+    t.r.atualizar(t.promotor1, 'visitas', v1.id, { checkout_em: new Date(Date.now() + 60000).toISOString() });
+    const v2 = t.r.criar(t.promotor2, 'visitas', { loja_id: t.loja.id });
+    t.r.criar(t.promotor2, 'levantamentos', { visita_id: v2.id, produto_id: t.produto.id, situacao: 'RUPTURA_PARCIAL' });
+    const lista = t.r.listar(t.supervisor, 'ocorrencias').itens;
+    assert.equal(lista.length, 1);
+    assert.equal(lista[0].contador, 2);
+    assert.equal(lista[0].origem, 'SISTEMA');
+    assert.equal(t.r.listar(t.promotor2, 'ocorrencias').total, 0, 'o promotor 2 não reportou nem é responsável');
+    t.r.criar(t.promotor1, 'levantamentos', { visita_id: t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id }).id, produto_id: t.produto.id, situacao: 'ABASTECIDO' });
+    assert.equal(t.r.listar(t.supervisor, 'ocorrencias').total, 1, 'abastecido não abre ocorrência');
+    const e = t.r.atualizar(t.supervisor, 'ocorrencias', lista[0].id, { status: 'ENCERRADA', comentario_gestor: 'Reposto' });
+    assert.ok(e.concluida_em);
+  } finally { t.fechar(); }
+});
+
+test('relatório de execução: números saem dos registos e o promotor não tem acesso', () => {
+  const t = cenario();
+  try {
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id, checkin_lat: -8.9188, checkin_lng: 13.1868 });
+    t.r.criar(t.promotor1, 'levantamentos', { visita_id: v.id, produto_id: t.produto.id, situacao: 'RUPTURA_TOTAL' });
+    const rel = t.campo.relatorio(t.supervisor, { de: v.data, ate: v.data });
+    assert.equal(rel.resumo.visitas, 1);
+    assert.equal(rel.resumo.dentro_raio_pct, 100);
+    assert.equal(rel.resumo.ruptura_pct, 100);
+    assert.equal(rel.resumo.ocorrencias_abertas, 1);
+    assert.equal(rel.por_loja[0].nome, 'Kero Talatona');
+    assert.equal(rel.por_promotor[0].nome, 'Ana Promotora');
+    assert.equal(erroDe(() => t.campo.relatorio(t.promotor1, {})).status, 403);
+    assert.equal(erroDe(() => t.campo.relatorio(t.supervisor, { de: '2026-12-08', ate: '2026-12-01' })).status, 422);
+  } finally { t.fechar(); }
+});
+
+test('início do supervisor: equipa e pendências de uma só empresa; promotor e admin sem empresa recusados', () => {
+  const t = cenario();
+  try {
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id, checkin_lat: -8.9188, checkin_lng: 13.1867 });
+    t.r.criar(t.gestor1, 'roteiros', { colaborador_id: t.p2.id, loja_id: t.loja.id, dia_semana: diaDaSemana(v.data) });
+    const d = t.campo.inicioSupervisor(t.supervisor, { empresa_id: 'outra-empresa' });
+    assert.equal(d.empresa.id, t.emp1.id, 'o supervisor fica sempre na própria empresa');
+    assert.equal(d.dia, v.data);
+    const porNome = Object.fromEntries(d.equipa.map((e) => [e.nome, e]));
+    assert.equal(porNome['Ana Promotora'].estado, 'EM_LOJA');
+    assert.equal(porNome['Ana Promotora'].loja_atual, 'Kero Talatona');
+    assert.match(porNome['Ana Promotora'].desde, /^\d{2}:\d{2}$/);
+    assert.equal(porNome['Rui Promotor'].estado, 'SEM_INICIO');
+    assert.equal(d.equipa[0].nome, 'Rui Promotor', 'quem precisa de atenção vem primeiro');
+    assert.equal(d.pulso.em_loja, 1);
+    assert.equal(erroDe(() => t.campo.inicioSupervisor(t.promotor1, {})).status, 403);
+    assert.equal(erroDe(() => t.campo.inicioSupervisor(t.admin, {})).status, 422);
+    assert.equal(t.campo.inicioSupervisor(t.supervisor, { data: '2999-01-01' }).dia, d.hoje, 'dia futuro volta a hoje');
+  } finally { t.fechar(); }
+});
+
+test('próxima ação do supervisor: uma só, pela ordem de prioridade', async () => {
+  const { proximaAcaoSupervisor } = await import('../src/modulos/campo/regras.js');
+  const base = { eh_hoje: true, hora: '10:00', pulso: { sem_inicio: 2 }, pendencias: [] };
+  assert.equal(proximaAcaoSupervisor(base).titulo, '2 pessoas sem check-in');
+  assert.equal(proximaAcaoSupervisor({ ...base, hora: '07:30' }).tom, 'ok');
+  const validar = { chave: 'por_validar', total: 1, href: '/x' };
+  assert.equal(proximaAcaoSupervisor({ ...base, pendencias: [{ chave: 'sem_checkout', total: 3, href: '/y' }, validar] }).titulo, 'Validar 1 evidência');
+});

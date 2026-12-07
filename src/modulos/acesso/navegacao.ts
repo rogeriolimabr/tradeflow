@@ -1,0 +1,98 @@
+// Navegação por perfil, decidida só pelas permissões que já existem (nunca pelo nome do papel).
+//   campo    → quem regista o próprio trabalho (cria visitas e não vê a equipa): tarefas e registos;
+//   equipa   → quem acompanha a equipa (capacidade campo/ver_equipa): pendências, equipa, decisões;
+//   consulta → restantes (ex.: administrador sem empresa escolhida): cadastros e qualidade dos dados.
+// Devolve nomes de ícones (texto); a interface traduz para o desenho.
+import { CAPACIDADE } from '../campo/regras.js';
+import { VER_EQUIPA } from '../campo/opcoes.js';
+
+export type Perfil = 'campo' | 'equipa' | 'consulta';
+
+/** O mínimo do usuário de que a navegação precisa. */
+export interface UsuarioNavegacao {
+  empresa_id?: string | null;
+}
+
+export type Pode<U extends UsuarioNavegacao> = (usuario: U, acao: string, chave: string) => boolean;
+
+export interface ItemNavegacao {
+  href: string;
+  rotulo: string;
+  icone: string;
+  total?: number;
+}
+
+export interface GrupoNavegacao {
+  rotulo: string | null;
+  itens: ItemNavegacao[];
+}
+
+export interface Navegacao {
+  perfil: Perfil;
+  inicio: string;
+  atalhos: ItemNavegacao[];
+  grupos: GrupoNavegacao[];
+}
+
+export interface OpcoesNavegacao<U extends UsuarioNavegacao> {
+  pode: Pode<U>;
+  menu?: ReadonlyArray<{ rotulo: string; recursos: readonly string[] }>;
+  recursos?: Readonly<Record<string, { rotulo?: string; icone?: string } | undefined>>;
+  empresaAtiva?: string;
+}
+
+export function perfilDeNavegacao<U extends UsuarioNavegacao>(usuario: U | null, pode: Pode<U>, { empresaAtiva = '' }: { empresaAtiva?: string } = {}): Perfil {
+  if (!usuario) return 'consulta';
+  const comEmpresa = Boolean(usuario.empresa_id || empresaAtiva);
+  if (comEmpresa && pode(usuario, 'ler', 'visitas') && pode(usuario, VER_EQUIPA, CAPACIDADE)) return 'equipa';
+  if (usuario.empresa_id && pode(usuario, 'criar', 'visitas')) return 'campo';
+  return 'consulta';
+}
+
+const temItem = (x: ItemNavegacao | false | null | undefined): x is ItemNavegacao => Boolean(x);
+
+export function navegacaoDoPerfil<U extends UsuarioNavegacao>(usuario: U | null, { pode, menu = [], recursos = {}, empresaAtiva = '' }: OpcoesNavegacao<U>): Navegacao {
+  if (!usuario) return { perfil: 'consulta', inicio: '/', atalhos: [], grupos: [] };
+  const perfil = perfilDeNavegacao(usuario, pode, { empresaAtiva });
+  const ler = (r: string) => pode(usuario, 'ler', r);
+  const item = (href: string, rotulo: string, icone: string): ItemNavegacao => ({ href, rotulo, icone });
+  const recurso = (r: string, rotulo?: string): ItemNavegacao | false => ler(r) && item(`/r/${r}`, rotulo ?? recursos[r]?.rotulo ?? r, recursos[r]?.icone ?? 'caixa');
+  const limpo = (lista: ReadonlyArray<ItemNavegacao | false | null | undefined>): ItemNavegacao[] => lista.filter(temItem);
+  const veEquipaDaEmpresa = pode(usuario, 'ler', 'visitas') && pode(usuario, VER_EQUIPA, CAPACIDADE);
+
+  const inicio = perfil === 'campo' ? '/campo' : '/';
+  const porPerfil: Record<Perfil, ItemNavegacao[]> = {
+    campo: limpo([item('/campo', 'Hoje', 'telemovel'), recurso('visitas', 'Visitas'), recurso('ocorrencias', 'Ocorrências'), recurso('ponto', 'Ponto')]),
+    equipa: limpo([item('/', 'Início', 'inicio'), recurso('ocorrencias', 'Ocorrências'), recurso('visitas', 'Visitas'), item('/relatorios', 'Relatório', 'relatorio')]),
+    consulta: limpo([item('/', 'Início', 'inicio'), recurso('empresas'), recurso('produtos'), recurso('lojas')]),
+  };
+  const principais = porPerfil[perfil].slice(0, 4);
+  const naPrincipal = new Set(principais.map((i) => i.href));
+  const sistema: GrupoNavegacao = { rotulo: 'Sistema', itens: limpo([pode(usuario, 'ler', 'auditoria') && item('/historico', 'Histórico', 'historico'), item('/conta', 'Minha conta', 'conta')]) };
+
+  // Quem está no terreno vê só tarefas e os próprios registos; os cadastros de referência continuam acessíveis
+  // pelas ligações dentro dos registos (as permissões não mudam).
+  if (perfil === 'campo') {
+    const grupos: GrupoNavegacao[] = [
+      { rotulo: null, itens: principais },
+      { rotulo: 'Os meus registos', itens: limpo([recurso('levantamentos'), recurso('fotos_visita'), recurso('roteiros', 'O meu roteiro')]) },
+      { rotulo: 'Vendas', itens: limpo([recurso('quero_pedidos'), recurso('crm_clientes'), recurso('crm_oportunidades')]) },
+      sistema,
+    ];
+    return { perfil, inicio, atalhos: principais, grupos: grupos.filter((g) => g.itens.length) };
+  }
+
+  const operacao = limpo([
+    perfil === 'equipa' && Boolean(usuario.empresa_id) && pode(usuario, 'criar', 'visitas') && item('/campo', 'Trabalho de campo', 'telemovel'),
+    veEquipaDaEmpresa && item('/relatorios', 'Relatório de execução', 'relatorio'),
+    ler('kubuka_movimentos_stock') && item('/stock', 'Stock', 'armazem'),
+    item('/qualidade', 'Qualidade dos dados', 'qualidade'),
+  ]);
+  const grupos: GrupoNavegacao[] = [
+    { rotulo: null, itens: principais },
+    { rotulo: 'Operação', itens: operacao.filter((i) => !naPrincipal.has(i.href)) },
+    ...menu.map((g) => ({ rotulo: g.rotulo, itens: limpo(g.recursos.map((r) => recurso(r))).filter((i) => !naPrincipal.has(i.href)) })),
+    sistema,
+  ];
+  return { perfil, inicio, atalhos: principais, grupos: grupos.filter((g) => g.itens.length) };
+}

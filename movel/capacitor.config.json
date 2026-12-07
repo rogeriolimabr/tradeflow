@@ -1,0 +1,7 @@
+{
+  "appId": "ao.tradeflow.campo",
+  "appName": "TradeFlow",
+  "webDir": "../out",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}

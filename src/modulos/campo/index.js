@@ -1,0 +1,28 @@
+import { definirModulo } from '../../nucleo/definir.ts';
+import { ACOES_CRUD, SO_LEITURA } from '../../nucleo/opcoes.ts';
+import { roteiros } from './recursos/roteiros.js';
+import { visitas } from './recursos/visitas.js';
+import { levantamentos } from './recursos/levantamentos.js';
+import { fotosVisita } from './recursos/fotos.js';
+import { ponto } from './recursos/ponto.js';
+import { ocorrencias } from './recursos/ocorrencias.js';
+import { VER_EQUIPA } from './opcoes.js';
+import { CAPACIDADE } from './regras.js';
+
+const PROPRIO = ['ler', 'criar', 'editar'];
+
+/**
+ * TradeFlow Campo (offline-first): roteiros, visitas com GPS, levantamento de produtos, fotos e ponto.
+ * Promotor vê e grava só o que é seu; supervisor, gestor e cliente veem a equipa (capacidade "campo").
+ */
+export const campo = definirModulo({
+  nome: 'campo',
+  rotulo: 'Campo',
+  recursos: [roteiros, visitas, levantamentos, fotosVisita, ocorrencias, ponto],
+  permissoes: {
+    gestor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
+    supervisor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
+    promotor: { roteiros: SO_LEITURA, visitas: PROPRIO, levantamentos: PROPRIO, fotos_visita: ['ler', 'criar'], ponto: PROPRIO, ocorrencias: PROPRIO, arquivos: ['criar'] },
+    cliente: { roteiros: SO_LEITURA, visitas: SO_LEITURA, levantamentos: SO_LEITURA, fotos_visita: SO_LEITURA, ponto: SO_LEITURA, ocorrencias: SO_LEITURA, [CAPACIDADE]: [VER_EQUIPA] },
+  },
+});

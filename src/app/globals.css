@@ -1,0 +1,174 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+  Design system TradeFlow / Rogerio Lima
+  - Amarelo de destaque #FCE94F, fundo claro off-white #FAFAF8
+  - Escuro por padrão, detalhes em linha tracejada
+*/
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.985 0.002 100);       /* #FAFAF8 */
+  --foreground: oklch(0.2 0.01 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.01 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.01 260);
+  --primary: oklch(0.92 0.15 105);            /* #FCE94F */
+  --primary-foreground: oklch(0.2 0.02 100);
+  --secondary: oklch(0.955 0.005 100);
+  --secondary-foreground: oklch(0.25 0.01 260);
+  --muted: oklch(0.955 0.005 100);
+  --muted-foreground: oklch(0.5 0.01 260);
+  --accent: oklch(0.96 0.04 105);
+  --accent-foreground: oklch(0.25 0.02 100);
+  --destructive: oklch(0.58 0.22 27);
+  --border: oklch(0.9 0.005 100);
+  --input: oklch(0.88 0.005 100);
+  --ring: oklch(0.8 0.15 105);
+  --sidebar: oklch(0.97 0.004 100);
+  --chart-1: oklch(0.92 0.15 105);
+  --chart-2: oklch(0.65 0.15 250);
+  --chart-3: oklch(0.7 0.15 160);
+  --chart-4: oklch(0.65 0.2 30);
+  --chart-5: oklch(0.6 0.15 300);
+}
+
+.dark {
+  --background: oklch(0.16 0.008 260);
+  --foreground: oklch(0.96 0.005 100);
+  --card: oklch(0.2 0.008 260);
+  --card-foreground: oklch(0.96 0.005 100);
+  --popover: oklch(0.21 0.008 260);
+  --popover-foreground: oklch(0.96 0.005 100);
+  --primary: oklch(0.92 0.15 105);
+  --primary-foreground: oklch(0.2 0.02 100);
+  --secondary: oklch(0.26 0.008 260);
+  --secondary-foreground: oklch(0.96 0.005 100);
+  --muted: oklch(0.25 0.008 260);
+  --muted-foreground: oklch(0.7 0.01 260);
+  --accent: oklch(0.3 0.03 105);
+  --accent-foreground: oklch(0.96 0.03 105);
+  --destructive: oklch(0.65 0.2 25);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.85 0.15 105);
+  --sidebar: oklch(0.13 0.008 260);
+}
+
+@theme inline {
+  --font-sans: 'Bricolage Grotesque', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@utility tracejado {
+  border-style: dashed;
+}
+
+/* ---------------------------------------------------------------------------------------
+   Aparência por empresa (Configurações › Aparência)
+   A cor principal chega como --primary (inline no <html>); o resto deriva dela.
+   data-estilo: COCKPIT (padrão) · EXECUTIVO · COMPACTO
+   --------------------------------------------------------------------------------------- */
+:root {
+  --apoio: oklch(0.65 0.15 250);
+  --destaque-texto: color-mix(in oklch, var(--primary) 52%, black);
+  --mod-principal: var(--primary);
+  --mod-campo: oklch(0.72 0.16 160);
+  --mod-crm: oklch(0.7 0.14 235);
+  --mod-kubuka: oklch(0.74 0.16 55);
+  --mod-quero: oklch(0.66 0.19 300);
+  --ok: oklch(0.72 0.16 155);
+  --alerta: oklch(0.8 0.15 80);
+  --perigo: oklch(0.64 0.21 25);
+}
+.dark {
+  --destaque-texto: var(--primary);
+}
+html {
+  --accent: color-mix(in oklch, var(--primary) 14%, var(--background));
+  --accent-foreground: var(--foreground);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: var(--apoio);
+}
+
+@theme inline {
+  --color-apoio: var(--apoio);
+  --color-destaque-texto: var(--destaque-texto);
+  --color-mod-principal: var(--mod-principal);
+  --color-mod-campo: var(--mod-campo);
+  --color-mod-crm: var(--mod-crm);
+  --color-mod-kubuka: var(--mod-kubuka);
+  --color-mod-quero: var(--mod-quero);
+  --color-ok: var(--ok);
+  --color-alerta: var(--alerta);
+  --color-perigo: var(--perigo);
+}
+
+/* Estilos */
+html[data-estilo='EXECUTIVO'] { --radius: 1.1rem; }
+html[data-estilo='EXECUTIVO'] [data-slot='card'] { padding-block: 1.75rem; }
+html[data-estilo='EXECUTIVO'] main#conteudo { max-width: 76rem; }
+html[data-estilo='COMPACTO'] { --radius: 0.4rem; font-size: 15px; }
+html[data-estilo='COMPACTO'] [data-slot='card'] { padding-block: 0.875rem; gap: 0.75rem; }
+html[data-estilo='COMPACTO'] [data-slot='table-cell'] { padding-block: 0.3rem; }
+html[data-estilo='COMPACTO'] main#conteudo { max-width: 100rem; }
+
+/* Fundo de instrumentos: grelha de pontos discreta (cabeçalhos do cockpit, entrada) */
+@utility grade-pontos {
+  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 14%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+/* Faixa da marca: linha fina na cor principal no topo de um cartão */
+@utility faixa-marca {
+  box-shadow: inset 0 3px 0 0 var(--primary);
+}
+@utility numero {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entrar-suave { animation: entrar-suave 0.35s ease-out both; }
+  @keyframes entrar-suave { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}

@@ -1,0 +1,68 @@
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { vazio, chaveBusca } from '../../../nucleo/texto.ts';
+import { FUNCOES_CAMPO } from '../../organizacao/opcoes.js';
+import { TIPO_CLIENTE, STATUS_CLIENTE, ORIGEM } from '../opcoes.js';
+import { temIdentificador, procurarCliente } from '../regras.js';
+
+/** Cliente único do ecossistema: o CRM, o QUERO e o KubuKa apontam todos para aqui. */
+export const crmClientes = definirRecurso({
+  nome: 'crm_clientes',
+  rotulo: 'Clientes',
+  singular: 'Cliente',
+  icone: 'pessoa',
+  campoTitulo: 'nome',
+  descricao: 'Um cliente = uma ficha. Telefone, NIF e código nunca se repetem na mesma empresa.',
+  campos: [
+    { nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true, max: 120, lista: true, busca: true },
+    { nome: 'codigo', rotulo: 'Código', tipo: 'texto', max: 30, lista: true, busca: true },
+    { nome: 'tipo', rotulo: 'Tipo', tipo: 'enum', opcoes: TIPO_CLIENTE, lista: true, filtro: true },
+    { nome: 'status', rotulo: 'Situação', tipo: 'enum', opcoes: STATUS_CLIENTE, padrao: 'ATIVO', lista: true, filtro: true },
+    { nome: 'telefone', rotulo: 'Telefone', tipo: 'telefone', lista: true, busca: true },
+    { nome: 'whatsapp', rotulo: 'WhatsApp', tipo: 'telefone' },
+    { nome: 'nif', rotulo: 'NIF', tipo: 'texto', max: 20, busca: true },
+    { nome: 'email', rotulo: 'E-mail', tipo: 'email' },
+    { nome: 'instagram', rotulo: 'Instagram', tipo: 'texto', max: 60 },
+    { nome: 'vendedor_id', rotulo: 'Vendedor', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: ['VENDEDOR', ...FUNCOES_CAMPO, 'SUPERVISOR'] }, filtro: true },
+    { nome: 'loja_id', rotulo: 'É a loja (PDV)', tipo: 'ref', ref: 'lojas', ajuda: 'Se o cliente é um PDV do TradeFlow, ligue-o à loja em vez de duplicar.' },
+    { nome: 'provincia', rotulo: 'Província', tipo: 'texto', max: 40, secao: 'Morada' },
+    { nome: 'municipio', rotulo: 'Município', tipo: 'texto', max: 60, lista: true, filtro: false, busca: true, secao: 'Morada' },
+    { nome: 'bairro', rotulo: 'Bairro', tipo: 'texto', max: 60, busca: true, secao: 'Morada' },
+    { nome: 'endereco', rotulo: 'Endereço', tipo: 'textoLongo', secao: 'Morada' },
+    { nome: 'endereco_referencia', rotulo: 'Ponto de referência', tipo: 'texto', max: 200, secao: 'Morada' },
+    { nome: 'latitude', rotulo: 'Latitude', tipo: 'coordenada', min: -90, max: 90, secao: 'Morada' },
+    { nome: 'longitude', rotulo: 'Longitude', tipo: 'coordenada', min: -180, max: 180, secao: 'Morada' },
+    { nome: 'origem', rotulo: 'Registado por', tipo: 'enum', opcoes: ORIGEM, padrao: 'CRM', somenteLeitura: true, filtro: true },
+    { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
+  ],
+  unicos: [['codigo'], ['email']],
+  validar(r) {
+    const e = {};
+    if (!temIdentificador(r)) e.telefone = 'Indique o telefone, o NIF, o e-mail ou o código (sem isso não dá para evitar duplicados).';
+    if (vazio(r.latitude) !== vazio(r.longitude)) e.longitude = 'Preencha latitude e longitude juntas.';
+    return e;
+  },
+  pendencias: [
+    { chave: 'sem_telefone', rotulo: 'Sem telefone', teste: (r) => vazio(r.telefone) },
+    { chave: 'sem_vendedor', rotulo: 'Sem vendedor', teste: (r) => vazio(r.vendedor_id) },
+    { chave: 'sem_gps', rotulo: 'Sem GPS', teste: (r) => vazio(r.latitude) },
+  ],
+  duplicados: [{ motivo: 'Mesmo nome', chave: (r) => chaveBusca(r.nome) }],
+  distribuicoes: [{ titulo: 'Clientes por situação', campo: 'status' }, { titulo: 'Clientes por tipo', campo: 'tipo' }],
+  importacao: {
+    chaves: ['codigo', 'nome'],
+    sinonimos: { nome: ['cliente', 'nome do cliente'], telefone: ['telemovel', 'contacto'], nif: ['contribuinte'], vendedor_id: ['vendedor'] },
+  },
+  regras: {
+    antesDeGravar({ usuario, atual, valores, final, erros, servicos, entrada, definir }) {
+      if (!atual && !definir?.origem) { valores.origem = 'CRM'; final.origem = 'CRM'; }
+      if (!['telefone', 'nif'].some((k) => !vazio(final[k])) || erros.telefone || erros.nif) return;
+      const empresa = atual?.empresa_id ?? entrada?.empresa_id;
+      const daEmpresa = servicos.registros.filtrar(usuario, 'crm_clientes', { arquivados: 'todos', empresa_id: empresa })
+        .filter((c) => !empresa || c.empresa_id === empresa);
+      for (const campo of ['telefone', 'nif']) {
+        const { cliente } = procurarCliente(daEmpresa, { [campo]: final[campo] }, atual?.id);
+        if (cliente) erros[campo] = `Já existe o cliente "${cliente.nome}" com este ${campo === 'nif' ? 'NIF' : 'telefone'}${cliente.arquivado ? ' (arquivado)' : ''}.`;
+      }
+    },
+  },
+});

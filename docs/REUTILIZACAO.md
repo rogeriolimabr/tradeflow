@@ -1,0 +1,38 @@
+# Reutilizar antes de construir — diário de pesquisa (decisão D15)
+
+Cada entrada: o que se ia construir, o que existe no GitHub/npm, licença e decisão. `npm run decisoes` exige
+uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `scripts/`.
+
+## 07/12/2026 — Migração JavaScript → TypeScript
+- **airbnb/ts-migrate** (MIT, ~5,5 mil estrelas): converte projetos inteiros de uma vez, mas resolve os erros
+  inserindo `any` (`$TSFixMe`) e `@ts-ignore`. **Não usado**: viola a D14. Ficou a ideia de migrar com `allowJs`
+  (JS e TS lado a lado), que já seguimos.
+- **Decisão:** ferramenta própria `scripts/migrar-ts.ts` (renomeia e corrige imports) + tipagem à mão, sem `any`.
+
+## 07/12/2026 — Auditoria de segurança diária
+- **google/osv-scanner** (Apache-2.0): vulnerabilidades das dependências, base OSV. **Usado** na auditoria diária.
+- **gitleaks/gitleaks** (MIT): segredos em todo o histórico Git. **Usado** pela linha de comandos
+  (a Action oficial pede licença para organizações).
+- **Semgrep Community Edition** (motor LGPL-2.1; regras com licença própria, uso interno permitido):
+  padrões de código inseguro (`p/default`, `p/nodejsscan`). **Usado** na auditoria diária.
+- **CodeQL**: grátis só em repositórios públicos. **Não usado** enquanto o repositório for privado.
+- O nosso `scripts/auditoria-seguranca.js` continua: verifica o que estas ferramentas não sabem
+  (regras e decisões permanentes, isolamento entre empresas, rotas públicas autorizadas).
+
+## 07/12/2026 — App offline (Capacitor)
+- **@capacitor-community/sqlite** (MIT): SQLite nativo. **Usado** (já escolhido em `movel/`).
+- **PowerSync Capacitor SDK**: sincronização completa, mas exige o serviço PowerSync (infraestrutura e custo
+  extra). **Não usado** para já.
+- **RxDB**: o armazenamento SQLite é pago ("premium"). **Não usado**.
+- **Cap-go capacitor-offline-first** (guia): a fila de saída com chave de idempotência, um só envio de cada vez e
+  manter os itens na fila quando a sessão expira (401) — **já é o que a nossa fila faz**. Adotado também: ficheiros
+  grandes (fotos) no sistema de ficheiros, não dentro das linhas SQLite (próxima etapa).
+
+## 07/12/2026 — Turso na Vercel
+- **tursodatabase/nextjs-turso-starter** (modelo oficial da Vercel) e **@tursodatabase/serverless** (só `fetch`,
+  sem binários nativos). **Usado como referência** para a camada de dados na Vercel.
+- **@tursodatabase/vercel-experimental**: réplica parcial nas funções. **Não usado** (experimental).
+
+## Módulos construídos antes da D15 (reavaliar na migração de cada um)
+- **organizacao, pdv, catalogo, campo, crm, quero, kubuka, acesso** — construídos antes da regra. Na migração de
+  cada módulo para TypeScript/Turso, pesquisar alternativas e acrescentar aqui a decisão.

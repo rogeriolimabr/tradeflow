@@ -1,0 +1,165 @@
+// Parte de servidor do QUERO: o fluxo do pedido sem duplicar nada (ver docs/QUERO-FLUXO-PEDIDO.md).
+//
+//   0 idempotência (request_id)      → o mesmo envio devolve o mesmo pedido
+//   1 CRM: cliente por telefone/NIF   → reutiliza; só cria se não existir; conflito → pára
+//   2 Catálogo: produto por SKU/EAN   → reutiliza; produto desconhecido → RECUSA o pedido
+//   3 pedido + linhas (quantidade/preço só dos dados recebidos; preço de tabela só se o catálogo o tiver)
+//   4 confirmar → 5 baixa de stock (KubuKa) → 6 entrega → 7 histórico do cliente (CRM)
+//   8 TradeFlow Principal lê a vista tf_vendas_quero (nada copiado) → 9 auditoria + versões (mesmo request_id)
+// Tudo numa única transação: se um passo falha, nada fica gravado.
+import crypto from 'node:crypto';
+import { ErroHttp } from '../../../nucleo/servidor/http.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
+import { faltasParaConfirmar, totalPedido } from '../regras.js';
+
+const OPERACAO = 'quero.pedido.criar';
+const MAX_LINHAS = 200;
+
+export function criarServidorQuero(nucleo) {
+  const { store, registros } = nucleo; // nucleo.crm e nucleo.kubuka ficam disponíveis depois do arranque
+  const itensDo = (pedidoId) => store.todos('quero_pedido_itens').filter((i) => i.pedido_id === pedidoId && !i.arquivado);
+
+  function proximoNumero(usuario, empresaId) {
+    return numeroSeguinte('Q', store.todos('quero_pedidos').filter((p) => p.empresa_id === empresaId).map((p) => p.numero));
+  }
+
+  function confirmar(usuario, pedidoId, { requestId = null } = {}) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    return store.transacao(() => {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      if (pedido.status !== 'RASCUNHO') throw new ErroHttp(409, 'Só um rascunho pode ser confirmado.');
+      const itens = itensDo(pedido.id);
+      const faltas = faltasParaConfirmar(itens);
+      if (faltas.length) throw new ErroHttp(422, `Não é possível confirmar: ${faltas.join(' ')}`);
+      const rid = requestId ?? pedido.request_id;
+      const confirmado = registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, requestId: rid, definir: { status: 'CONFIRMADO', confirmado_em: new Date().toISOString() } });
+      const entrega = nucleo.kubuka.planearEntrega(usuario, confirmado, { requestId: rid });
+      nucleo.crm.registrarInteracao(usuario, {
+        empresaId: pedido.empresa_id, clienteId: pedido.cliente_id, tipo: 'PEDIDO', origem: 'QUERO', recurso: 'quero_pedidos', referenciaId: pedido.id,
+        resumo: `Pedido ${pedido.numero} (${itens.length} produto${itens.length === 1 ? '' : 's'})`, valorKz: totalPedido(itens),
+      }, { requestId: rid });
+      return { ...registros.obter(usuario, 'quero_pedidos', pedido.id), _entrega: { id: entrega.id, numero: entrega.numero } };
+    });
+  }
+
+  function novaEntrega(usuario, pedidoId) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+    if (!['CONFIRMADO', 'PARCIAL'].includes(pedido.status)) throw new ErroHttp(409, 'O pedido não está à espera de entrega.');
+    const ativa = store.todos('kubuka_entregas').find((e) => e.pedido_id === pedido.id && ['PLANEADA', 'EM_ROTA'].includes(e.status));
+    if (ativa) throw new ErroHttp(409, `Já existe a entrega ${ativa.numero} em curso.`);
+    return nucleo.kubuka.planearEntrega(usuario, pedido);
+  }
+
+  function cancelar(usuario, pedidoId) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    return store.transacao(() => {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      if (vazio(pedido.motivo_cancelamento)) throw new ErroHttp(422, 'Escreva o motivo do cancelamento e grave antes.');
+      if (!['RASCUNHO', 'CONFIRMADO'].includes(pedido.status)) throw new ErroHttp(409, 'Pedido já saiu para entrega: não se cancela.');
+      for (const e of store.todos('kubuka_entregas').filter((x) => x.pedido_id === pedido.id && x.status === 'PLANEADA')) {
+        if (vazio(e.motivo)) registros.atualizar(usuario, 'kubuka_entregas', e.id, { motivo: `Pedido cancelado: ${pedido.motivo_cancelamento}` }, { porServico: true });
+        nucleo.kubuka.cancelar(usuario, e.id);
+      }
+      const r = registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'CANCELADO', cancelado_em: new Date().toISOString() } });
+      if (pedido.status !== 'RASCUNHO') {
+        nucleo.crm.registrarInteracao(usuario, {
+          empresaId: pedido.empresa_id, clienteId: pedido.cliente_id, tipo: 'PEDIDO_CANCELADO', origem: 'QUERO', recurso: 'quero_pedidos', referenciaId: pedido.id,
+          resumo: `Pedido ${pedido.numero} cancelado: ${pedido.motivo_cancelamento}`,
+        });
+      }
+      return r;
+    });
+  }
+
+  function aceitarOferta(usuario, ofertaId) {
+    registros.exigir(usuario, 'editar', 'quero_ofertas');
+    return store.transacao(() => {
+      const oferta = registros.obterNoEscopo(usuario, 'quero_ofertas', ofertaId);
+      if (oferta.status !== 'ENVIADA') throw new ErroHttp(409, 'Esta oferta já não está em aberto.');
+      const demanda = registros.obterNoEscopo(usuario, 'quero_demandas', oferta.demanda_id);
+      for (const o of store.todos('quero_ofertas').filter((x) => x.demanda_id === demanda.id && x.id !== oferta.id && x.status === 'ENVIADA')) {
+        registros.atualizar(usuario, 'quero_ofertas', o.id, {}, { porServico: true, definir: { status: 'RECUSADA' } });
+      }
+      registros.atualizar(usuario, 'quero_ofertas', oferta.id, {}, { porServico: true, definir: { status: 'ACEITE' } });
+      registros.atualizar(usuario, 'quero_demandas', demanda.id, { status: 'ACEITE' }, { porServico: true });
+      const pedido = registros.criar(usuario, 'quero_pedidos', { empresa_id: oferta.empresa_id, cliente_id: demanda.cliente_id, canal: 'APP' }, {
+        definir: { demanda_id: demanda.id, oferta_id: oferta.id },
+      });
+      registros.criar(usuario, 'quero_pedido_itens', {
+        empresa_id: oferta.empresa_id, pedido_id: pedido.id, produto_id: oferta.produto_id,
+        quantidade: demanda.quantidade, preco_unitario_kz: oferta.preco_unitario_kz, preco_origem: 'OFERTA',
+      }, { porServico: true });
+      return pedido;
+    });
+  }
+
+  /** Produto por código (SKU ou EAN) no catálogo da empresa. O QUERO nunca cria produtos. */
+  function produtoPorCodigo(empresaId, codigo) {
+    const c = String(codigo ?? '').trim();
+    const p = store.todos('produtos').find((x) => x.empresa_id === empresaId && !x.arquivado
+      && ((x.sku && x.sku.toUpperCase() === c.toUpperCase()) || (x.ean && x.ean === c.replace(/\D/g, ''))));
+    if (!p) throw new ErroHttp(422, `Produto "${c}" não existe no catálogo: o pedido foi recusado (o QUERO não cria produtos).`, { codigo: c });
+    if (p.status !== 'ATIVO') throw new ErroHttp(422, `Produto "${p.nome}" não está ativo no catálogo: o pedido foi recusado.`, { codigo: c });
+    return p;
+  }
+
+  /**
+   * Pedido completo vindo de um canal (app QUERO, WhatsApp, Instagram, loja…).
+   * corpo: { request_id, empresa_id?, canal, cliente: { nome, telefone?, nif?, … }, itens: [{ codigo, quantidade, preco_unitario_kz? }],
+   *          loja_id?, endereco_entrega?, observacoes?, confirmar? (padrão true) }
+   */
+  function criarPedido(usuario, corpo = {}) {
+    registros.exigir(usuario, 'criar', 'quero_pedidos');
+    const empresaId = usuario.empresa_id ?? corpo.empresa_id;
+    if (!empresaId) throw new ErroHttp(422, 'Indique a empresa (empresa_id).');
+    const requestId = String(corpo.request_id ?? '').trim();
+    if (!/^[A-Za-z0-9:_.-]{6,120}$/.test(requestId)) throw new ErroHttp(422, 'request_id em falta ou inválido (6 a 120 caracteres).');
+    const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+    if (!itens.length || itens.length > MAX_LINHAS) throw new ErroHttp(422, `Envie de 1 a ${MAX_LINHAS} produtos.`);
+
+    return store.transacao(() => {
+      // 0. Idempotência: mesmo envio → mesmo pedido.
+      const visto = store.db.prepare('SELECT resultado_id FROM idempotencia WHERE empresa_id = ? AND operacao = ? AND request_id = ?').get(empresaId, OPERACAO, requestId);
+      if (visto?.resultado_id) return { ...registros.obter(usuario, 'quero_pedidos', visto.resultado_id), _repetido: true };
+      store.db.prepare('INSERT INTO idempotencia (empresa_id, operacao, request_id) VALUES (?, ?, ?)').run(empresaId, OPERACAO, requestId);
+
+      // 1. Cliente do CRM (reutiliza por telefone/NIF).
+      const { cliente, reutilizado } = nucleo.crm.obterOuCriarCliente(usuario, empresaId, corpo.cliente ?? {}, { origem: 'QUERO', requestId });
+
+      // 2. Produtos do catálogo (todos têm de existir, senão o pedido inteiro é recusado).
+      const linhas = new Map();
+      for (const l of itens) {
+        const produto = produtoPorCodigo(empresaId, l.codigo);
+        if (linhas.has(produto.id)) throw new ErroHttp(422, `O produto "${produto.nome}" aparece duas vezes: junte as quantidades numa linha.`);
+        linhas.set(produto.id, { produto, quantidade: l.quantidade, preco: l.preco_unitario_kz });
+      }
+
+      // 3. Pedido + linhas. Preço: o enviado (negociado) ou o de tabela se existir; senão fica vazio.
+      const pedido = registros.criar(usuario, 'quero_pedidos', {
+        empresa_id: empresaId, cliente_id: cliente.id, canal: corpo.canal ?? 'APP', loja_id: corpo.loja_id,
+        endereco_entrega: corpo.endereco_entrega, observacoes: corpo.observacoes, modalidade_pagamento: corpo.modalidade_pagamento,
+      }, { porServico: true, requestId, definir: { request_id: requestId } });
+      for (const { produto, quantidade, preco } of linhas.values()) {
+        const temPreco = !vazio(preco);
+        registros.criar(usuario, 'quero_pedido_itens', {
+          empresa_id: empresaId, pedido_id: pedido.id, produto_id: produto.id, quantidade,
+          ...(temPreco ? { preco_unitario_kz: preco, preco_origem: 'NEGOCIADO' } : vazio(produto.preco_kz) ? {} : { preco_origem: 'TABELA' }),
+        }, { porServico: true, requestId });
+      }
+
+      // 4–7. Confirmar (stock, entrega, histórico) — só se nada faltar; senão fica rascunho e diz o que falta.
+      const faltas = faltasParaConfirmar(itensDo(pedido.id));
+      const final = corpo.confirmar !== false && !faltas.length ? confirmar(usuario, pedido.id, { requestId }) : registros.obter(usuario, 'quero_pedidos', pedido.id);
+      store.db.prepare('UPDATE idempotencia SET resultado_tipo = ?, resultado_id = ? WHERE empresa_id = ? AND operacao = ? AND request_id = ?')
+        .run('quero_pedidos', pedido.id, empresaId, OPERACAO, requestId);
+      return { ...final, _cliente_reutilizado: reutilizado, _faltas: faltas, _total_kz: totalPedido(itensDo(pedido.id)) };
+    });
+  }
+
+  return {
+    nome: 'quero',
+    servicos: { proximoNumero, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, novoRequestId: () => crypto.randomUUID() },
+  };
+}

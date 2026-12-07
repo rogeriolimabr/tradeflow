@@ -1,0 +1,21 @@
+# Autorizações do dono para alterar ficheiros bloqueados
+
+Registo obrigatório de cada vez que um ficheiro protegido por SHA-256 é alterado. Só o dono autoriza.
+
+## 07/12/2026 — TypeScript, Zod e bibliotecas (autorizado por Rogerio Lima, mudança única)
+Pedido do dono: "Quero tudo em typescript"; "Evitar ao máximo usar any ou unknown, usar libs de validação como zod,
+encontre libs para facilitar as outras funcionalidades". Resposta à pergunta: **"Autorizo esta mudança única"**;
+bibliotecas: Base, Formulários e dados, Nuvem, Serviços — **"Pode adicionar, mas não mudar"**.
+
+Alterado (só o necessário; nenhuma regra foi removida nem enfraquecida):
+- `AGENTS.md` linha 19: "JavaScript (JSX), sem TypeScript" → "TypeScript estrito (migração gradual a partir de JS; ver D14)".
+- `scripts/regras.js`:
+  - passa a verificar também `.ts/.tsx/.mts` (antes o código TypeScript escaparia a todas as regras);
+  - compara caminhos sem extensão (as mesmas regras valem para `api.js`/`api.ts`, `route.js`/`route.ts`, etc.);
+  - lista R11: **acrescentadas** `typescript, zod, @types/react, @types/react-dom, @types/node, react-hook-form,
+    @hookform/resolvers, @tanstack/react-query, idb, @vercel/blob, @tursodatabase/serverless, resend, web-push,
+    @types/web-push, papaparse, @types/papaparse` (todas JavaScript puro; nenhuma removida).
+- `scripts/guardiao-regras.js`: nova impressão SHA-256 de `scripts/regras.js` (a de `docs/REGRAS-PERMANENTES.md` não mudou).
+
+Verificado: o verificador continua a recusar violações (ex.: `fetch` num componente `.tsx` → R3).
+Nota técnica: TypeScript 7 não tem versão para Android (Termux); usa-se **TypeScript 6** (JavaScript puro).

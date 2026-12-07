@@ -1,0 +1,19 @@
+import { definirModulo } from '../../nucleo/definir.ts';
+import { ACOES_CRUD } from '../../nucleo/opcoes.ts';
+import { usuarios } from './recursos/usuarios.js';
+import { PAPEIS } from './papeis.js';
+
+/**
+ * Acesso: usuários, papéis e as capacidades do núcleo por papel
+ * ('auditoria' = ver histórico, 'importar' = importar planilhas, 'arquivos' = enviar fotos/imagens).
+ */
+export const acesso = definirModulo({
+  nome: 'acesso',
+  rotulo: 'Acesso',
+  recursos: [usuarios],
+  papeis: PAPEIS,
+  colecoesInternas: ['sessoes'],
+  permissoes: {
+    gestor: { usuarios: ACOES_CRUD, auditoria: ['ler'], importar: ['criar'], arquivos: ['criar'] },
+  },
+});

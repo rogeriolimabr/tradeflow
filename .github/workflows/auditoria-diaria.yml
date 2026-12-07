@@ -1,0 +1,37 @@
+# Auditoria de segurança diária (decisão permanente D13): OWASP Top 10, segredos, dependências,
+# regras e decisões permanentes e testes. Às 05:17 UTC (06:17 em Luanda). Falha → aviso por e-mail do GitHub.
+name: auditoria-diaria
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  auditoria:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run auditoria
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: auditoria-seguranca
+          path: docs/auditorias/
+
+  # Ferramentas abertas encontradas na pesquisa D15 (docs/REUTILIZACAO.md). Correm só aqui, sem dependências no projeto.
+  ferramentas-abertas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }
+      - name: Segredos em todo o histórico (gitleaks, MIT)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --no-banner --redact
+      - name: Padrões de código inseguro (Semgrep Community Edition)
+        run: pipx run semgrep scan --config p/default --config p/nodejsscan --metrics=off --error
+      - name: Vulnerabilidades nas dependências (OSV-Scanner, Apache-2.0)
+        run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:latest scan source -r /src
