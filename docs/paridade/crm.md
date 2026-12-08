@@ -4,15 +4,15 @@ Inventário T9c, 2026-12-08, só leitura no Base44. Janela de uso: 90 dias, ou s
 O app é o "Olive" (funções e módulos partilhados com prefixo/sufixo Olive): CRM + vendas + pedidos + entregas + stock + equipa.
 
 ## Totais encontrados
-- Entidades: 47 (base44/entities, com User); medidas as 46 próprias
-- Páginas: 46 (src/pages), das quais 8 de autenticação/utilitário (Login, Register, ResetPassword, ForgotPassword, Mfa, OAuthConsent, Arranque, Demonstracao)
-- Funções: 65 (base44/functions, sufixo Olive)
-- Módulos partilhados: 54 (base44/shared, prefixo olive)
+- Entidades: 45 (base44/entities, com User); medidas as 44 próprias (todas as da tabela, mais as 13 vazias)
+- Páginas: cerca de 46 (src/pages), das quais 8 de autenticação/utilitário (Login, Register, ResetPassword, ForgotPassword, Mfa, OAuthConsent, Arranque, Demonstracao)
+- Funções: cerca de 65 (base44/functions, sufixo Olive)
+- Módulos partilhados: cerca de 54 (base44/shared, prefixo olive)
 - Workflows agendados: 2 (VerificarRupturaStock, SincronizacaoOutbox)
 - Agentes: 1 (assistente_tradeflow); conectores: 1 (supabase)
 
 ## Leitura do resultado
-- Entidades com registos nos últimos 90 dias: 33; vazias: 13 (PosicaoMotorista, Faturacao, AprovacaoProspeccao, ChecklistEntrega, Ocorrencia, ProgramaIncentivo, ConquistaCampo, PagamentoDistribuidor, Veiculo, MaterialDivulgacao, PlanoAcaoIA, SolicitacaoAtualizacao, ClassificacaoVisita). Não migrar as vazias.
+- Entidades com registos nos últimos 90 dias: 31; vazias: 13 (PosicaoMotorista, Faturacao, AprovacaoProspeccao, ChecklistEntrega, Ocorrencia, ProgramaIncentivo, ConquistaCampo, PagamentoDistribuidor, Veiculo, MaterialDivulgacao, PlanoAcaoIA, SolicitacaoAtualizacao, ClassificacaoVisita). Não migrar as vazias.
 - Atividade recente concentra-se em Pedido (hoje), CadastroEquipa (hoje), LogAuditoria (hoje), PerfilOlive, OperacaoControlo e MovimentoEstoque (12-02), Venda (12-01).
 - Nomes que coincidem com o app TradeFlow: Cliente, Produto, Pedido, ItemPedido, Entrega, Rota, Visita, Venda, Campanha, CondicaoPagamento, InteracaoCRM, OportunidadeCRM. Quem pegar nas tarefas unifica com o recurso novo indicado, sem duplicar clientes nem produtos.
 - Regras de negócio do app vivem em base44/shared/olive*.ts (ler primeiro as regras puras: oliveVendaFinanceira, oliveStockOperacional, oliveAbertura, oliveCadastroEquipa, oliveProjecao, oliveMatrizPermissoes).
