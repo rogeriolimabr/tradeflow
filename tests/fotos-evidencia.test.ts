@@ -1,7 +1,10 @@
 // Evidência fotográfica (FotoCheck do Base44): uma trava, um teste.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ambiente } from './ajuda.js';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
 import { arquivarExpirada, expiraEm, fotoExpirada, MOTIVO_EXPIRADA } from '../src/modulos/campo/fotos-evidencia.ts';
 
 function cenario() {
@@ -43,5 +46,14 @@ test('trava: ninguém muda o prazo nem os carimbos de arquivo', () => {
     const g = t.registros.atualizar(t.gestor1, 'fotos_visita', f.id, { arquivado_por: 'eu', arquivado_motivo: 'x', expira_em: '2099-01-01T00:00:00Z', descricao: 'ok' });
     assert.ok(!g.arquivado_por && !g.arquivado_motivo);
     assert.equal(g.expira_em, f.expira_em);
+  } finally { t.fechar(); }
+});
+
+test('trava: foto arquivada não se altera', () => {
+  const t = cenario();
+  try {
+    const f = t.registros.criar(t.promotor, 'fotos_visita', foto);
+    t.registros.arquivar(t.gestor1, 'fotos_visita', f.id);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'fotos_visita', f.id, { descricao: 'mudada' })).status >= 400);
   } finally { t.fechar(); }
 });
