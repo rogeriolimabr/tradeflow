@@ -4,6 +4,7 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { FUNCOES_CHEFIA } from '../opcoes.js';
 import { aplicarAcaoAcesso, DIAS_VALIDADE_CONVITE, type AcaoAcesso, type CadastroParaAcesso } from '../acesso-equipa.ts';
 import type { DefAcao } from '../../../nucleo/tipos.ts';
+import { exigirFuncaoEquipa } from '../regras.ts';
 
 export const FUNCOES_EQUIPA = ['ADMIN', 'GESTOR', 'COORDENADORA', 'SUPERVISOR', 'VENDEDOR', 'MOTORISTA', 'ARMAZEM', 'FINANCEIRO', 'MARKETING', 'CLIENTE'] as const;
 /** Permissões operacionais (olivePermissoes do Base44): só o perfil VENDEDOR as pode receber. */
@@ -49,6 +50,8 @@ const acoesAcesso: readonly DefAcao[] = ACOES_ACESSO.map((a) => ({
   chave: a.chave, rotulo: a.rotulo, icone: a.icone, permissao: 'editar', confirmar: a.confirmar,
   visivel: (r) => !r.arquivado && a.visivel(paraAcesso(r)),
   executar: ({ registro, usuario, servicos }) => {
+    // Matriz por função (T53m): quem tem cadastro ATIVO só gere acessos se a sua função o permitir (gerir_acessos).
+    exigirFuncaoEquipa(servicos.store, usuario, 'gerir_acessos');
     const admins = servicos.store.todos('cadastros_equipa').filter((c) => c.empresa_id === registro.empresa_id && !c.arquivado && c.funcao === 'ADMIN' && c.estado_acesso === 'ATIVO').length;
     const r = aplicarAcaoAcesso(paraAcesso(registro), a.chave, { ator_user_id: usuario.id, administradores_ativos: admins });
     if (!r.ok) throw Object.assign(new Error(r.erro), { status: r.estado });
