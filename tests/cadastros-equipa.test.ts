@@ -113,3 +113,24 @@ test('trava: não se desativa o último administrador ativo', () => {
     assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'desativar')).status, 403);
   } finally { t.fechar(); }
 });
+
+test('trava: aceitar o convite exige utilizador com o mesmo e-mail, associa-o, ativa o acesso e não repete', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'ana@x.ao', funcao: 'GESTOR', empresa_id: t.emp1.id });
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'aceitar')).status, 403); // ainda por convidar
+    t.registros.executarAcao(t.admin, R, a.id, 'convidar');
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'aceitar')).status, 409); // sem utilizador
+    t.registros.criar(t.admin, 'usuarios', { nome: 'Ana Outra', email: 'ana@x.ao', papel: 'gestor', empresa_id: t.emp2.id });
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'aceitar')).status, 409); // utilizador de outra empresa
+    t.registros.atualizar(t.admin, 'usuarios', String(t.store.todos('usuarios').find((x) => x['email'] === 'ana@x.ao')?.id), { email: 'outra@x.ao' });
+    const u = t.registros.criar(t.admin, 'usuarios', { nome: 'Ana', email: 'ANA@x.ao', papel: 'gestor', empresa_id: t.emp1.id });
+    const b = t.registros.executarAcao(t.admin, R, a.id, 'aceitar') as { estado_convite: string; estado_acesso: string; user_id: string };
+    assert.deepEqual([b.estado_convite, b.estado_acesso, b.user_id], ['ACEITE', 'ATIVO', u.id]);
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'aceitar')).status, 403); // já aceite
+    const c = t.registros.criar(t.admin, R, { nome: 'Outra Ana', email: 'ana2@x.ao', funcao: 'GESTOR', empresa_id: t.emp1.id });
+    t.registros.executarAcao(t.admin, R, c.id, 'convidar');
+    t.registros.atualizar(t.admin, 'usuarios', u.id, { email: 'ana2@x.ao' });
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, c.id, 'aceitar')).status, 409); // utilizador já associado
+  } finally { t.fechar(); }
+});
