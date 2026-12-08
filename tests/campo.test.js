@@ -432,3 +432,20 @@ test('atribuições a confirmar: corrigir marca CORRIGIDA e não mexe na loja', 
     assert.equal(t.r.obter(t.gestor1, 'lojas', t.loja.id).promotor_id ?? null, null);
   } finally { t.fechar(); }
 });
+
+test('loja não listada: pedido de cadastro entra na fila sem loja e não se atribui', () => {
+  const t = cenario();
+  try {
+    const v1 = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const c = t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v1.id, loja_nao_listada_nome: '  Mini Mercado Zango  ' });
+    assert.equal(c.loja_nao_listada_nome, 'Mini Mercado Zango');
+    assert.equal(c.escolha_manual, true);
+    assert.equal(t.r.atualizar(t.promotor1, 'checks_diarios', c.id, { loja_nao_listada_nome: 'Outra' }).loja_nao_listada_nome, 'Mini Mercado Zango', 'não muda depois');
+    const a = t.r.listar(t.supervisor, 'atribuicoes_confirmar', {}).itens[0];
+    assert.equal(a.loja_nao_listada, true);
+    assert.equal(a.loja_nome, 'Mini Mercado Zango');
+    assert.ok(!a.loja_id, 'sem loja cadastrada');
+    assert.equal(erroDe(() => t.r.atualizar(t.supervisor, 'atribuicoes_confirmar', a.id, { acao_tomada: 'ATRIBUIR_LOJA_PESSOA' })).status, 422);
+    assert.equal(t.r.atualizar(t.supervisor, 'atribuicoes_confirmar', a.id, { acao_tomada: 'MANTER_SEM_ATRIBUICAO' }).status, 'CONFIRMADA');
+  } finally { t.fechar(); }
+});
