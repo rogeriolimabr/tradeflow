@@ -124,10 +124,10 @@ test('trava: o mesmo bloco reenviado (outro client_write_id) é recusado, mesmo 
   const t = cenario();
   try {
     const i = t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-a' });
-    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-b' })), 'bloco idêntico recusado');
+    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-b' })).detalhes.erros.hash_bloco, 'bloco idêntico recusado pelo hash');
     t.r.arquivar(t.gestor1, 'check_itens', i.id);
     const erros = erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-c' })).detalhes.erros;
-    assert.ok(Object.keys(erros).length > 0, 'o original arquivado continua a travar o mesmo bloco');
+    assert.ok(erros.hash_bloco, 'o original arquivado continua a travar o mesmo bloco');
     assert.ok(t.r.criar(t.promotor1, 'check_itens', { ...t.base, produto: 'Outro', preco: 900, client_write_id: 'w-d' }).hash_bloco !== i.hash_bloco, 'bloco diferente passa');
   } finally { t.fechar(); }
 });
