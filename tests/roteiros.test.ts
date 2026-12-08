@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro, planearLoteSupervisor, equipaDoLote } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro, planearLoteSupervisor, equipaDoLote, arquivarRota, historicoDeRotas } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -159,4 +159,17 @@ test('lote por supervisor: equipa, domingo, criar só com lojas, atualizar mesmo
   assert.deepEqual(r.operacoes.map((o) => `${o.tipo}:${o.colaborador_id}:${o.lojas_ids.length}`), ['criar:s1:1', 'criar:r1:2', 'atualizar:p1:0']);
   const nova = r.operacoes[1];
   assert.ok(nova && nova.tipo === 'criar' && nova.supervisor_id === 's9' && nova.status === 'PLANEADA' && nova.visitas_planeadas === 2);
+});
+
+test('arquivar rota: fica ARQUIVADA e inativa; arquivar de novo é recusado; histórico só com desativadas, mais recente primeiro', () => {
+  const a = arquivarRota({ ativo: true, status: 'PLANEADA' });
+  assert.deepEqual(a, { ok: true, alteracao: { ativo: false, status: 'ARQUIVADA' } });
+  const b = arquivarRota({ ativo: false, status: 'ARQUIVADA' });
+  assert.ok(!b.ok && b.status === 409);
+  const h = historicoDeRotas([
+    { id: '1', ativo: false, status: 'ARQUIVADA', criado_em: '2026-11-01' },
+    { id: '2', ativo: true, status: 'PLANEADA', criado_em: '2026-12-01' },
+    { id: '3', ativo: false, status: 'ARQUIVADA', criado_em: '2026-12-03' },
+  ]);
+  assert.deepEqual(h.map((r) => r.id), ['3', '1']);
 });
