@@ -63,7 +63,7 @@ export function slaConfigurado(
   return prioridade === 'CRITICA' ? Math.min(horas, 4) : horas;
 }
 
-export interface PessoaLinha { id: string; status?: string | null; supervisor_id?: string | null; arquivado?: boolean | number | null }
+export interface PessoaLinha { id: string; funcao?: string | null; status?: string | null; supervisor_id?: string | null; arquivado?: boolean | number | null }
 
 /**
  * Responsável automático (Base44: atribuirResponsavelPrazo): supervisor da loja; senão o supervisor direto de
@@ -79,7 +79,11 @@ export function responsavelAutomatico(
     const c = colaboradores.find((x) => x.id === id);
     return c && !c.arquivado && (c.status ?? 'ATIVO') === 'ATIVO' ? c.id : null;
   };
-  return ativo(loja?.supervisor_id) ?? ativo(reportou?.supervisor_id);
+  const direto = ativo(loja?.supervisor_id) ?? ativo(reportou?.supervisor_id);
+  if (direto) return direto;
+  // Último recurso (Base44, passo 4): qualquer colaborador ativo da empresa com função de supervisor (o primeiro por id, para ser estável).
+  const chefes = colaboradores.filter((c) => /supervisor/i.test(String(c.funcao ?? '')) && ativo(c.id)).map((c) => c.id).sort();
+  return chefes[0] ?? null;
 }
 
 /** Evidência exigida para enviar a resolução, por tipo de ocorrência (regra EVIDENCIA_POR_TIPO do Base44, Ocorrencias.jsx). */

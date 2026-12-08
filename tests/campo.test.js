@@ -301,6 +301,10 @@ test('T13h: SLA configurável e responsável automático (supervisor da loja, se
   assert.equal(responsavelAutomatico({ supervisor_id: 'S2' }, { supervisor_id: 'S4' }, col), 'S4', 'supervisor inativo passa à frente');
   assert.equal(responsavelAutomatico({ supervisor_id: 'S3' }, null, col), null, 'arquivado nunca é responsável');
   assert.equal(responsavelAutomatico(null, null, col), null);
+  const chefes = [{ id: 'C9', funcao: 'SUPERVISOR', status: 'ATIVO' }, { id: 'C2', funcao: 'Supervisor de zona', status: 'ATIVO' }, { id: 'C1', funcao: 'SUPERVISOR', status: 'INATIVO' }, { id: 'P1', funcao: 'PROMOTOR', status: 'ATIVO' }];
+  assert.equal(responsavelAutomatico(null, null, chefes), 'C2', 'sem supervisor direto, vale o primeiro supervisor ativo da empresa');
+  assert.equal(responsavelAutomatico({ supervisor_id: 'P1' }, null, chefes), 'P1', 'o supervisor da loja ganha ao da empresa');
+  assert.equal(responsavelAutomatico(null, null, [chefes[2], chefes[3]]), null, 'inativo e não-supervisor nunca');
 
   const t = cenario();
   try {
@@ -318,8 +322,8 @@ test('T13h: SLA configurável e responsável automático (supervisor da loja, se
     assert.ok(Math.abs(Date.parse(o.prazo) - antes - 2 * 3600000) < 60000, 'prazo pela regra de 2 h do tipo');
     t.r.atualizar(t.gestor1, 'sla_config', regra.id, { ativo: false });
     const o2 = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Ruptura 2', tipo: 'RUPTURA', prioridade: 'MEDIA', loja_id: t.loja.id });
-    assert.ok(!o2.responsavel_id, 'loja sem supervisor e promotor sem chefe: fica por atribuir');
-    assert.equal(o2.status, 'ABERTA');
+    assert.equal(o2.responsavel_id, sup.id, 'loja sem supervisor e promotor sem chefe: cai no supervisor ativo da empresa');
+    assert.equal(o2.status, 'ATRIBUIDA');
     assert.ok(Math.abs(Date.parse(o2.prazo) - antes - 120 * 3600000) < 60000, 'regra inativa: SLA padrão da prioridade');
   } finally { t.fechar(); }
 });
