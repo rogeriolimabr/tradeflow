@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { validarObrigatorios, gerarRelatorioTexto, erroPreco, aplicarPreco, diasDesdeConfirmacao, pesquisaObrigatoria, bloqueiaCheckin } from '../src/modulos/campo/pesquisa-repositor.ts';
+import { validarObrigatorios, gerarRelatorioTexto, erroPreco, aplicarPreco, diasDesdeConfirmacao, pesquisaObrigatoria, bloqueiaCheckin, podeVerPainelPesquisas, empresaDoPainel, montarPainel } from '../src/modulos/campo/pesquisa-repositor.ts';
 
 type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -124,4 +124,43 @@ test('pesquisa obrigatória: só repositor/promotor; DUPLICADA não conta; falha
   const falha = pesquisaObrigatoria('repositor', null);
   assert.deepEqual(falha, { obrigatoria: true, preenchida: false, indeterminado: true });
   assert.equal(bloqueiaCheckin(falha), false);
+});
+
+test('painel de pesquisas: só admin/misto/coordenador; coordenador preso à sua empresa', () => {
+  assert.equal(podeVerPainelPesquisas('Admin'), true);
+  assert.equal(podeVerPainelPesquisas('misto'), true);
+  assert.equal(podeVerPainelPesquisas('coordenador'), true);
+  assert.equal(podeVerPainelPesquisas('repositor'), false);
+  assert.equal(podeVerPainelPesquisas(undefined), false);
+  assert.equal(empresaDoPainel('coordenador', 'outra', 'minha'), 'minha');
+  assert.equal(empresaDoPainel('coordenador', 'outra', undefined), null);
+  assert.equal(empresaDoPainel('coordenador', 'outra', ''), null);
+  assert.equal(empresaDoPainel('admin', 'x', 'minha'), 'x');
+  assert.equal(empresaDoPainel('admin', '', 'minha'), '');
+});
+
+test('painel de pesquisas: filtros, contagem por pessoa, esperadas e limite de 200', () => {
+  const ps = [
+    { cliente_id: 'e1', data: '2026-12-01', loja: 'A', autor_nome: 'Ana' },
+    { cliente_id: 'e1', data: '2026-12-02', loja: 'B', autor_nome: 'Ana' },
+    { cliente_id: 'e1', data: '2026-12-03', loja: 'A', autor_id: 'u9' },
+    { cliente_id: 'e2', data: '2026-12-02', loja: 'A', autor_nome: 'Rui' },
+  ];
+  const cols = [
+    { cliente_id: 'e1', funcao: 'repositor' }, { cliente_id: 'e1', funcao: 'promotor' },
+    { cliente_id: 'e1', funcao: 'supervisor' }, { cliente_id: 'e2', funcao: 'repositor' },
+  ];
+  const t = montarPainel(ps, {}, cols);
+  assert.equal(t.total_enviadas, 4);
+  assert.equal(t.esperadas, 0);
+  const e1 = montarPainel(ps, { empresa_id: 'e1', de: '2026-12-02', ate: '2026-12-03' }, cols);
+  assert.equal(e1.total_enviadas, 2);
+  assert.equal(e1.esperadas, 2);
+  assert.deepEqual(e1.por_pessoa, { Ana: 1, u9: 1 });
+  assert.equal(montarPainel(ps, { loja: 'A', pessoa: 'Rui' }, cols).total_enviadas, 1);
+  assert.deepEqual(montarPainel([{ data: 'x' }], {}, []).por_pessoa, { '—': 1 });
+  const muitas = Array.from({ length: 250 }, () => ({ cliente_id: 'e1', data: '2026-12-01', autor_nome: 'Ana' }));
+  const m = montarPainel(muitas, {}, []);
+  assert.equal(m.total_enviadas, 250);
+  assert.equal(m.pesquisas.length, 200);
 });
