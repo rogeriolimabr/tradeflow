@@ -3,6 +3,7 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { ehAdmin } from '../../../nucleo/papel.ts';
 import { totalPedido } from '../regras.js';
+import { exigirFuncaoEquipa } from '../../organizacao/regras.ts';
 
 const KZ_MAX = 100000000000;
 /** Estados do pedido que não aceitam pagamento (pagamentoOlive do Base44). */
@@ -107,6 +108,7 @@ export const queroPagamentos = definirRecurso({
     { chave: 'estornar', rotulo: 'Estornar pagamento', icone: 'alerta', permissao: 'editar', visivel: (r, u) => r.status !== 'ESTORNADO' && ehAdmin(u) && !vazio(r.estornado_motivo),
       confirmar: { titulo: 'Estornar o pagamento?', texto: 'O recebimento fica preservado como estornado e deixa de contar no saldo do pedido.', rotulo: 'Estornar' },
       executar: ({ registro, usuario, servicos }) => {
+        exigirFuncaoEquipa(servicos.store, usuario, 'estornar');
         const doPedido = servicos.store.todos('quero_pagamentos').filter((p) => p.pedido_id === registro.pedido_id && !p.arquivado);
         const reembolsos = servicos.store.todos('quero_reembolsos').filter((r) => r.pedido_id === registro.pedido_id && !r.arquivado);
         const cob = coberturaReembolsos(registro, doPedido, reembolsos.map((r) => ({ valor: r.valor, status: r.status })));

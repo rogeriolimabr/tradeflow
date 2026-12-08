@@ -129,3 +129,23 @@ test('trava: despesa contabilizada só muda com correção (motivo obrigatório,
     assert.equal(c.valor, 6000); assert.match(String(c.observacoes), /NF 12 \[CORREÇÃO \d{4}-\d{2}-\d{2}: Valor da fatura\]/); assert.ok(!c.motivo_correcao);
   } finally { t.fechar(); }
 });
+
+test('trava (T53k): o estorno consulta a matriz da função; FINANCEIRO estorna, COORDENADORA não, sem cadastro vale só o perfil', () => {
+  const t = cenario();
+  try {
+    const adm = { ...t.admin, empresa_id: t.emp1.id }; // administrador da empresa 1 (o do cenário não tem empresa)
+    const agora = new Date().toISOString();
+    const ligar = (funcao: string) => t.store.inserir('cadastros_equipa', { empresa_id: adm.empresa_id, nome: 'Pessoa', email: 'a@x.ao', funcao, matricula: `M-${funcao}`, user_id: adm.id, estado_convite: 'ACEITE', estado_acesso: 'ATIVO', criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 });
+    const p = t.pedido();
+    const g1 = t.pagar(p, 1000); const g2 = t.pagar(p, 1000);
+    for (const g of [g1, g2]) t.r.atualizar(adm, 'quero_pagamentos', g.id, { estornado_motivo: 'Erro de digitação' });
+    const cad = ligar('COORDENADORA');
+    assert.equal(erroDe(() => t.r.executarAcao(adm, 'quero_pagamentos', g1.id, 'estornar')).status, 403);
+    t.store.substituir('cadastros_equipa', { ...cad, funcao: 'FINANCEIRO' });
+    t.r.executarAcao(adm, 'quero_pagamentos', g1.id, 'estornar');
+    assert.equal(t.store.obter('quero_pagamentos', g1.id)?.status, 'ESTORNADO');
+    t.store.substituir('cadastros_equipa', { ...cad, funcao: 'COORDENADORA', estado_acesso: 'INATIVO' });
+    t.r.executarAcao(adm, 'quero_pagamentos', g2.id, 'estornar');
+    assert.equal(t.store.obter('quero_pagamentos', g2.id)?.status, 'ESTORNADO');
+  } finally { t.fechar(); }
+});
