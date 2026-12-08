@@ -150,3 +150,20 @@ test('trava: ficha de função própria só de uma ficha ativa da empresa; vazio
     assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: outra.id, empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
   } finally { t.fechar(); }
 });
+
+test('trava: datas do convite carimbadas só pelo servidor (envio, prazo de 7 dias, aceitação)', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'ana@x.ao', funcao: 'GESTOR', empresa_id: t.emp1.id, convite_enviado_em: '2000-01-01T00:00:00.000Z', convite_aceite_em: '2000-01-01T00:00:00.000Z' });
+    assert.equal(a.convite_enviado_em ?? null, null);
+    assert.equal(a.convite_aceite_em ?? null, null);
+    const c = t.registros.executarAcao(t.admin, R, a.id, 'convidar') as { convite_enviado_em: string; convite_expira_em: string; convite_aceite_em: string | null };
+    const dias = (Date.parse(c.convite_expira_em) - Date.parse(c.convite_enviado_em)) / 86400000;
+    assert.equal(Math.round(dias), 7);
+    assert.equal(c.convite_aceite_em ?? null, null);
+    t.registros.criar(t.admin, 'usuarios', { nome: 'Ana', email: 'ana@x.ao', papel: 'gestor', empresa_id: t.emp1.id });
+    const b = t.registros.executarAcao(t.admin, R, a.id, 'aceitar') as { convite_enviado_em: string; convite_aceite_em: string };
+    assert.equal(b.convite_enviado_em, c.convite_enviado_em);
+    assert.ok(Date.parse(b.convite_aceite_em) >= Date.parse(c.convite_enviado_em));
+  } finally { t.fechar(); }
+});
