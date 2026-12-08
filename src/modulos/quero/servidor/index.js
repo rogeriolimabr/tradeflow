@@ -13,6 +13,7 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { exigirAcao } from '../../organizacao/regras.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
 import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulacao.ts';
+import { ErroLote, classificarCandidato, lerModo, podeCancelarEmLote, validarExecucaoLote } from '../cancelamento-lote.ts';
 import { ErroNegociacao, marcarVistas } from '../negociacao.ts';
 import { saldoEventos, mesLuanda } from '../recursos/vendas.ts';
 import { ESTADOS_CREDITO_ABERTO, emAbertoPedido, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
@@ -408,6 +409,59 @@ export function criarServidorQuero(nucleo) {
   }
 
   /**
+   * Cancelamento em lote de vendas confirmadas de pedidos entregues (réplica de cancelarVendasLoteOlive). Só admin/gestor.
+   * Modos: `prever` (lista elegíveis e bloqueados, nada muda), `lote` (todos os elegíveis) e `selecao` (só os pedido_ids indicados).
+   * Elegível: venda CONFIRMADA, pedido ENTREGUE/PARCIAL, com entregas todas fechadas e sem devolução pendente; com pagamentos por
+   * estornar fica bloqueado. Executar exige motivo ≥ 5; cada pedido é anulado por `anularPedido` (uma transação cada, request_id
+   * `<base>:<pedido>`), no máximo `limite` por chamada (1–20, omissão 6): repetir a chamada enquanto `restantes` > 0.
+   * Não-elegível na hora (409) vai para `pendentes`; outro erro para `falhados`. O stock não é reposto: a mercadoria fica por receber.
+   * corpo: { modo?, ambiente_teste?, motivo, request_id, pedido_ids?, limite? }
+   */
+  function cancelarVendasLote(usuario, corpo = {}) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    const comoHttp = (fn) => { try { return fn(); } catch (e) { if (e instanceof ErroLote) throw new ErroHttp(e.status, e.message); throw e; } };
+    comoHttp(() => podeCancelarEmLote(usuario.papel));
+    const modo = comoHttp(() => lerModo(corpo.modo));
+    const teste = corpo.ambiente_teste === true;
+    const conta = usuario.conta_contratante_id ?? '';
+    const retornos = store.todos('kubuka_retornos').filter((r) => !r.arquivado && ['PENDENTE', 'RECEBIDA_PARCIAL'].includes(r.status));
+    const candidatos = [];
+    for (const v of store.todos('quero_vendas')) {
+      if (v.arquivado || v.status !== 'CONFIRMADA') continue;
+      let pedido;
+      try { pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', v.pedido_id); } catch { continue; }
+      if (!!pedido.ambiente_teste !== teste || (conta && (pedido.conta_contratante_id ?? '') !== conta) || pedido.arquivado) continue;
+      const entregas = store.todos('kubuka_entregas').filter((e) => e.pedido_id === pedido.id && !e.arquivado);
+      const bloqueio = classificarCandidato({
+        pedido_status: String(pedido.status),
+        entregas: entregas.map((e) => ({ status: String(e.status), devolucao_pendente: retornos.some((r) => r.entrega_id === e.id) })),
+        pagamentos: pagamentosDo(pedido.id).map((p) => ({ status: String(p.status) })),
+      });
+      if (bloqueio === null) continue;
+      candidatos.push({ venda_id: v.id, venda_numero: v.numero, pedido_id: pedido.id, pedido_numero: pedido.numero, valor: Math.round(Number(v.valor_liquido) || 0), data: v.data, ...(bloqueio ? { bloqueio } : {}) });
+    }
+    const elegiveis = candidatos.filter((c) => !c.bloqueio);
+    if (modo === 'prever') return { modo, ambiente_teste: teste, total: candidatos.length, alvos: elegiveis.length, elegiveis, bloqueados: candidatos.filter((c) => c.bloqueio) };
+    const exec = comoHttp(() => validarExecucaoLote({ modo, motivo: corpo.motivo, request_id: corpo.request_id ?? crypto.randomUUID(), pedido_ids: corpo.pedido_ids, limite: corpo.limite }));
+    const alvos = exec.modo === 'selecao' ? elegiveis.filter((c) => exec.pedidoIds.includes(c.pedido_id)) : elegiveis;
+    const concluidos = [];
+    const pendentes = [];
+    const falhados = [];
+    for (const c of alvos.slice(0, exec.limite)) {
+      try {
+        const r = anularPedido(usuario, { pedido_id: c.pedido_id, motivo: exec.motivo, request_id: `${exec.requestId}:${c.pedido_id}` });
+        concluidos.push({ pedido_id: c.pedido_id, pedido_numero: c.pedido_numero, venda_id: c.venda_id, venda_numero: c.venda_numero, valor_cancelado: r.venda?.valor_cancelado ?? 0, mercadoria_por_receber: r.mercadoria_por_receber === true, reembolso_id: r.reembolso?.id ?? null, idempotente: r._repetido === true });
+      } catch (e) {
+        const mensagem = e instanceof ErroHttp ? e.message : String(e?.message ?? e);
+        if (e instanceof ErroHttp && e.status === 409) pendentes.push({ pedido_id: c.pedido_id, pedido_numero: c.pedido_numero, motivo: mensagem });
+        else falhados.push({ pedido_id: c.pedido_id, pedido_numero: c.pedido_numero, venda_id: c.venda_id, erro: mensagem });
+      }
+    }
+    const restantes = Math.max(0, alvos.length - concluidos.length - pendentes.length);
+    return { modo, ambiente_teste: teste, request_id: exec.requestId, total_alvos: alvos.length, processados: concluidos.length + pendentes.length + falhados.length, restantes, concluidos, pendentes, falhados, resumo: { canceladas: concluidos.length, nao_elegiveis: pendentes.length, falhadas: falhados.length } };
+  }
+
+  /**
    * Devolução de cliente com várias linhas (réplica de registar_devolucao_cliente, que recebe itens[]): cada linha vira um registo
    * de quero_devolucoes_cliente (request_id `<rid>:<n>`), todas na mesma transação — se uma linha falhar nenhuma fica. Reenvio com o
    * mesmo request_id devolve as linhas já registadas sem repetir stock nem abate. As travas por linha são as do recurso.
@@ -435,6 +489,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
   };
 }

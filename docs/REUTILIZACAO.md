@@ -152,3 +152,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — RBAC configurável por empresa (TRBACa)
 - **CASL / casbin / accesscontrol** (MIT/Apache-2.0): motores de permissões. **Não usados**: o `pode()` do núcleo já é o ponto único e a decisão é uma consulta a uma matriz função→recurso→ação guardada como dado; um motor extra traria dependência e outro modelo de regras. **Decisão:** regras puras próprias em src/nucleo/rbac.ts.
+
+## 08/12/2026 — Cancelamento em lote de vendas (T55e)
+- Regras de cancelarVendasLoteOlive do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regra pura própria e reuso do serviço quero.anularPedido, sem dependência.
