@@ -1,0 +1,87 @@
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { FUNCOES_CHEFIA } from '../opcoes.js';
+
+export const FUNCOES_EQUIPA = ['ADMIN', 'GESTOR', 'COORDENADORA', 'SUPERVISOR', 'VENDEDOR', 'MOTORISTA', 'ARMAZEM', 'FINANCEIRO', 'MARKETING', 'CLIENTE'] as const;
+/** Permissões operacionais (olivePermissoes do Base44): só o perfil VENDEDOR as pode receber. */
+export const PERMISSOES_OPERACIONAIS = ['alcance_conta', 'pode_marketing', 'pode_recebimentos', 'pode_cancelar_pedido'] as const;
+
+/** Próxima matrícula USR-NNNNNN: maior sequência existente + 1 (nunca repete). */
+export function proximaMatriculaEquipa(existentes: readonly string[]): string {
+  const maior = existentes.filter((m) => m.startsWith('USR-')).reduce((a, m) => Math.max(a, Number(m.slice(4)) || 0), 0);
+  return `USR-${String(maior + 1).padStart(6, '0')}`;
+}
+
+/** Fora do perfil VENDEDOR nenhuma permissão operacional se aplica (sem herança silenciosa). */
+// tipo-unknown: registo vindo de gravação, de qualquer tipo
+export function permissoesEfetivas(r: Record<string, unknown>): Record<string, boolean> {
+  return Object.fromEntries(PERMISSOES_OPERACIONAIS.map((n) => [n, r.funcao === 'VENDEDOR' && Boolean(r[n])]));
+}
+
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// tipo-unknown: valor de campo de formulário, de qualquer tipo
+const sim = (v: unknown) => v === true || v === 1;
+
+/**
+ * Cadastro da equipa (réplica de CadastroEquipa do Base44): prepara a função e as permissões antes de a pessoa
+ * existir no app. Só a administração; o cadastro não concede acesso (convite e acesso são só do servidor).
+ */
+export const cadastrosEquipa = definirRecurso({
+  nome: 'cadastros_equipa',
+  rotulo: 'Cadastro da equipa',
+  singular: 'Cadastro de equipa',
+  icone: 'pessoa',
+  campoTitulo: 'nome',
+  ordemPadrao: 'nome',
+  descricao: 'Prepara função e permissões de quem ainda não tem acesso. Preparar não concede acesso.',
+  campos: [
+    { nome: 'matricula', rotulo: 'Matrícula', tipo: 'texto', max: 40, lista: true },
+    { nome: 'nome', rotulo: 'Nome', tipo: 'texto', obrigatorio: true, min: 3, max: 120, lista: true },
+    { nome: 'email', rotulo: 'E-mail', tipo: 'email', obrigatorio: true, lista: true },
+    { nome: 'funcao', rotulo: 'Função', tipo: 'enum', opcoes: FUNCOES_EQUIPA.map((v) => op(v, v.charAt(0) + v.slice(1).toLowerCase())), obrigatorio: true, padrao: 'VENDEDOR', lista: true, filtro: true },
+    { nome: 'supervisor_id', rotulo: 'Supervisor previsto', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: FUNCOES_CHEFIA } },
+    { nome: 'conta_contratante_id', rotulo: 'Conta contratante', tipo: 'ref', ref: 'empresas' },
+    { nome: 'pode_aprovar', rotulo: 'Pode aprovar', tipo: 'booleano', padrao: false },
+    { nome: 'pode_exportar', rotulo: 'Pode exportar', tipo: 'booleano', padrao: false },
+    { nome: 'alcance_conta', rotulo: 'Âmbito de conta (só vendedor)', tipo: 'booleano', padrao: false },
+    { nome: 'pode_marketing', rotulo: 'Marketing (só vendedor)', tipo: 'booleano', padrao: false },
+    { nome: 'pode_recebimentos', rotulo: 'Recebimentos por validar (só vendedor)', tipo: 'booleano', padrao: false },
+    { nome: 'pode_cancelar_pedido', rotulo: 'Cancelar pedido antes de aprovação (só vendedor)', tipo: 'booleano', padrao: false },
+    { nome: 'estado_convite', rotulo: 'Convite', tipo: 'enum', opcoes: [op('POR_CONVIDAR', 'Por convidar', 'amarelo'), op('PENDENTE', 'Pendente', 'azul'), op('ACEITE', 'Aceite', 'verde'), op('EXPIRADO', 'Expirado'), op('CANCELADO', 'Cancelado')], somenteLeitura: true, padrao: 'POR_CONVIDAR', lista: true, filtro: true },
+    { nome: 'estado_acesso', rotulo: 'Acesso', tipo: 'enum', opcoes: [op('A_CONFIGURAR', 'A configurar', 'amarelo'), op('ATIVO', 'Ativo', 'verde'), op('INATIVO', 'Inativo')], somenteLeitura: true, padrao: 'A_CONFIGURAR', lista: true, filtro: true },
+    { nome: 'user_id', rotulo: 'Utilizador associado', tipo: 'texto', somenteLeitura: true, max: 64 },
+    { nome: 'observacoes', rotulo: 'Observações', tipo: 'texto', max: 300 },
+  ],
+  distribuicoes: [{ titulo: 'Cadastros por função', campo: 'funcao' }],
+  regras: {
+    antesDeGravar({ usuario, atual, entrada, valores, final, erros, servicos }) {
+      const set = (k: string, v: string | number | boolean | null) => { valores[k] = v; final[k] = v; };
+      const todos = servicos.store.todos('cadastros_equipa').filter((c) => c.empresa_id === (atual?.empresa_id ?? usuario.empresa_id ?? entrada.empresa_id ?? null));
+      // Convite, acesso e utilizador são do servidor: nascem POR_CONVIDAR / A_CONFIGURAR e o cliente não os muda.
+      for (const [k, v] of [['estado_convite', 'POR_CONVIDAR'], ['estado_acesso', 'A_CONFIGURAR'], ['user_id', null]] as const) set(k, atual ? ((atual[k] as string | null) ?? null) : v);
+      if (atual) {
+        if (!vazio(atual.user_id)) erros.nome = 'Cadastro já associado a um utilizador: altere o perfil de acesso, não o cadastro.';
+        if (atual.arquivado) erros.nome = 'Pedido de acesso arquivado: prepare um cadastro novo para esta pessoa.';
+      }
+      const email = String(final.email ?? '').trim().toLowerCase();
+      if (!EMAIL.test(email)) erros.email = 'Email inválido.';
+      else {
+        set('email', email);
+        if (todos.some((c) => !c.arquivado && c.id !== atual?.id && String(c.email).toLowerCase() === email)) erros.email = 'Já existe um cadastro para este e-mail.';
+      }
+      if (String(final.nome ?? '').trim().length < 3) erros.nome = erros.nome ?? 'O nome tem de ter pelo menos 3 letras.';
+      // Permissões operacionais só para VENDEDOR; fora dele recusam-se (não se herdam em silêncio).
+      for (const n of PERMISSOES_OPERACIONAIS) if (sim(final[n]) && final.funcao !== 'VENDEDOR') erros[n] = `Só o perfil VENDEDOR pode ter esta permissão (função ${String(final.funcao)}).`;
+      if (final.funcao === 'CLIENTE' && vazio(final.conta_contratante_id)) erros.conta_contratante_id = 'A função CLIENTE exige a conta contratante do cliente.';
+      if (!vazio(final.supervisor_id)) {
+        const s = servicos.store.obter('colaboradores', String(final.supervisor_id));
+        if (!s || s.status !== 'ATIVO') erros.supervisor_id = 'Supervisor inexistente ou com acesso não ativo.';
+        else if (!(FUNCOES_CHEFIA as readonly string[]).includes(String(s.funcao))) erros.supervisor_id = 'O supervisor indicado não tem função de gestão.';
+      }
+      // Matrícula: gerada se vazia; única na empresa.
+      if (vazio(final.matricula)) set('matricula', proximaMatriculaEquipa(todos.map((c) => String(c.matricula))));
+      else if (todos.some((c) => c.id !== atual?.id && c.matricula === final.matricula)) erros.matricula = 'Matrícula já usada.';
+    },
+  },
+});

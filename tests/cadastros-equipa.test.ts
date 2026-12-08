@@ -1,0 +1,77 @@
+// Cadastro da equipa (réplica de CadastroEquipa do Base44): uma trava, um teste.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import { proximaMatriculaEquipa, permissoesEfetivas } from '../src/modulos/organizacao/recursos/cadastros-equipa.ts';
+
+type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
+const R = 'cadastros_equipa';
+
+test('trava: só a administração (gestor, supervisor, promotor e cliente sem acesso)', () => {
+  const t = ambiente();
+  try {
+    t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'ana@x.ao', empresa_id: t.emp1.id });
+    for (const u of [t.gestor1, t.promotor1]) assert.equal(erroDe(() => t.registros.listar(u, R, {})).status, 403);
+  } finally { t.fechar(); }
+});
+
+test('trava: nome mínimo 3, e-mail válido e único; convite e acesso nascem do servidor', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: ' ANA@x.ao ', estado_convite: 'ACEITE', estado_acesso: 'ATIVO', user_id: 'u9', empresa_id: t.emp1.id });
+    assert.equal(a.email, 'ana@x.ao');
+    assert.equal(a.estado_convite, 'POR_CONVIDAR');
+    assert.equal(a.estado_acesso, 'A_CONFIGURAR');
+    assert.equal(a.user_id, null);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Ab', email: 'b@x.ao', empresa_id: t.emp1.id })).detalhes.erros.nome);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Bela Dias', email: 'sem-arroba', empresa_id: t.emp1.id })).detalhes.erros.email);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Outra Ana', email: 'ana@x.ao', empresa_id: t.emp1.id })).detalhes.erros.email);
+    const b = t.registros.atualizar(t.admin, R, a.id, { estado_acesso: 'ATIVO' });
+    assert.equal(b.estado_acesso, 'A_CONFIGURAR');
+  } finally { t.fechar(); }
+});
+
+test('trava: permissões operacionais só para VENDEDOR; CLIENTE exige conta contratante', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Motorista Um', email: 'm@x.ao', funcao: 'MOTORISTA', pode_marketing: true, empresa_id: t.emp1.id })).detalhes.erros.pode_marketing);
+    const v = t.registros.criar(t.admin, R, { nome: 'Vendedor Um', email: 'v@x.ao', funcao: 'VENDEDOR', pode_marketing: true, alcance_conta: true, empresa_id: t.emp1.id });
+    assert.equal(v.pode_marketing, true);
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, R, v.id, { funcao: 'GESTOR' })).detalhes.erros.pode_marketing);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Cliente Um', email: 'c@x.ao', funcao: 'CLIENTE', empresa_id: t.emp1.id })).detalhes.erros.conta_contratante_id);
+    const c = t.registros.criar(t.admin, R, { nome: 'Cliente Um', email: 'c@x.ao', funcao: 'CLIENTE', conta_contratante_id: t.emp2.id, empresa_id: t.emp1.id });
+    assert.equal(c.funcao, 'CLIENTE');
+  } finally { t.fechar(); }
+});
+
+test('trava: supervisor previsto tem de existir, estar ativo e ter função de chefia', () => {
+  const t = ambiente();
+  try {
+    const promotor = t.registros.criar(t.admin, 'colaboradores', { nome: 'Pedro Promotor', funcao: 'PROMOTOR', empresa_id: t.emp1.id });
+    const sup = t.registros.criar(t.admin, 'colaboradores', { nome: 'Sara Supervisora', funcao: 'SUPERVISOR', empresa_id: t.emp1.id });
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', supervisor_id: promotor.id, empresa_id: t.emp1.id })).detalhes.erros.supervisor_id);
+    assert.equal(t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', supervisor_id: sup.id, empresa_id: t.emp1.id }).supervisor_id, sup.id);
+  } finally { t.fechar(); }
+});
+
+test('trava: matrícula USR-NNNNNN gerada e única na empresa; arquivado liberta o e-mail', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', empresa_id: t.emp1.id });
+    const b = t.registros.criar(t.admin, R, { nome: 'Bela Dias', email: 'b@x.ao', empresa_id: t.emp1.id });
+    assert.equal(a.matricula, 'USR-000001');
+    assert.equal(b.matricula, 'USR-000002');
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, R, b.id, { matricula: 'USR-000001' })).detalhes.erros.matricula);
+    t.registros.arquivar(t.admin, R, a.id);
+    assert.equal(t.registros.criar(t.admin, R, { nome: 'Ana Nova', email: 'a@x.ao', empresa_id: t.emp1.id }).email, 'a@x.ao');
+  } finally { t.fechar(); }
+});
+
+test('regras puras: próxima matrícula e permissões efetivas (fora de VENDEDOR nenhuma)', () => {
+  assert.equal(proximaMatriculaEquipa([]), 'USR-000001');
+  assert.equal(proximaMatriculaEquipa(['USR-000009', 'X']), 'USR-000010');
+  assert.equal(permissoesEfetivas({ funcao: 'GESTOR', pode_marketing: true }).pode_marketing, false);
+  assert.equal(permissoesEfetivas({ funcao: 'VENDEDOR', pode_marketing: true }).pode_marketing, true);
+});
