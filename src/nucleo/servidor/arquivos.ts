@@ -78,7 +78,7 @@ export function criarArquivos({ config, armazenamento }: { config: { dadosDir: s
 
   function caminho(empresa: string, nome: string): { chave: string; tipo: TipoArquivo } {
     const [base, ext] = String(nome).split('.');
-    if (!SEGMENTO.test(String(empresa)) || !SEGMENTO.test(base ?? '') || !ehExtensao(ext)) throw new ErroHttp(404, 'Ficheiro não encontrado.');
+    if (!SEGMENTO.test(String(empresa)) || !SEGMENTO.test(base ?? '') || !ehExtensao(ext)) throw new ErroHttp(404, 'Ficheiro não encontrado.'); // nosemgrep: regex_dos — SEGMENTO é fixa e linear; entrada já limitada
     return { chave: `${empresa}/${base}.${ext}`, tipo: TIPOS[ext] };
   }
 

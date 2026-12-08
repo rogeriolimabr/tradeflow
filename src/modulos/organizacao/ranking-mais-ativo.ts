@@ -32,7 +32,7 @@ export function rankingMaisAtivo(atividades: AtividadeColaborador[]): LinhaRanki
 
 /** Atividade em dia de folga (semanal do colaborador ou coletiva da empresa) não conta. Dias: 0 = domingo. */
 export function emFolga(data: string, folgaSemanal: readonly number[], folgaColetiva: readonly number[]): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) return false; // nosemgrep: regex_dos — regex fixa de tamanho constante (AAAA-MM-DD)
   const dia = new Date(`${data}T12:00:00Z`).getUTCDay();
   return folgaColetiva.includes(dia) || folgaSemanal.includes(dia);
 }

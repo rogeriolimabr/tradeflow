@@ -222,7 +222,7 @@ export class Replica {
 
   private inserirLinhas(tabela: string, linhas: readonly LinhaRemota[]): void {
     if (!linhas.length) return;
-    if (!/^[a-z_][a-z0-9_]*$/.test(tabela)) throw new Error(`Nome de tabela inválido: ${tabela}`);
+    if (!/^[a-z_][a-z0-9_]*$/.test(tabela)) throw new Error(`Nome de tabela inválido: ${tabela}`); // nosemgrep: regex_dos — regex fixa e linear de identificador de tabela
     // Só colunas normais (as geradas são calculadas pela própria base).
     // sql-seguro: tabela validada acima e vinda do sqlite_master local
     const normais = new Set(this.store.db.prepare(`PRAGMA table_xinfo(${tabela})`).all().filter((c) => Number(c.hidden) === 0).map((c) => String(c.name)));

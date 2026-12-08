@@ -42,7 +42,7 @@ export function lerCsv(texto: string | null | undefined, separador?: string): st
 
 function escaparCelula(valor: Celula, sep: string): string {
   if (valor === null || valor === undefined) return '';
-  let s = String(valor);
+  let s = String(valor); // nosemgrep: regex_dos — regexes lineares sobre uma célula; sem retrocesso
   // Evita injeção de fórmulas ao abrir no Excel.
   if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
   return /["\n\r]/.test(s) || s.includes(sep) ? `"${s.replace(/"/g, '""')}"` : s;

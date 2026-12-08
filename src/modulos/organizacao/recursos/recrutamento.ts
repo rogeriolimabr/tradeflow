@@ -17,7 +17,7 @@ export function idadeEmAnos(nascimento: string, hoje: Date = new Date()): number
   return idade;
 }
 
-const codigo = () => Math.random().toString(36).slice(2, 10).toUpperCase();
+const codigo = () => crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase();
 
 /** Processo de recrutamento (ProcessoRecrutamento): só a gestão; o código do link público é gerado pelo servidor e não muda. */
 export const processosRecrutamento = definirRecurso({

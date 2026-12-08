@@ -113,7 +113,7 @@ export const fichasCadastro = definirRecurso({
         set('matricula', String(atual.matricula));
         if (!gestao) for (const k of SO_GESTAO) if (k in valores && (valores[k] ?? null) !== (atual[k] ?? null)) { erros[k] = 'Só a gestão altera este campo.'; set(k, (atual[k] as string | number | boolean | null) ?? null); }
         if (!gestao && atual.user_id !== usuario.id) erros.nome_completo = 'Só pode alterar a sua própria ficha.';
-        if ('user_id' in valores && (valores.user_id ?? null) !== (atual.user_id ?? null)) { erros.user_id = 'O utilizador da ficha não muda.'; set('user_id', (atual.user_id as string | null) ?? null); }
+        if ('user_id' in valores && (valores.user_id ?? null) !== (atual.user_id ?? null)) { erros.user_id = 'O utilizador da ficha não muda.'; set('user_id', (atual.user_id as string | null) ?? null); } // nosemgrep: node_username — user_id é o nome de um campo, não uma credencial
       } else {
         // Quem não é gestão cria só a sua ficha, sem campos de contrato; a matrícula é do servidor.
         if (!gestao) {
@@ -122,7 +122,7 @@ export const fichasCadastro = definirRecurso({
         } else if (vazio(final.user_id)) set('user_id', null);
         set('matricula', proximaMatricula(new Date().getFullYear(), todas.map((f) => String(f.matricula))));
       }
-      if (!vazio(final.user_id) && todas.some((f) => !f.arquivado && f.user_id === final.user_id && f.id !== atual?.id)) erros.user_id = 'Este utilizador já tem ficha de cadastro.';
+      if (!vazio(final.user_id) && todas.some((f) => !f.arquivado && f.user_id === final.user_id && f.id !== atual?.id)) erros.user_id = 'Este utilizador já tem ficha de cadastro.'; // nosemgrep: node_username — user_id é o nome de um campo, não uma credencial
       if (vazio(final.nome_completo)) erros.nome_completo = erros.nome_completo ?? 'Indique o nome completo.';
       if (vazio(final.funcao)) erros.funcao = 'Indique a função.';
       if (!vazio(final.bi_data_emissao) && !vazio(final.bi_data_validade) && String(final.bi_data_validade) < String(final.bi_data_emissao)) erros.bi_data_validade = 'A validade do BI não pode ser antes da emissão.';

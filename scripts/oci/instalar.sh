@@ -5,11 +5,21 @@
 set -euo pipefail
 [ "$(id -u)" -ne 0 ] || { echo "Corre como utilizador normal (com sudo), não como root."; exit 1; }
 
+# Descarrega para um ficheiro temporário e só depois executa (nada de curl | bash: o conteúdo fica à vista antes de correr).
+descarregar_e_correr() {
+  local url="$1"; shift
+  local tmp; tmp="$(mktemp)"
+  curl -fsSL --proto '=https' --tlsv1.2 -o "$tmp" "$url" || { rm -f "$tmp"; echo "Falha a descarregar $url"; exit 1; }
+  [ -s "$tmp" ] || { rm -f "$tmp"; echo "Ficheiro vazio de $url"; exit 1; }
+  "$@" "$tmp"
+  rm -f "$tmp"
+}
+
 echo "== 1/5 Pacotes do sistema"
 if command -v apt-get >/dev/null; then
   sudo apt-get update -y
   sudo apt-get install -y git curl ca-certificates build-essential
-  curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+  descarregar_e_correr https://deb.nodesource.com/setup_22.x sudo -E bash
   sudo apt-get install -y nodejs
   sudo mkdir -p -m 755 /etc/apt/keyrings
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
@@ -17,7 +27,7 @@ if command -v apt-get >/dev/null; then
   sudo apt-get update -y && sudo apt-get install -y gh
 else
   sudo dnf install -y git curl gcc-c++ make 'dnf-command(config-manager)'
-  curl -fsSL https://rpm.nodesource.com/setup_22.x | sudo bash -
+  descarregar_e_correr https://rpm.nodesource.com/setup_22.x sudo bash
   sudo dnf install -y nodejs
   sudo dnf config-manager --add-repo https://cli.github.com/packages/rpm/gh-cli.repo
   sudo dnf install -y gh
@@ -25,7 +35,7 @@ fi
 node -v
 
 echo "== 2/5 Claude Code"
-command -v claude >/dev/null || curl -fsSL https://claude.ai/install.sh | bash
+command -v claude >/dev/null || descarregar_e_correr https://claude.ai/install.sh bash
 export PATH="$HOME/.local/bin:$PATH"
 claude --version
 

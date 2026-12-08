@@ -36,7 +36,7 @@ export function aplicarAcaoAcesso(c: CadastroParaAcesso, acao: AcaoAcesso, ctx: 
   switch (acao) {
     case 'convidar':
       if (c.estado_acesso === 'INATIVO') return recusa('Cadastro com acesso inativo: reative o acesso antes de enviar um convite.');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c.email ?? '').trim())) return recusa('Sem e-mail válido não há convite.', 400);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c.email ?? '').trim())) return recusa('Sem e-mail válido não há convite.', 400); // nosemgrep: regex_dos — regex linear (classes disjuntas), e-mail limitado pelo esquema
       if (c.estado_convite === 'PENDENTE') return recusa('Já existe um convite pendente.');
       if (c.estado_convite === 'ACEITE') return recusa('O convite já foi aceite.');
       return { ok: true, ...mantem, estado_convite: 'PENDENTE' };

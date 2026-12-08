@@ -117,7 +117,7 @@ export function contexto(): Servicos {
     const config = lerConfig();
     const store = criarArmazenamento(config);
     const migracao = migrarJsonSeNecessario(store, config);
-    if (migracao) console.log(`[sqlite] dados antigos migrados para SQLite (cópia em ${migracao.copia}):`, migracao.relatorio);
+    if (migracao) console.log('[sqlite] dados antigos migrados para SQLite (cópia em %s):', migracao.copia, migracao.relatorio);
     const s = montarServicos({ config, store });
     try { s.store.backupDiario(); } catch (e) { console.warn(`[backup] ${e instanceof Error ? e.message : String(e)}`); }
     setInterval(() => { try { s.store.backupDiario(); } catch { /* ignora */ } }, 6 * 60 * 60 * 1000).unref?.();

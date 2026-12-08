@@ -7,8 +7,13 @@ import { enfileirar, listarFila, atualizarNaFila, removerDaFila } from './armaze
 
 export const LOTE = 50;
 
+let contadorLocal = 0;
 export function novoClientId(prefixo = 'op') {
-  const aleatorio = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '') : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  // Sem Math.random: onde falta randomUUID (contextos não seguros) usa getRandomValues; só em último caso hora + contador.
+  const c = typeof crypto !== 'undefined' ? crypto : null;
+  const aleatorio = c?.randomUUID ? c.randomUUID().replace(/-/g, '')
+    : c?.getRandomValues ? Array.from(c.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+    : `${Date.now().toString(36)}${(contadorLocal++).toString(36)}`;
   return `${prefixo}-${aleatorio}`.slice(0, 64);
 }
 

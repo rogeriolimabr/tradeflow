@@ -91,7 +91,7 @@ export function rota(
     } catch (e) {
       if (ehErroHttp(e)) return json({ erro: e.message, ...(e.detalhes ?? {}) }, e.status);
       const ref = Date.now().toString(36);
-      console.error(`[erro ${ref}] ${request.method} ${url.pathname}:`, e);
+      console.error('[erro %s] %s %s:', ref, request.method, url.pathname, e);
       return json({ erro: `Erro interno (ref. ${ref}). O detalhe ficou no terminal.` }, 500);
     }
   }
@@ -103,7 +103,7 @@ export function rota(
       pronto = await contextoPronto();
       await pronto.replica?.puxar(); // com Turso: traz o que outras instâncias gravaram
     } catch (e) {
-      console.error(`[base] ${request.method} ${url.pathname}:`, e);
+      console.error('[base] %s %s:', request.method, url.pathname, e);
       return json({ erro: 'Base de dados indisponível. Tente de novo em instantes.' }, 503);
     }
     const escritas: Escrita[] = [];
@@ -112,7 +112,7 @@ export function rota(
       try {
         await pronto.replica.empurrar(escritas);
       } catch (e) {
-        console.error(`[base] envio ao Turso falhou em ${request.method} ${url.pathname}:`, e);
+        console.error('[base] envio ao Turso falhou em %s %s:', request.method, url.pathname, e);
         return json({ erro: 'Não foi possível gravar na base central: nada foi guardado. Tente de novo.' }, 503);
       }
     }

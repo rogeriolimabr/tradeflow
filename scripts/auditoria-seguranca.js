@@ -24,9 +24,11 @@ const servidor = codigo.filter((f) => f.includes(`${path.sep}servidor${path.sep}
 const procurar = (lista, regex, { aceitarMarcador } = {}) => lista.flatMap((f) => {
   const linhas = ler(f).split('\n');
   // Com marcador "sql-seguro: <motivo>" na linha ou na anterior, a interpolação foi revista (identificadores validados).
-  return linhas.map((l, i) => (regex.test(l) && !(aceitarMarcador && /sql-seguro:/.test(`${linhas[i - 1] ?? ''} ${l}`)) ? `${f}:${i + 1}` : null)).filter(Boolean);
+  return linhas.map((l, i) => (regex.test(l) && !(aceitarMarcador && /sql-seguro:/.test(`${linhas[i - 1] ?? ''} ${l}`)) ? `${f}:${i + 1}` : null)).filter(Boolean); // nosemgrep: regex_dos — regex fixa sobre texto do próprio repositório, sem retrocesso
 });
-const correr = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', shell: process.platform === 'win32' });
+// Sem shell. O npm corre pelo node (npm_execpath, definido por `npm run`), que também serve no Windows.
+const npmCli = process.env.npm_execpath;
+const correr = (cmd, args) => (cmd === 'npm' && npmCli ? spawnSync(process.execPath, [npmCli, ...args], { encoding: 'utf8', shell: false }) : spawnSync(cmd, args, { encoding: 'utf8', shell: false }));
 
 // ---------------------------------------------------------------- Regras e decisões permanentes
 for (const [titulo, script] of [['Regras permanentes intactas (SHA-256)', 'scripts/guardiao-regras.js'], ['Regras do AGENTS.md', 'scripts/regras.js'], ['Decisões permanentes', 'scripts/decisoes.js']]) {
