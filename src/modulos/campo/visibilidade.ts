@@ -92,3 +92,12 @@ export function erroConclusaoOrdem(e: { estado: unknown; motivo: unknown; observ
   if (e.estado === 'FEITA' && !texto(e.observacao) && !e.temFoto) return { campo: 'observacao_conclusao', mensagem: 'Descreve a execução ou junta evidência fotográfica para concluir.' };
   return null;
 }
+
+export const EXPOSICOES_VIS = ['OTIMA', 'BOA', 'REGULAR', 'MA'] as const;
+
+/** Validação do levantamento de produto (visSalvarProdutoLevantamento): nome obrigatório; exposição, se vier, OTIMA/BOA/REGULAR/MA. */
+export function erroLevantamento(e: { nome: unknown; exposicao: unknown }): { campo: string; mensagem: string } | null { // tipo-unknown: valores vindos do telemóvel, validados aqui
+  if (typeof e.nome !== 'string' || e.nome.trim().length === 0) return { campo: 'nome_produto', mensagem: 'nome_produto obrigatório.' };
+  if (e.exposicao !== undefined && e.exposicao !== null && e.exposicao !== '' && !(EXPOSICOES_VIS as readonly unknown[]).includes(e.exposicao)) return { campo: 'exposicao', mensagem: 'Exposição inválida. Use: OTIMA, BOA, REGULAR ou MA.' }; // tipo-unknown: valores vindos do telemóvel, validados aqui
+  return null;
+}
