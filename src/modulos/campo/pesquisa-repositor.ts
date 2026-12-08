@@ -110,3 +110,23 @@ export function diasDesdeConfirmacao(confirmadoEm: string | null | undefined, ag
   if (!confirmadoEm) return null;
   return Math.floor((Date.parse(agora) - Date.parse(confirmadoEm)) / 86_400_000);
 }
+
+export const FUNCOES_COM_PESQUISA_OBRIGATORIA = ['repositor', 'promotor'] as const;
+
+export interface EstadoPesquisaObrigatoria { obrigatoria: boolean; preenchida: boolean; indeterminado: boolean }
+
+/**
+ * Réplica de verificarPesquisaObrigatoria: só repositor/promotor estão sujeitos; conta qualquer registo de hoje
+ * que não seja DUPLICADA; uma falha de leitura (registos = null) é «indeterminado» e nunca bloqueia ninguém.
+ */
+export function pesquisaObrigatoria(funcao: string | null | undefined, registosDeHoje: { status?: string }[] | null): EstadoPesquisaObrigatoria {
+  const f = String(funcao ?? '').toLowerCase();
+  if (!(FUNCOES_COM_PESQUISA_OBRIGATORIA as readonly string[]).includes(f)) return { obrigatoria: false, preenchida: true, indeterminado: false };
+  if (registosDeHoje === null) return { obrigatoria: true, preenchida: false, indeterminado: true };
+  return { obrigatoria: true, preenchida: registosDeHoje.some((r) => r.status !== 'DUPLICADA'), indeterminado: false };
+}
+
+/** O check-in só fica bloqueado quando a pesquisa é obrigatória, não foi feita e a leitura não falhou. */
+export function bloqueiaCheckin(e: EstadoPesquisaObrigatoria): boolean {
+  return e.obrigatoria && !e.preenchida && !e.indeterminado;
+}
