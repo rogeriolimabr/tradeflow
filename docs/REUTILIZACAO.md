@@ -149,3 +149,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Anulação manual (T55c)
 - Regras puras da réplica de anularOlive; nada externo a reutilizar. **Decisão:** módulo próprio, sem dependência.
+
+## 08/12/2026 — RBAC configurável por empresa (TRBACa)
+- **CASL / casbin / accesscontrol** (MIT/Apache-2.0): motores de permissões. **Não usados**: o `pode()` do núcleo já é o ponto único e a decisão é uma consulta a uma matriz função→recurso→ação guardada como dado; um motor extra traria dependência e outro modelo de regras. **Decisão:** regras puras próprias em src/nucleo/rbac.ts.
