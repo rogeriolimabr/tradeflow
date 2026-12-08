@@ -392,3 +392,30 @@ Resumo: 153 entidades usadas nos últimos 90 dias, 90 vazias, 1 sem alterações
 Nota: muitas das usadas são técnicas (Log_Trafego, SystemErrorLog, LogErrosDeus, AuditLog, ConsumoIA, InsightIA, BriefingLog, ResultadoTesteSistema, Sentinel*, DiagnosticoSeguranca, IncidenteGovernanca, CasoIntegridade, HistoricoEdicao, ArranqueDiagnostico, EspectadorTV, Score_Usuario, HistoricoPontuacaoPromotor, ConfiguracaoGlobal, Configuracao, NotificacaoApp, UsuarioPermissao, Permissao…). Não têm página de negócio própria e não entram em tarefas de réplica; o dono decide mais tarde se algum se migra.
 
 Páginas cruzadas por grep das entidades em src/pages (120 ocorrências, T9a2). Funções (432) e workflows (75) ainda sem cruzamento: T9a3.
+
+## Funções (T9a3, só leitura; 2026-12-08)
+Método: das 432 funções em base44/functions, 170 são chamadas por páginas (`base44.functions.invoke`, src/pages). As restantes (262) são de automação, migração/correção única, diagnóstico ou auditoria e não se replicam como função: o que fazem passa a ser regra do servidor novo (travas nos recursos) ou rotina agendada. Funções de correção única (corrigir*, migrar*, backfill*, fix*, normalizar*, popular*) não se replicam.
+
+### Funções de negócio usadas pelas páginas, por tarefa de réplica
+| Tarefa | Funções a respeitar (travas a listar no PR) |
+|---|---|
+| T10 Vendas | registrarVendaCampoSeguro (feita), registrarPrecosLoja, calcularAtribuicaoVendas (AtribuicaoVendas.jsx), auditarAcessoVendasCampo |
+| T13 Check diário | guardarStockValidado, salvarReflexaoVisita, atribuirResponsavelPrazo, verificarOcorrenciaDuplicada, carregarDetalheCheck, assinarFotosVisita |
+| T14 Roteiros | pedirRoteiroSupervisor; workflows Geração Diária Roteiros Fixos, Distribuição Roteiros |
+| T15 Ponto | baterPontoServidor, resolverCadastroPonto, anularFaltaPonto, consultarPontosDiariosSeguro, justificarFechoAutomatico; workflows Fecho Automatico Pontos, Marcacao Automatica Faltas, Recuperação Fecho Pontos |
+| T17 Ações | gerirAcao, gerarLinkAcaoCampo, gerarLinkGestaoAcao, validarTokenAcaoCampo, validarTokenGestaoAcao, registrarCheckInCampo, finalizarCheckOutCampo, verificarFaturasCampo, consultarLinksAcaoAutorizados |
+| T19 Metas | sugerirMetasDinamicas |
+| T21 Missão diária | processarConclusaoTarefaGamificada |
+| T22 Pendências (feita) | workflow Cobrança Diária Pendências (função cobrancaDiariaPendencias) ainda por replicar |
+| T24 Ata | gerarAtaDiariaMelhorias |
+| T25 Formação | emitirCertificadoCurso, gestaoCertificados, buscarTreinamentosAutomaticos |
+| T26 Mercado | mercadoInteligencia, mercadoExportar |
+| T31 Incentivo | calcularRankingIncentivo; workflow Fecho Plano Incentivo |
+| T32 Rede social | criarPostRedeSocial, acessarPostRedeSocial, responderRedeSocialIA, alimentarRedeSocialAutomatica |
+| T33 Carteira (dono) | debitoDiarioWallets, recarregarWallet, aprovarRecarga |
+
+### Rotinas agendadas (workflows) com regra de negócio a replicar
+Prazos Status Automatico, Atualização Vencimentos, Alerta Visita Pendente Atrasada, Contratos Pre-Pagos Expiracao, Alerta Fim Contrato, Cobrança Diária Pendências, Geração Diária Roteiros Fixos, Fecho Automatico Pontos, Marcacao Automatica Faltas. Os outros (relatórios WhatsApp/e-mail, auto-correção, guardiões, IA, simuladores, espelhamento) ficam fora: não são regra de negócio.
+
+### Páginas com funções próprias sem tarefa até agora (criadas T34–T40)
+Recrutamento/candidaturas, promotoras (inscrição, aprovação, links), avaliações de supervisores, painel do supervisor e confirmações, visibilidade PDV, apresentação do promotor, campanhas, Sessions. Uso das entidades correspondentes deve ser confirmado na tarefa antes de construir (critério dos 90 dias).
