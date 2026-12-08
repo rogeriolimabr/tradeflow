@@ -30,3 +30,28 @@ test('trava (T53p): responsável da carteira existe, é da empresa e está ativo
     assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: outro.id }).vendedor_id, outro.id);
   } finally { t.fechar(); }
 });
+
+test('auditoria (T53q): a atribuição e a troca de carteira ficam registadas com quem, antes e depois', () => {
+  const t = ambiente();
+  try {
+    const agora = new Date().toISOString();
+    const base = { empresa_id: t.emp1.id, criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 };
+    const a = t.store.inserir('colaboradores', { ...base, nome: 'Vendedor A', funcao: 'VENDEDOR', status: 'ATIVO' });
+    const b = t.store.inserir('colaboradores', { ...base, nome: 'Vendedor B', funcao: 'VENDEDOR', status: 'ATIVO' });
+    const cli = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Q', telefone: '923000011', empresa_id: t.emp1.id });
+    t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: a.id });
+    t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: b.id });
+    const lista = t.auditoria.listar(t.admin, { recurso: 'crm_clientes', registro_id: cli.id, por_pagina: '50' }).itens;
+    const trocas = lista.filter((e) => e.acao === 'editar' && e.alteracoes && typeof e.alteracoes === 'object' && 'vendedor_id' in e.alteracoes);
+    assert.equal(trocas.length, 2);
+    // tipo-unknown: valores arbitrários do JSON de auditoria, só comparados
+    const pares = trocas.map((e) => (e.alteracoes as Record<string, [unknown, unknown]>).vendedor_id ?? []);
+    assert.ok(pares.some(([antes, depois]) => (antes ?? null) === null && depois === a.id), 'atribuição inicial registada');
+    assert.ok(pares.some(([antes, depois]) => antes === a.id && depois === b.id), 'troca registada');
+    assert.ok(trocas.every((e) => e.usuario_id === t.admin.id), 'quem alterou registado');
+    // edição sem mexer na carteira não gera diferença de vendedor_id
+    t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { observacoes: 'nota' });
+    const depois = t.auditoria.listar(t.admin, { recurso: 'crm_clientes', registro_id: cli.id, por_pagina: '50' }).itens;
+    assert.equal(depois.filter((e) => e.alteracoes && typeof e.alteracoes === 'object' && 'vendedor_id' in e.alteracoes).length, 2);
+  } finally { t.fechar(); }
+});
