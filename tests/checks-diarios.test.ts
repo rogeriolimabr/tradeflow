@@ -108,3 +108,23 @@ test('trava: horas à mão só pela equipa; o promotor só vê as suas fichas; s
     assert.equal(t.r.listar(cliente, 'checks_diarios').total, 1);
   } finally { t.fechar(); }
 });
+
+test('trava: score, rupturas e duração calculados no servidor a partir dos itens; loja fechada = 50', async () => {
+  const { scoreDaFicha, duracaoMinutos } = await import('../src/modulos/campo/checkdiario.ts');
+  assert.equal(duracaoMinutos('08:00', '10:30'), 150);
+  assert.equal(duracaoMinutos('23:00', '01:00'), 120);
+  assert.equal(duracaoMinutos('', '10:00'), 0);
+  assert.deepEqual(scoreDaFicha({ loja_fechada: true }, true, []), { score: 50, rupturas: 0 });
+  const t = cenario();
+  try {
+    const c = t.r.criar(t.promotor1, 'checks_diarios', { ...t.base, score_visita: 99, hora_chegada: '08:00', hora_saida: '09:00', foto_fachada: FOTO, foto_depois: FOTO });
+    // GPS 15 + fachada 15 + stock 20 (sem itens) + 20 + depois 10 + saída 10 = 90
+    assert.equal(c.score_visita, 90);
+    assert.equal(c.duracao_minutos, 60);
+    t.r.criar(t.promotor1, 'check_itens', { check_diario_id: c.id, produto: 'Leite', estoque_qtd: 0, frente: 0 });
+    t.r.criar(t.promotor1, 'check_itens', { check_diario_id: c.id, produto: 'Arroz', estoque_qtd: 9, frente: 2, validade: '2000-01-01' });
+    const depois = t.r.listar(t.promotor1, 'checks_diarios').itens.find((x) => x.id === c.id)!;
+    assert.equal(depois.rupturas, 2);
+    assert.equal(depois.score_visita, 80, 'perde 2 × 5 pontos');
+  } finally { t.fechar(); }
+});

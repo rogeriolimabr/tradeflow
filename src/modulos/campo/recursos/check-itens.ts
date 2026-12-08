@@ -52,5 +52,12 @@ export const checkItens = definirRecurso({
       const estado = statusDoItem(final.estoque_qtd, final.frente, final.validade as string | null, dataDeLuanda(), atual?.status);
       valores.status = estado; final.status = estado;
     },
+    // Os itens mudam o score e as rupturas da ficha: recalcula-a (a ficha refaz as contas ao gravar).
+    depois(ctx) {
+      if (ctx.acao === 'arquivar' || ctx.acao === 'restaurar' || ctx.acao === 'excluir' || ctx.acao === 'criar' || ctx.acao === 'editar') {
+        const id = String(ctx.registro.check_diario_id ?? '');
+        if (id) ctx.servicos.registros.atualizar(ctx.usuario, 'checks_diarios', id, {}, { porServico: true });
+      }
+    },
   },
 });

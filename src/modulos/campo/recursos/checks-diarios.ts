@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { diferencaRelogioMin, motivoNaoSelo, relogioSuspeito, statusGeral, validarCheckDiario } from '../checkdiario.ts';
+import { diferencaRelogioMin, duracaoMinutos, scoreDaFicha, motivoNaoSelo, relogioSuspeito, statusGeral, validarCheckDiario } from '../checkdiario.ts';
 
 /**
  * Ficha do Check Diário (réplica parcial de CheckDiario do Base44): uma por visita.
@@ -40,6 +40,9 @@ export const checksDiarios = definirRecurso({
     { nome: 'foto_ponto_extra', rotulo: 'Foto do ponto extra', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'foto_concorrente', rotulo: 'Foto da concorrência', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
+    { nome: 'score_visita', rotulo: 'Pontuação da visita', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, lista: true },
+    { nome: 'rupturas', rotulo: 'Itens em ruptura ou a vencer', tipo: 'inteiro', min: 0, somenteLeitura: true },
+    { nome: 'duracao_minutos', rotulo: 'Duração (min)', tipo: 'inteiro', min: 0, somenteLeitura: true },
     { nome: 'timezone_dispositivo', rotulo: 'Fuso do telemóvel', tipo: 'texto', max: 60, secao: 'Relógio' },
     { nome: 'timestamp_dispositivo', rotulo: 'Hora do telemóvel (check-in)', tipo: 'dataHora', secao: 'Relógio' },
     { nome: 'diff_dispositivo_servidor_min', rotulo: 'Diferença telemóvel/servidor (min)', tipo: 'inteiro', somenteLeitura: true, lista: true, secao: 'Relógio' },
@@ -66,11 +69,13 @@ export const checksDiarios = definirRecurso({
       // Horas à mão: só a equipa.
       if (final.hora_manual === true && !veEquipa(pode)) erros.hora_manual = 'Só a equipa de supervisão preenche horas por outra pessoa.';
       let visitaConcluida = false;
+      let gpsOk = false;
       if (!vazio(final.visita_id) && !erros.visita_id) {
         try {
           const visita = servicos.registros.obterNoEscopo(usuario, 'visitas', String(final.visita_id));
           for (const k of ['loja_id', 'colaborador_id', 'data']) { valores[k] = visita[k] ?? null; final[k] = valores[k]; }
           visitaConcluida = visita.status === 'CONCLUIDA';
+          gpsOk = Number(visita.checkin_lat) !== 0 && !vazio(visita.checkin_lat);
         } catch { erros.visita_id = 'Visita inexistente ou de outra pessoa.'; }
       }
       // Relógio: carimbado só na criação (o check-out nunca o sobrescreve).
@@ -80,6 +85,13 @@ export const checksDiarios = definirRecurso({
         const diff = diferencaRelogioMin(final.timestamp_dispositivo as string | null, new Date().toISOString());
         valores.diff_dispositivo_servidor_min = diff; final.diff_dispositivo_servidor_min = diff;
       }
+      // Score, rupturas e duração: sempre calculados aqui a partir dos itens da ficha (nunca vêm do cliente).
+      const itens = atual ? servicos.registros.filtrar(usuario, 'check_itens', { check_diario_id: atual.id }) : [];
+      const sc = scoreDaFicha(final, gpsOk, itens);
+      valores.score_visita = sc.score; final.score_visita = sc.score;
+      valores.rupturas = sc.rupturas; final.rupturas = sc.rupturas;
+      const dur = final.loja_fechada === true ? 0 : duracaoMinutos(final.hora_chegada, final.hora_saida);
+      valores.duracao_minutos = dur; final.duracao_minutos = dur;
       const estado = statusGeral(final, visitaConcluida);
       valores.status_geral = estado; final.status_geral = estado;
       const motivo = motivoNaoSelo(final);
