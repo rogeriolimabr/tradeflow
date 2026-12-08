@@ -131,3 +131,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Pesquisa do repositor e preço da concorrência (T16a)
 - Regras copiadas de pesquisaRepositorBlocos.ts, registrarPesquisaRepositor e gerirPrecoConcorrenteLoja do Base44 (só leitura); nada externo a reutilizar. **Decisão:** funções puras testadas, sem dependência.
+
+## 08/12/2026 — Recurso de reembolsos (T54c)
+- Liga as regras puras de reembolso.ts (T54b) ao servidor; segue o padrão dos recursos quero_pagamentos/quero_vendas; nada externo a reutilizar. **Decisão:** recurso próprio, sem dependência.

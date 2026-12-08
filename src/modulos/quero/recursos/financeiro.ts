@@ -108,8 +108,8 @@ export const queroPagamentos = definirRecurso({
       confirmar: { titulo: 'Estornar o pagamento?', texto: 'O recebimento fica preservado como estornado e deixa de contar no saldo do pedido.', rotulo: 'Estornar' },
       executar: ({ registro, usuario, servicos }) => {
         const doPedido = servicos.store.todos('quero_pagamentos').filter((p) => p.pedido_id === registro.pedido_id && !p.arquivado);
-        // Reembolsos só existem na T54b; até lá a cobertura é calculada com a lista vazia.
-        const cob = coberturaReembolsos(registro, doPedido, []);
+        const reembolsos = servicos.store.todos('quero_reembolsos').filter((r) => r.pedido_id === registro.pedido_id && !r.arquivado);
+        const cob = coberturaReembolsos(registro, doPedido, reembolsos.map((r) => ({ valor: r.valor, status: r.status })));
         if (cob.deficit > 0) throw Object.assign(new Error(`Estorno bloqueado: reembolsos ${cob.exigido} Kz sem cobertura.`), { status: 409 });
         return servicos.registros.atualizar(usuario, 'quero_pagamentos', String(registro.id), {}, { porServico: true, definir: { status: 'ESTORNADO', estornado_em: new Date().toISOString() } });
       } },
