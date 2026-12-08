@@ -51,8 +51,10 @@ export const roteirosDiarios = definirRecurso({
       if (lojas === null) { erros.lojas_ids = 'Lista de lojas inválida.'; return; }
       if (!atual || 'lojas_ids' in valores) {
         for (const id of lojas) {
-          const l = servicos.registros.obterNoEscopo(usuario, 'lojas', id);
-          if (l && l.status !== 'ATIVA') { erros.lojas_ids = 'Há uma loja inativa no roteiro.'; break; }
+          let l;
+          try { l = servicos.registros.obterNoEscopo(usuario, 'lojas', id); } catch { l = null; }
+          if (!l) { erros.lojas_ids = 'Há uma loja inexistente ou de outra empresa no roteiro.'; break; }
+          if (l.status !== 'ATIVA') { erros.lojas_ids = 'Há uma loja inativa no roteiro.'; break; }
         }
       }
       const visitadas = Math.min(Math.max(Number(final.lojas_visitadas ?? 0), 0), lojas.length);

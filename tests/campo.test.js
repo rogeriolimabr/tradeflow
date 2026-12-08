@@ -462,6 +462,7 @@ test('roteiros diários: só a gestão grava; total e estado calculados no servi
     assert.equal(t.r.atualizar(t.gestor1, 'roteiros_diarios', rd.id, { lojas_visitadas: 5 }).status, 'concluido');
     assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', base)).status, 422, 'um por colaborador e dia');
     assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, data: '2026-12-10', lojas_ids: 'lixo' })).status, 422);
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, data: '2026-12-12', lojas_ids: JSON.stringify(['inexistente']) })).status, 422, 'loja fora do escopo');
     assert.equal(t.r.listar(t.promotor1, 'roteiros_diarios', {}).itens.length, 1);
     assert.equal(t.r.listar(t.promotor2, 'roteiros_diarios', {}).itens.length, 0, 'só o seu');
     assert.equal(erroDe(() => t.r.criar(t.promotor1, 'roteiros_diarios', { ...base, data: '2026-12-11' })).status, 403);
