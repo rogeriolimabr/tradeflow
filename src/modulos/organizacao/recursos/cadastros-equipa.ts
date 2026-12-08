@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { FUNCOES_CHEFIA } from '../opcoes.js';
-import { aplicarAcaoAcesso, type AcaoAcesso, type CadastroParaAcesso } from '../acesso-equipa.ts';
+import { aplicarAcaoAcesso, DIAS_VALIDADE_CONVITE, type AcaoAcesso, type CadastroParaAcesso } from '../acesso-equipa.ts';
 import type { DefAcao } from '../../../nucleo/tipos.ts';
 
 export const FUNCOES_EQUIPA = ['ADMIN', 'GESTOR', 'COORDENADORA', 'SUPERVISOR', 'VENDEDOR', 'MOTORISTA', 'ARMAZEM', 'FINANCEIRO', 'MARKETING', 'CLIENTE'] as const;
@@ -53,7 +53,15 @@ const acoesAcesso: readonly DefAcao[] = ACOES_ACESSO.map((a) => ({
     const r = aplicarAcaoAcesso(paraAcesso(registro), a.chave, { ator_user_id: usuario.id, administradores_ativos: admins });
     if (!r.ok) throw Object.assign(new Error(r.erro), { status: r.estado });
     const definir: Record<string, string | null> = { estado_convite: r.estado_convite, estado_acesso: r.estado_acesso };
+    // Datas do convite carimbadas só pelo servidor (convite_enviado_em/convite_expira_em/convite_aceite_em do Base44).
+    const agora = new Date();
+    if (a.chave === 'convidar') {
+      definir.convite_enviado_em = agora.toISOString();
+      definir.convite_expira_em = new Date(agora.getTime() + DIAS_VALIDADE_CONVITE * 86400000).toISOString();
+    }
     if (a.chave === 'aceitar') {
+      definir.convite_aceite_em = agora.toISOString();
+      if (vazio(registro.convite_enviado_em)) definir.convite_enviado_em = agora.toISOString();
       // Aceitar associa o cadastro ao utilizador real com o mesmo e-mail (um utilizador só serve um cadastro).
       const email = String(registro.email ?? '').trim().toLowerCase();
       const u = servicos.store.todos('usuarios').find((x) => !x.arquivado && (x.empresa_id ?? null) === (registro.empresa_id ?? null) && String(x['email'] ?? '').trim().toLowerCase() === email);
@@ -89,6 +97,9 @@ export const cadastrosEquipa = definirRecurso({
     { nome: 'pode_cancelar_pedido', rotulo: 'Cancelar pedido antes de aprovação (só vendedor)', tipo: 'booleano', padrao: false },
     { nome: 'estado_convite', rotulo: 'Convite', tipo: 'enum', opcoes: [op('POR_CONVIDAR', 'Por convidar', 'amarelo'), op('PENDENTE', 'Pendente', 'azul'), op('ACEITE', 'Aceite', 'verde'), op('EXPIRADO', 'Expirado'), op('CANCELADO', 'Cancelado')], somenteLeitura: true, padrao: 'POR_CONVIDAR', lista: true, filtro: true },
     { nome: 'estado_acesso', rotulo: 'Acesso', tipo: 'enum', opcoes: [op('A_CONFIGURAR', 'A configurar', 'amarelo'), op('ATIVO', 'Ativo', 'verde'), op('INATIVO', 'Inativo')], somenteLeitura: true, padrao: 'A_CONFIGURAR', lista: true, filtro: true },
+    { nome: 'convite_enviado_em', rotulo: 'Convite enviado em', tipo: 'texto', somenteLeitura: true, max: 40 },
+    { nome: 'convite_expira_em', rotulo: 'Prazo do convite', tipo: 'texto', somenteLeitura: true, max: 40 },
+    { nome: 'convite_aceite_em', rotulo: 'Convite aceite em', tipo: 'texto', somenteLeitura: true, max: 40 },
     { nome: 'user_id', rotulo: 'Utilizador associado', tipo: 'texto', somenteLeitura: true, max: 64 },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'texto', max: 300 },
   ],
@@ -99,7 +110,7 @@ export const cadastrosEquipa = definirRecurso({
       const set = (k: string, v: string | number | boolean | null) => { valores[k] = v; final[k] = v; };
       const todos = servicos.store.todos('cadastros_equipa').filter((c) => c.empresa_id === (atual?.empresa_id ?? usuario.empresa_id ?? entrada.empresa_id ?? null));
       // Convite, acesso e utilizador são do servidor: nascem POR_CONVIDAR / A_CONFIGURAR e o cliente não os muda.
-      for (const [k, v] of [['estado_convite', 'POR_CONVIDAR'], ['estado_acesso', 'A_CONFIGURAR'], ['user_id', null]] as const) set(k, atual ? ((atual[k] as string | null) ?? null) : v);
+      for (const [k, v] of [['estado_convite', 'POR_CONVIDAR'], ['estado_acesso', 'A_CONFIGURAR'], ['user_id', null], ['convite_enviado_em', null], ['convite_expira_em', null], ['convite_aceite_em', null]] as const) set(k, atual ? ((atual[k] as string | null) ?? null) : v);
       if (atual) {
         if (!vazio(atual.user_id)) erros.nome = 'Cadastro já associado a um utilizador: altere o perfil de acesso, não o cadastro.';
         if (atual.arquivado) erros.nome = 'Pedido de acesso arquivado: prepare um cadastro novo para esta pessoa.';

@@ -1,6 +1,9 @@
 // Ciclo de convite e acesso do cadastro da equipa (réplica de fichaCadastralOlive/validacaoAcessoOlive do Base44): regras puras.
 // A gravação, o envio do convite e a associação ao utilizador ficam para o servidor e para o ecrã.
 
+/** Validade interna do convite (DIAS_VALIDADE do Base44). */
+export const DIAS_VALIDADE_CONVITE = 7;
+
 export type EstadoConvite = 'POR_CONVIDAR' | 'PENDENTE' | 'ACEITE' | 'EXPIRADO' | 'CANCELADO';
 export type EstadoAcesso = 'A_CONFIGURAR' | 'ATIVO' | 'INATIVO';
 export type AcaoAcesso = 'convidar' | 'aceitar' | 'expirar' | 'cancelar_convite' | 'desativar' | 'reativar';
@@ -32,11 +35,13 @@ export function aplicarAcaoAcesso(c: CadastroParaAcesso, acao: AcaoAcesso, ctx: 
   const mantem = { estado_convite: c.estado_convite, estado_acesso: c.estado_acesso };
   switch (acao) {
     case 'convidar':
+      if (c.estado_acesso === 'INATIVO') return recusa('Cadastro com acesso inativo: reative o acesso antes de enviar um convite.');
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c.email ?? '').trim())) return recusa('Sem e-mail válido não há convite.', 400);
       if (c.estado_convite === 'PENDENTE') return recusa('Já existe um convite pendente.');
       if (c.estado_convite === 'ACEITE') return recusa('O convite já foi aceite.');
       return { ok: true, ...mantem, estado_convite: 'PENDENTE' };
     case 'aceitar':
+      if (c.estado_acesso === 'INATIVO') return recusa('Cadastro com acesso inativo: a aceitação do convite não o ativa; reative o acesso primeiro.');
       if (c.estado_convite !== 'PENDENTE') return recusa('Só um convite pendente pode ser aceite.');
       return { ok: true, estado_convite: 'ACEITE', estado_acesso: 'ATIVO' };
     case 'expirar':

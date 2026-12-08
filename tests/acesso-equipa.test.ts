@@ -40,3 +40,9 @@ test('desativar: só acesso ativo, nunca o próprio, nunca o último administrad
 test('cadastro arquivado recusa qualquer ação', () => {
   for (const a of ['convidar', 'aceitar', 'expirar', 'cancelar_convite', 'desativar', 'reativar'] as const) assert.equal(aplicarAcaoAcesso({ ...base, arquivado: true }, a, ctx).ok, false);
 });
+
+test('acesso inativo: não se convida nem se aceita (a reativação é da administração)', () => {
+  const inativo: CadastroParaAcesso = { ...base, estado_acesso: 'INATIVO' };
+  assert.match(erro(aplicarAcaoAcesso(inativo, 'convidar', ctx)), /inativo/);
+  assert.match(erro(aplicarAcaoAcesso({ ...inativo, estado_convite: 'PENDENTE' }, 'aceitar', ctx)), /inativo/);
+});
