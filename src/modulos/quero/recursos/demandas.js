@@ -1,5 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
 import { STATUS_DEMANDA, CONDICAO } from '../opcoes.js';
+import { lerConvidados } from '../negociacao.ts';
 
 /** O comprador diz o que quer (leilão inverso); os vendedores respondem com ofertas. */
 export const queroDemandas = definirRecurso({
@@ -22,7 +24,17 @@ export const queroDemandas = definirRecurso({
     { nome: 'provincia', rotulo: 'Província', tipo: 'texto', max: 40 },
     { nome: 'latitude', rotulo: 'Latitude', tipo: 'coordenada', min: -90, max: 90 },
     { nome: 'longitude', rotulo: 'Longitude', tipo: 'coordenada', min: -180, max: 180 },
-    { nome: 'expira_em', rotulo: 'Expira em', tipo: 'dataHora' },
+    { nome: 'expira_em', rotulo: 'Expira em (prazo final)', tipo: 'dataHora' },
+    { nome: 'visibilidade', rotulo: 'Visibilidade', tipo: 'enum', opcoes: [op('PUBLICA', 'Pública', 'verde'), op('CONVIDADOS', 'Só convidados', 'azul')], padrao: 'PUBLICA', filtro: true },
+    { nome: 'convidados', rotulo: 'Vendedores convidados (ids, separados por vírgula)', tipo: 'textoLongo' },
   ],
   distribuicoes: [{ titulo: 'Demandas por situação', campo: 'status' }],
+  regras: {
+    antesDeGravar({ final, valores }) {
+      // Réplica do Base44: demanda só para convidados exige pelo menos um convidado; lista normalizada, sem repetidos.
+      const ids = lerConvidados(final.convidados);
+      if (final.visibilidade === 'CONVIDADOS' && ids.length === 0) throw Object.assign(new Error('Indique pelo menos um vendedor convidado'), { status: 400 });
+      if ('convidados' in valores || final.convidados) { valores.convidados = ids.join(','); final.convidados = ids.join(','); }
+    },
+  },
 });
