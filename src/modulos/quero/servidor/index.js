@@ -13,6 +13,7 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { exigirAcao } from '../../organizacao/regras.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
 import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulacao.ts';
+import { ErroReconciliacao, classificarVenda, lerModoReconciliacao, podeReconciliar, validarExecucaoReconciliacao } from '../reconciliacao.ts';
 import { ErroLote, classificarCandidato, lerModo, podeCancelarEmLote, validarExecucaoLote } from '../cancelamento-lote.ts';
 import { ErroNegociacao, marcarVistas } from '../negociacao.ts';
 import { saldoEventos, mesLuanda } from '../recursos/vendas.ts';
@@ -462,6 +463,40 @@ export function criarServidorQuero(nucleo) {
   }
 
   /**
+   * Reconciliação de anulações (réplica de reconciliarAnulacoesOlive). Só admin/gestor. `prever` lista as vendas CANCELADA que já têm a
+   * reversão no livro (CANCELAMENTO_VENDA, saldo ≤ 0); `executar` (motivo ≥ 5, request_id) reclassifica-as para ANULADA. Não cria eventos,
+   * não mexe no stock nem em reembolsos; repetir não muda nada. corpo: { modo?, ambiente_teste?, motivo, request_id }
+   */
+  function reconciliarAnulacoes(usuario, corpo = {}) {
+    registros.exigir(usuario, 'editar', 'quero_vendas');
+    const comoHttp = (fn) => { try { return fn(); } catch (e) { if (e instanceof ErroReconciliacao) throw new ErroHttp(e.status, e.message); throw e; } };
+    comoHttp(() => podeReconciliar(usuario.papel));
+    const modo = comoHttp(() => lerModoReconciliacao(corpo.modo));
+    const teste = corpo.ambiente_teste === true;
+    const conta = usuario.conta_contratante_id ?? '';
+    const eventos = store.todos('quero_eventos_venda');
+    const reclassificar = [];
+    let jaAnuladas = 0;
+    const ignoradas = [];
+    for (const v of store.todos('quero_vendas')) {
+      if (v.arquivado) continue;
+      let pedido;
+      try { pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', v.pedido_id); } catch { continue; }
+      if (!!pedido.ambiente_teste !== teste || (conta && (pedido.conta_contratante_id ?? '') !== conta)) continue;
+      const classe = classificarVenda({ status: String(v.status), eventos: eventos.filter((e) => e.venda_id === v.id).map((e) => ({ tipo: String(e.tipo), valor: Number(e.valor) || 0 })) });
+      if (classe === 'ja_anulada') jaAnuladas++;
+      else if (classe === 'reclassificar') reclassificar.push({ venda_id: v.id, numero: v.numero, pedido_id: pedido.id, valor_cancelado: Math.round(Number(v.valor_cancelado) || 0), status_atual: v.status });
+      else if (v.status === 'CANCELADA') ignoradas.push({ venda_id: v.id, numero: v.numero, motivo: 'Sem reversão registada no livro: não se reclassifica' });
+    }
+    if (modo === 'prever') return { modo, ambiente_teste: teste, total_anuladas: reclassificar.length + jaAnuladas, a_reclassificar: reclassificar.length, ja_anuladas: jaAnuladas, anuladas: reclassificar, ignoradas };
+    const exec = comoHttp(() => validarExecucaoReconciliacao({ modo, motivo: corpo.motivo, request_id: corpo.request_id }));
+    return store.transacao(() => {
+      for (const r of reclassificar) registros.atualizar(usuario, 'quero_vendas', r.venda_id, {}, { porServico: true, definir: { status: 'ANULADA' } });
+      return { modo, ambiente_teste: teste, request_id: exec.requestId, motivo: exec.motivo, recuperadas: reclassificar.length, ja_anuladas: jaAnuladas, ignoradas, vendas: reclassificar.map((r) => r.venda_id) };
+    });
+  }
+
+  /**
    * Devolução de cliente com várias linhas (réplica de registar_devolucao_cliente, que recebe itens[]): cada linha vira um registo
    * de quero_devolucoes_cliente (request_id `<rid>:<n>`), todas na mesma transação — se uma linha falhar nenhuma fica. Reenvio com o
    * mesmo request_id devolve as linhas já registadas sem repetir stock nem abate. As travas por linha são as do recurso.
@@ -489,6 +524,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
   };
 }
