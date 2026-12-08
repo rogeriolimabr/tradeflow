@@ -64,3 +64,47 @@ test('trava: revogar é definitivo e só a gestão gera ou revoga', () => {
     assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'links_acao', String(l.id), 'revogar')).status, 409);
   } finally { t.fechar(); }
 });
+
+import { diagnosticarLink, resultadoDeMotivo, linkValido, substituirLinkRevogado, contadoresDoAcesso } from '../src/modulos/campo/links-acao.ts';
+
+test('trava: diagnóstico do link separa o estado do link do estado da ação (401 vs 410)', () => {
+  const ok = { ativo: true, acao_id: 'a1' };
+  assert.deepEqual(diagnosticarLink(null, null, '2026-12-08'), { motivo: 'link_invalido', httpCode: 401, mensagem: 'Link inválido.' });
+  assert.equal(diagnosticarLink({ ...ok, ativo: false }, { status: 'ativa' }, '2026-12-08').motivo, 'link_revogado');
+  assert.equal(diagnosticarLink(ok, null, '2026-12-08').motivo, 'link_invalido');
+  assert.equal(diagnosticarLink(ok, { status: 'cancelada' }, '2026-12-08').httpCode, 410);
+  assert.equal(diagnosticarLink(ok, { status: 'concluida' }, '2026-12-08').motivo, 'acao_terminada');
+  assert.equal(diagnosticarLink(ok, { status: 'ativa', data_fim: '2026-12-07' }, '2026-12-08').motivo, 'acao_terminada');
+  assert.equal(diagnosticarLink(ok, { status: 'ativa', data_fim: '2026-12-08' }, '2026-12-08').motivo, null);
+  assert.equal(diagnosticarLink(ok, { status: 'ativa' }, '2026-12-08').httpCode, 200);
+});
+
+test('trava: resultado do log por motivo, link válido, substituição de link revogado e contadores', () => {
+  assert.equal(resultadoDeMotivo('link_revogado'), 'LINK_REVOGADO');
+  assert.equal(resultadoDeMotivo('link_invalido'), 'ACESSO_INVALIDO');
+  assert.equal(resultadoDeMotivo('acao_cancelada'), 'LINK_EXPIRADO');
+  assert.equal(resultadoDeMotivo('acao_terminada'), 'LINK_EXPIRADO');
+  assert.equal(linkValido({ ativo: true, acao_id: 'a' }, { status: 'ativa' }), true);
+  assert.equal(linkValido({ ativo: true, acao_id: 'a' }, { status: 'cancelada' }), false);
+  assert.equal(linkValido({ ativo: false, acao_id: 'a' }, { status: 'ativa' }), false);
+  const velho = { ativo: false, acao_id: 'a' };
+  const novo = { ativo: true, acao_id: 'a', id: 'n' };
+  assert.equal(substituirLinkRevogado(velho, [{ ativo: true, acao_id: 'b', id: 'x' }, novo], { status: 'ativa' })?.id, 'n');
+  assert.equal(substituirLinkRevogado(velho, [novo], { status: 'cancelada' }), null);
+  assert.equal(substituirLinkRevogado({ ativo: true, acao_id: 'a' }, [novo], { status: 'ativa' }), null);
+  assert.deepEqual(contadoresDoAcesso(null, 'x'.repeat(300), 't').ultimo_usuario_email.length, 240);
+  assert.equal(contadoresDoAcesso(4, 'a@b', 't').acessos, 5);
+});
+
+test('trava: log de acessos — anónimo por omissão, tipo e resultado válidos, imutável, só a gestão', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'log_acessos_link', { tipo: 'OUTRO' })).detalhes.erros.tipo);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'log_acessos_link', { tipo: 'CAMPO', resultado: 'X' })).status >= 400);
+    const l = t.registros.criar(t.gestor1, 'log_acessos_link', { tipo: 'CAMPO' });
+    assert.equal(l.identificador, 'anónimo');
+    assert.equal(l.resultado, 'SESSAO_ABERTA');
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'log_acessos_link', String(l.id), { resultado: 'ACESSO_INVALIDO' })).detalhes.erros.resultado);
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'log_acessos_link', { tipo: 'CAMPO' })).status >= 400);
+  } finally { t.fechar(); }
+});
