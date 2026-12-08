@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -80,4 +80,40 @@ test('trava: folga coletiva só vale para repositor, promotor e supervisor', () 
 test('trava: duplicar dia mantém a ordem de origem e renumera de 1', () => {
   assert.deepEqual(duplicarDia([{ loja_id: 'b', ordem: 5 }, { loja_id: 'a', ordem: 2 }]), [{ loja_id: 'a', ordem: 1 }, { loja_id: 'b', ordem: 2 }]);
   assert.deepEqual(duplicarDia([]), []);
+});
+
+test('trava: gerar roteiro diário — um por colaborador, sem duplicar, sem folga, sem dia vazio', () => {
+  assert.deepEqual(diaDaSemanaDeData('2026-12-08'), { codigo: 'TER', numero: 2 });
+  assert.throws(() => diaDaSemanaDeData('08/12/2026'));
+  const colabs = [
+    { id: 'a', funcao: 'PROMOTOR', empresa_id: 'e1' },
+    { id: 'b', funcao: 'REPOSITOR', empresa_id: 'e1' },
+    { id: 'c', funcao: 'PROMOTOR', empresa_id: 'e2' },
+    { id: 'd', funcao: 'PROMOTOR', empresa_id: 'e1' },
+    { id: 'x', funcao: 'MOTORISTA', empresa_id: 'e1' },
+  ];
+  const linhas = [
+    { colaborador_id: 'a', dia_semana: 'TER' as const, loja_id: 'l2', ordem: 2 },
+    { colaborador_id: 'a', dia_semana: 'TER' as const, loja_id: 'l1', ordem: 1 },
+    { colaborador_id: 'a', dia_semana: 'TER' as const, loja_id: 'l1', ordem: 3 },
+    { colaborador_id: 'a', dia_semana: 'TER' as const, loja_id: 'l9', ordem: 4, ativo: false },
+    { colaborador_id: 'a', dia_semana: 'QUA' as const, loja_id: 'l3', ordem: 1 },
+    { colaborador_id: 'b', dia_semana: 'TER' as const, loja_id: 'l4', ordem: 1 },
+    { colaborador_id: 'c', dia_semana: 'TER' as const, loja_id: 'l5', ordem: 1 },
+    { colaborador_id: 'x', dia_semana: 'TER' as const, loja_id: 'l6', ordem: 1 },
+  ];
+  // terça é folga coletiva da empresa e1; e2 trabalha; d já tem roteiro hoje
+  const r = gerarRoteirosDiarios('2026-12-08', colabs, linhas, { e1: [2] }, ['d']);
+  assert.deepEqual(r.criar.map((x) => x.colaborador_id), ['c']);
+  assert.deepEqual(r.criar[0]?.lojas_ids, ['l5']);
+  assert.equal(r.criar[0]?.status, 'pendente');
+  assert.equal(r.criar[0]?.lojas_visitadas, 0);
+  assert.equal(r.ja_existiam, 1);
+  assert.equal(r.folga, 2);
+  // sem folga: ordem do dia, sem repetir loja, linha inativa ignorada, quem não tem lojas no dia fica de folga
+  const s = gerarRoteirosDiarios('2026-12-08', colabs, linhas, {}, []);
+  assert.deepEqual(s.criar.map((x) => x.colaborador_id), ['a', 'b', 'c']);
+  assert.deepEqual(s.criar[0]?.lojas_ids, ['l1', 'l2']);
+  assert.equal(s.criar[0]?.total_lojas, 2);
+  assert.equal(s.folga, 1);
 });
