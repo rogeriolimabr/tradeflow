@@ -2,6 +2,8 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { FUNCOES_CHEFIA } from '../opcoes.js';
+import { aplicarAcaoAcesso, type AcaoAcesso, type CadastroParaAcesso } from '../acesso-equipa.ts';
+import type { DefAcao } from '../../../nucleo/tipos.ts';
 
 export const FUNCOES_EQUIPA = ['ADMIN', 'GESTOR', 'COORDENADORA', 'SUPERVISOR', 'VENDEDOR', 'MOTORISTA', 'ARMAZEM', 'FINANCEIRO', 'MARKETING', 'CLIENTE'] as const;
 /** Permissões operacionais (olivePermissoes do Base44): só o perfil VENDEDOR as pode receber. */
@@ -27,6 +29,32 @@ const sim = (v: unknown) => v === true || v === 1;
  * Cadastro da equipa (réplica de CadastroEquipa do Base44): prepara a função e as permissões antes de a pessoa
  * existir no app. Só a administração; o cadastro não concede acesso (convite e acesso são só do servidor).
  */
+const ACOES_ACESSO: readonly { chave: AcaoAcesso; rotulo: string; icone: string; visivel: (r: CadastroParaAcesso) => boolean; confirmar?: DefAcao['confirmar'] }[] = [
+  { chave: 'convidar', rotulo: 'Enviar convite', icone: 'enviar', visivel: (r) => r.estado_convite !== 'PENDENTE' && r.estado_convite !== 'ACEITE' },
+  { chave: 'cancelar_convite', rotulo: 'Cancelar convite', icone: 'alerta', visivel: (r) => r.estado_convite === 'PENDENTE' },
+  { chave: 'expirar', rotulo: 'Marcar convite expirado', icone: 'alerta', visivel: (r) => r.estado_convite === 'PENDENTE' },
+  { chave: 'desativar', rotulo: 'Desativar acesso', icone: 'alerta', visivel: (r) => r.estado_acesso === 'ATIVO', confirmar: { titulo: 'Desativar o acesso?', texto: 'A pessoa deixa de entrar na app até o acesso ser reativado.', rotulo: 'Desativar' } },
+  { chave: 'reativar', rotulo: 'Reativar acesso', icone: 'ok', visivel: (r) => r.estado_acesso === 'INATIVO' },
+];
+
+// tipo-unknown: registo vindo da base, de qualquer tipo
+const paraAcesso = (r: Record<string, unknown>): CadastroParaAcesso => ({
+  arquivado: Boolean(r.arquivado), email: String(r.email ?? ''), user_id: vazio(r.user_id) ? null : String(r.user_id),
+  estado_convite: r.estado_convite as CadastroParaAcesso['estado_convite'], estado_acesso: r.estado_acesso as CadastroParaAcesso['estado_acesso'], funcao: String(r.funcao),
+});
+
+/** Ações de convite e acesso: os estados só mudam por aqui (regras de aplicarAcaoAcesso), nunca pelo formulário. */
+const acoesAcesso: readonly DefAcao[] = ACOES_ACESSO.map((a) => ({
+  chave: a.chave, rotulo: a.rotulo, icone: a.icone, permissao: 'editar', confirmar: a.confirmar,
+  visivel: (r) => !r.arquivado && a.visivel(paraAcesso(r)),
+  executar: ({ registro, usuario, servicos }) => {
+    const admins = servicos.store.todos('cadastros_equipa').filter((c) => c.empresa_id === registro.empresa_id && !c.arquivado && c.funcao === 'ADMIN' && c.estado_acesso === 'ATIVO').length;
+    const r = aplicarAcaoAcesso(paraAcesso(registro), a.chave, { ator_user_id: usuario.id, administradores_ativos: admins });
+    if (!r.ok) throw Object.assign(new Error(r.erro), { status: r.estado });
+    return servicos.registros.atualizar(usuario, 'cadastros_equipa', String(registro.id), {}, { porServico: true, definir: { estado_convite: r.estado_convite, estado_acesso: r.estado_acesso } });
+  },
+}));
+
 export const cadastrosEquipa = definirRecurso({
   nome: 'cadastros_equipa',
   rotulo: 'Cadastro da equipa',
@@ -54,6 +82,7 @@ export const cadastrosEquipa = definirRecurso({
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'texto', max: 300 },
   ],
   distribuicoes: [{ titulo: 'Cadastros por função', campo: 'funcao' }],
+  acoes: acoesAcesso,
   regras: {
     antesDeGravar({ usuario, atual, entrada, valores, final, erros, servicos }) {
       const set = (k: string, v: string | number | boolean | null) => { valores[k] = v; final[k] = v; };
