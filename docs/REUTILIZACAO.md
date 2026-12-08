@@ -88,3 +88,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Plano de incentivo (T31)
 - Dois recursos novos no módulo Organização sobre o motor existente; total, fecho e congelamento são regras próprias, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Recrutamento (T34)
+- Dois recursos novos no módulo Organização sobre o motor existente; regras de decisão, idade mínima e protocolo são próprias, nada externo a reutilizar. **Decisão:** sem dependência nova.
