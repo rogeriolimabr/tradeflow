@@ -65,3 +65,49 @@ test('abate à venda: devolução recebida cria evento DEVOLUCAO_RECEBIDA ao pre
     assert.equal(Number(venda().valor_liquido), 0);
   } finally { t.fechar(); }
 });
+
+test('várias linhas: serviço quero.devolucaoCliente é tudo-ou-nada e o reenvio não repete', () => {
+  const t = cenario();
+  try {
+    if (!t.temRecebedor) t.store.db.prepare("INSERT INTO usuarios (id, empresa_id, nome, email, papel, ativo, criado_em, atualizado_em) VALUES ('u-g1', ?, 'Gestor 1', 'g1@teste.ao', 'gestor', 1, '2026-01-01', '2026-01-01')").run(t.emp1.id);
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+    const quero = (t as unknown as { quero: { devolucaoCliente(u: unknown, d: unknown): { devolucoes: unknown[]; _repetido: boolean } } }).quero;
+    const recebedor = t.store.todos('usuarios')[0]?.id ?? 'u-g1';
+    const base = { request_id: 'req-multi-01', pedido_id: t.store.todos('quero_pedidos')[0]?.id, motivo: 'Cliente devolveu', recebedor_user_id: recebedor };
+    // uma linha acima do entregue (4) falha a transação toda: nada fica e o stock não muda
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.gestor1, { ...base, itens: [{ produto_id: t.produto.id, quantidade: 5 }] })).status, 409);
+    assert.equal(t.store.todos('quero_devolucoes_cliente').length, 0);
+    assert.equal(t.saldo(), 6);
+    const r = quero.devolucaoCliente(t.gestor1, { ...base, itens: [{ produto_id: t.produto.id, quantidade: 2 }] });
+    assert.equal(r.devolucoes.length, 1); assert.equal(t.saldo(), 8);
+    const repetido = quero.devolucaoCliente(t.gestor1, { ...base, itens: [{ produto_id: t.produto.id, quantidade: 2 }] });
+    assert.equal(repetido._repetido, true); assert.equal(t.saldo(), 8);
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.gestor1, { ...base, request_id: 'req-multi-02', itens: [{ produto_id: t.produto.id, quantidade: 1 }, { produto_id: t.produto.id, quantidade: 1 }] })).status, 422);
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.promotor1, { ...base, request_id: 'req-multi-03', itens: [{ produto_id: t.produto.id, quantidade: 1 }] })).status, 403);
+  } finally { t.fechar(); }
+});
+
+test('várias linhas: 2 produtos ficam registados; se só a segunda excede o entregue, nenhuma fica', () => {
+  const t = cenario();
+  try {
+    if (!t.temRecebedor) t.store.db.prepare("INSERT INTO usuarios (id, empresa_id, nome, email, papel, ativo, criado_em, atualizado_em) VALUES ('u-g1', ?, 'Gestor 1', 'g1@teste.ao', 'gestor', 1, '2026-01-01', '2026-01-01')").run(t.emp1.id);
+    const r = t.registros;
+    const p2 = r.criar(t.gestor1, 'produtos', { nome: 'Sabão Lux', sku: 'LUX1', ean: '5601234567801', preco_kz: 500 });
+    const armazem = t.store.todos('kubuka_locais_stock')[0];
+    r.criar(t.gestor1, 'kubuka_movimentos_stock', { produto_id: p2.id, local_id: armazem?.id, tipo: 'SALDO_ABERTURA', quantidade: 10 });
+    const cliente = t.store.todos('crm_clientes')[0];
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+    const quero = (t as unknown as { quero: { vendaDireta(u: unknown, d: unknown): Venda; devolucaoCliente(u: unknown, d: unknown): { devolucoes: unknown[] } } }).quero;
+    const { pedido } = quero.vendaDireta(t.gestor1, { request_id: 'req-vd-dev2', cliente_id: cliente?.id, itens: [{ produto_id: t.produto.id, quantidade: 2 }, { produto_id: p2.id, quantidade: 3 }] });
+    const stock2 = () => (t.store.db.prepare('SELECT saldo FROM kubuka_saldos WHERE produto_id = ?').get(p2.id) as { saldo: number }).saldo;
+    const antes = [t.saldo(), stock2()];
+    const base = { pedido_id: pedido.id, motivo: 'Cliente devolveu', recebedor_user_id: t.store.todos('usuarios')[0]?.id ?? 'u-g1' };
+    const registos = () => t.store.todos('quero_devolucoes_cliente').filter((d) => d.pedido_id === pedido.id).length;
+    // a primeira linha é válida, a segunda excede o entregue (3): 409 e nada fica
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.gestor1, { ...base, request_id: 'req-multi-11', itens: [{ produto_id: t.produto.id, quantidade: 1 }, { produto_id: p2.id, quantidade: 4 }] })).status, 409);
+    assert.equal(registos(), 0); assert.deepEqual([t.saldo(), stock2()], antes);
+    const ok = quero.devolucaoCliente(t.gestor1, { ...base, request_id: 'req-multi-12', itens: [{ produto_id: t.produto.id, quantidade: 1 }, { produto_id: p2.id, quantidade: 2 }] });
+    assert.equal(ok.devolucoes.length, 2); assert.equal(registos(), 2);
+    assert.deepEqual([t.saldo(), stock2()], [antes[0]! + 1, antes[1]! + 2]);
+  } finally { t.fechar(); }
+});

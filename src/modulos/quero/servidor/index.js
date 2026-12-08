@@ -287,8 +287,34 @@ export function criarServidorQuero(nucleo) {
     });
   }
 
+  /**
+   * Devolução de cliente com várias linhas (réplica de registar_devolucao_cliente, que recebe itens[]): cada linha vira um registo
+   * de quero_devolucoes_cliente (request_id `<rid>:<n>`), todas na mesma transação — se uma linha falhar nenhuma fica. Reenvio com o
+   * mesmo request_id devolve as linhas já registadas sem repetir stock nem abate. As travas por linha são as do recurso.
+   * corpo: { request_id, pedido_id, motivo, recebedor_user_id, itens: [{ produto_id, quantidade, condicao? }] }
+   */
+  function devolucaoCliente(usuario, corpo = {}) {
+    registros.exigir(usuario, 'criar', 'quero_devolucoes_cliente');
+    const rid = String(corpo.request_id ?? '').trim();
+    if (!/^[A-Za-z0-9:_.-]{6,50}$/.test(rid)) throw new ErroHttp(422, 'request_id em falta ou inválido (6 a 50 caracteres).');
+    const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+    if (!itens.length || itens.length > MAX_LINHAS) throw new ErroHttp(422, `Envie de 1 a ${MAX_LINHAS} linhas.`);
+    for (const i of itens) if (vazio(i.produto_id) || !(Number(i.quantidade) > 0)) throw new ErroHttp(422, 'Cada linha exige produto_id e quantidade > 0.');
+    if (new Set(itens.map((i) => i.produto_id)).size !== itens.length) throw new ErroHttp(422, 'Produto repetido: junte as quantidades numa linha.');
+    return store.transacao(() => {
+      const ids = itens.map((_, n) => `${rid}:${n + 1}`);
+      const feitas = store.todos('quero_devolucoes_cliente').filter((d) => ids.includes(String(d.request_id)));
+      if (feitas.length) return { devolucoes: feitas, _repetido: true };
+      const devolucoes = itens.map((l, n) => registros.criar(usuario, 'quero_devolucoes_cliente', {
+        pedido_id: corpo.pedido_id, produto_id: l.produto_id, quantidade: l.quantidade, condicao: l.condicao ?? 'CONFORME',
+        motivo: corpo.motivo, recebedor_user_id: corpo.recebedor_user_id, request_id: ids[n],
+      }));
+      return { devolucoes, _repetido: false };
+    });
+  }
+
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, vendaDireta, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, vendaDireta, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
   };
 }
