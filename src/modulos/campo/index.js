@@ -1,6 +1,7 @@
 import { definirModulo } from '../../nucleo/definir.ts';
 import { ACOES_CRUD, SO_LEITURA } from '../../nucleo/opcoes.ts';
 import { roteiros } from './recursos/roteiros.js';
+import { roteirosDiarios } from './recursos/roteiros-diarios.ts';
 import { visitas } from './recursos/visitas.js';
 import { levantamentos } from './recursos/levantamentos.js';
 import { fotosVisita } from './recursos/fotos.js';
@@ -25,11 +26,11 @@ const PROPRIO = ['ler', 'criar', 'editar'];
 export const campo = definirModulo({
   nome: 'campo',
   rotulo: 'Campo',
-  recursos: [roteiros, visitas, levantamentos, fotosVisita, ocorrencias, ponto, vendas, vencimentos, reabastecimentos, checksDiarios, checkItens, slaConfig, atribuicoesConfirmar],
+  recursos: [roteiros, roteirosDiarios, visitas, levantamentos, fotosVisita, ocorrencias, ponto, vendas, vencimentos, reabastecimentos, checksDiarios, checkItens, slaConfig, atribuicoesConfirmar],
   permissoes: {
-    gestor: { roteiros: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, vencimentos: ACOES_CRUD, reabastecimentos: ACOES_CRUD, checks_diarios: ACOES_CRUD, check_itens: ACOES_CRUD, sla_config: ACOES_CRUD, atribuicoes_confirmar: ['ler', 'editar'], [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
-    supervisor: { roteiros: SO_LEITURA, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, vencimentos: ACOES_CRUD, reabastecimentos: ACOES_CRUD, checks_diarios: ACOES_CRUD, check_itens: ACOES_CRUD, atribuicoes_confirmar: ['ler', 'editar'], [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
-    promotor: { roteiros: SO_LEITURA, visitas: PROPRIO, levantamentos: PROPRIO, fotos_visita: ['ler', 'criar'], ponto: PROPRIO, ocorrencias: PROPRIO, vendas: PROPRIO, vencimentos: PROPRIO, reabastecimentos: [...PROPRIO, 'arquivar'], checks_diarios: PROPRIO, check_itens: PROPRIO, atribuicoes_confirmar: ['ler'], arquivos: ['criar'] },
-    cliente: { roteiros: SO_LEITURA, visitas: SO_LEITURA, levantamentos: SO_LEITURA, fotos_visita: SO_LEITURA, ponto: SO_LEITURA, ocorrencias: SO_LEITURA, vendas: SO_LEITURA, vencimentos: SO_LEITURA, reabastecimentos: SO_LEITURA, checks_diarios: SO_LEITURA, check_itens: SO_LEITURA, [CAPACIDADE]: [VER_EQUIPA] },
+    gestor: { roteiros: ACOES_CRUD, roteiros_diarios: ACOES_CRUD, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, vencimentos: ACOES_CRUD, reabastecimentos: ACOES_CRUD, checks_diarios: ACOES_CRUD, check_itens: ACOES_CRUD, sla_config: ACOES_CRUD, atribuicoes_confirmar: ['ler', 'editar'], [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
+    supervisor: { roteiros: SO_LEITURA, roteiros_diarios: SO_LEITURA, visitas: ACOES_CRUD, levantamentos: ACOES_CRUD, fotos_visita: ACOES_CRUD, ponto: ACOES_CRUD, ocorrencias: ACOES_CRUD, vendas: ACOES_CRUD, vencimentos: ACOES_CRUD, reabastecimentos: ACOES_CRUD, checks_diarios: ACOES_CRUD, check_itens: ACOES_CRUD, atribuicoes_confirmar: ['ler', 'editar'], [CAPACIDADE]: [VER_EQUIPA], arquivos: ['criar'] },
+    promotor: { roteiros: SO_LEITURA, roteiros_diarios: SO_LEITURA, visitas: PROPRIO, levantamentos: PROPRIO, fotos_visita: ['ler', 'criar'], ponto: PROPRIO, ocorrencias: PROPRIO, vendas: PROPRIO, vencimentos: PROPRIO, reabastecimentos: [...PROPRIO, 'arquivar'], checks_diarios: PROPRIO, check_itens: PROPRIO, atribuicoes_confirmar: ['ler'], arquivos: ['criar'] },
+    cliente: { roteiros: SO_LEITURA, roteiros_diarios: SO_LEITURA, visitas: SO_LEITURA, levantamentos: SO_LEITURA, fotos_visita: SO_LEITURA, ponto: SO_LEITURA, ocorrencias: SO_LEITURA, vendas: SO_LEITURA, vencimentos: SO_LEITURA, reabastecimentos: SO_LEITURA, checks_diarios: SO_LEITURA, check_itens: SO_LEITURA, [CAPACIDADE]: [VER_EQUIPA] },
   },
 });

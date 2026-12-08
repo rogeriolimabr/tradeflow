@@ -116,3 +116,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 ## 08/12/2026 — Pagamentos e despesas (T54a)
 - Regras copiadas de pagamentoOlive e despesaOlive do Base44; nada externo a reutilizar. **Decisão:** construir sobre o núcleo (definirRecurso).
 - T18a: nada a reutilizar do GitHub; regra copiada de limparMidiasExpiradas (Base44, só leitura) e escrita à mão (função pura de 10 linhas).
+
+## 08/12/2026 — Roteiro diário como recurso (T14d)
+- Regras copiadas de RoteiroDiario/gerarRoteirosDiariosFixos do Base44; nada externo a reutilizar. **Decisão:** construir sobre o núcleo (definirRecurso).
