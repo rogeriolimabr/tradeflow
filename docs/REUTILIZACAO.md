@@ -103,3 +103,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Evidência e validação de ocorrências (T13i)
 - Extensão do recurso `ocorrencias` sobre o motor existente; evidência por tipo e carimbo de validação são regras copiadas de Ocorrencias.jsx do Base44, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Rotinas de contratos e cobrança (T39a)
+- Funções puras copiadas das funções do Base44 (verificarContratosPrePagosExpirando, alertaFimContrato, cobrancaDiariaPendencias); nada externo a reutilizar (regras de negócio próprias; zod já no projeto). **Decisão:** construir.
