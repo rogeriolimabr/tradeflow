@@ -16,9 +16,12 @@ function cenario(coords: Record<string, unknown> = { latitude: -8.8383, longitud
   const r = t.registros;
   const loja = r.criar(t.gestor1, 'lojas', { nome: 'Loja Vis', ...coords });
   const col = r.criar(t.gestor1, 'colaboradores', { nome: 'Merch', funcao: 'PROMOTOR' });
-  const promotor = { ...t.promotor1, colaborador_id: col.id };
+  const usr = r.criar(t.admin, 'usuarios', { nome: 'Merch', email: 'merch@x.ao', papel: 'promotor', empresa_id: t.emp1.id });
+  const promotor = { ...t.promotor1, id: String(usr.id), colaborador_id: col.id };
+  const config = r.criar(t.gestor1, 'vis_config_empresa', { ativo: true });
+  const membro = r.criar(t.gestor1, 'vis_membros', { usuario_id: usr.id, papel: 'MERCHANDISER' });
   const comPonto = () => r.criar(t.gestor1, 'ponto', { data: hoje(), colaborador_id: col.id, tipo: 'NORMAL', entrada_em: new Date().toISOString() });
-  return { ...t, r, loja, col, promotor, comPonto };
+  return { ...t, r, loja, col, promotor, comPonto, config, membro };
 }
 
 test('regra pura: raio de 250 m, sem referência e relógio', () => {
@@ -83,5 +86,16 @@ test('trava: o check-out exige confirmação, a hora é do servidor e só se faz
   assert.notEqual(f.checkout_em, '2000-01-01T00:00:00Z');
   assert.equal(f.distancia_checkout_m, 0);
   assert.ok(erroDe(() => t.r.atualizar(t.promotor, 'vis_visitas', id, { confirmado_checkout: true })).detalhes.erros.status);
+  t.fechar();
+});
+
+test('trava: sem módulo ativo ou sem vínculo executor não há check-in', () => {
+  const t = cenario();
+  t.comPonto();
+  t.r.atualizar(t.gestor1, 'vis_membros', String(t.membro.id), { papel: 'VISUALIZADOR' });
+  assert.ok(erroDe(() => t.r.criar(t.promotor, 'vis_visitas', { loja_id: t.loja.id })).detalhes.erros.loja_id);
+  t.r.atualizar(t.gestor1, 'vis_membros', String(t.membro.id), { papel: 'MERCHANDISER' });
+  t.r.atualizar(t.gestor1, 'vis_config_empresa', String(t.config.id), { ativo: false });
+  assert.ok(erroDe(() => t.r.criar(t.promotor, 'vis_visitas', { loja_id: t.loja.id })).detalhes.erros.loja_id);
   t.fechar();
 });

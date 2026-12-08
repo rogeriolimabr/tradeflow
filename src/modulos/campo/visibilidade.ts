@@ -38,3 +38,31 @@ export function diferencaRelogioMin(dispositivoEm: unknown, agora: Date): number
   const t = new Date(dispositivoEm).getTime();
   return Number.isNaN(t) ? null : Math.round((t - agora.getTime()) / 60000);
 }
+
+export const PAPEIS_VIS = ['GESTOR', 'SUPERVISOR', 'EXECUTOR', 'MERCHANDISER', 'VISUALIZADOR'] as const;
+const PAPEIS_GESTAO_VIS: ReadonlySet<string> = new Set(['GESTOR', 'SUPERVISOR']);
+const PAPEIS_ADMIN_VIS: ReadonlySet<string> = new Set(['GESTOR']);
+export type VinculoVis = { ativo?: unknown; papel?: unknown } | null | undefined; // tipo-unknown: registo lido do armazenamento
+
+/** Vínculo ativo e utilizável (réplica de vinculoAtivo de visAutorizacao): ativo === true e papel válido. */
+export function vinculoVisAtivo(m: VinculoVis): boolean {
+  return !!m && m.ativo === true && (PAPEIS_VIS as readonly string[]).includes(String(m.papel));
+}
+
+/** Gestão do painel (materiais, metas, leitura da equipa): GESTOR e SUPERVISOR com vínculo ativo; coordenador elevado também. */
+export function podeGerirVis(m: VinculoVis, coordenador = false): boolean {
+  if (!vinculoVisAtivo(m)) return false;
+  return coordenador || PAPEIS_GESTAO_VIS.has(String(m?.papel));
+}
+
+/** Administração (atribuição de lojas, painel de visitas): só GESTOR com vínculo ativo; coordenador elevado também. O supervisor não. */
+export function podeAdministrarVis(m: VinculoVis, coordenador = false): boolean {
+  if (!vinculoVisAtivo(m)) return false;
+  return coordenador || PAPEIS_ADMIN_VIS.has(String(m?.papel));
+}
+
+/** Papéis que fazem check-in/out (PAPEIS_EXECUTORES de visCheckInOut). */
+export const PAPEIS_EXECUTORES_VIS = ['EXECUTOR', 'MERCHANDISER', 'SUPERVISOR'] as const;
+export function podeFazerCheckinVis(m: VinculoVis): boolean {
+  return vinculoVisAtivo(m) && (PAPEIS_EXECUTORES_VIS as readonly string[]).includes(String(m?.papel));
+}
