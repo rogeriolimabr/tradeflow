@@ -4,6 +4,7 @@ import { FUNCOES_CAMPO } from '../../organizacao/opcoes.js';
 import { TIPO_CLIENTE, STATUS_CLIENTE, ORIGEM } from '../opcoes.js';
 import { temIdentificador, procurarCliente } from '../regras.js';
 import { exigirFuncaoEquipa } from '../../organizacao/regras.ts';
+import { ehAdmin } from '../../../nucleo/papel.ts';
 
 /** Cliente único do ecossistema: o CRM, o QUERO e o KubuKa apontam todos para aqui. */
 export const crmClientes = definirRecurso({
@@ -58,6 +59,15 @@ export const crmClientes = definirRecurso({
       // T53l: quem tem cadastro de equipa ATIVO fica limitado à matriz da sua função (criar_cliente/editar_cliente).
       exigirFuncaoEquipa(servicos.store, usuario, atual ? 'editar_cliente' : 'criar_cliente');
       if (!atual && !definir?.origem) { valores.origem = 'CRM'; final.origem = 'CRM'; }
+      // T53p (réplica de atribuirCarteira): mudar o vendedor de um cliente já existente só pela administração,
+      // e o responsável tem de existir, ser da empresa e ter acesso ativo.
+      if (!vazio(final.vendedor_id) && final.vendedor_id !== (atual?.vendedor_id ?? null)) {
+        const resp = servicos.store.obter('colaboradores', String(final.vendedor_id));
+        const empresaCli = atual?.empresa_id ?? entrada?.empresa_id;
+        if (!resp || (empresaCli && resp.empresa_id !== empresaCli)) erros.vendedor_id = 'Responsável inexistente ou de outra empresa.';
+        else if (resp.status !== 'ATIVO') erros.vendedor_id = 'Responsável com acesso não ativo.';
+        else if (atual && !vazio(atual.vendedor_id) && !ehAdmin(usuario)) throw Object.assign(new Error('Só a administração atribui a carteira a outro responsável.'), { status: 403 });
+      }
       if (!['telefone', 'nif'].some((k) => !vazio(final[k])) || erros.telefone || erros.nif) return;
       const empresa = atual?.empresa_id ?? entrada?.empresa_id;
       const daEmpresa = servicos.registros.filtrar(usuario, 'crm_clientes', { arquivados: 'todos', empresa_id: empresa })
