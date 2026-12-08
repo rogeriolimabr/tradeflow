@@ -1,0 +1,32 @@
+-- Módulo CAMPO · pesquisa do repositor/promotor, 6 blocos (T16): PesquisaRepositorPadrao do Base44.
+CREATE TABLE IF NOT EXISTS pesquisas_repositor (
+  id                       TEXT PRIMARY KEY,
+  empresa_id               TEXT NOT NULL REFERENCES empresas (id),
+  operacao_id              TEXT,
+  data                     TEXT NOT NULL CHECK (data GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  timestamp_preenchimento  TEXT,
+  offline                  INTEGER CHECK (offline IN (0, 1)),
+  colaborador_id           TEXT REFERENCES colaboradores (id),
+  lojas_dia                TEXT NOT NULL DEFAULT '[]',
+  fez_reposicao            INTEGER CHECK (fez_reposicao IN (0, 1)),
+  organizou_frente         INTEGER CHECK (organizou_frente IN (0, 1)),
+  verificou_armazem        INTEGER CHECK (verificou_armazem IN (0, 1)),
+  qtd_produtos_verificados REAL CHECK (qtd_produtos_verificados >= 0),
+  o_que_fiz_obs            TEXT,
+  ruptura_total_qtd        REAL CHECK (ruptura_total_qtd >= 0),
+  abaixo_minimo_qtd        REAL CHECK (abaixo_minimo_qtd >= 0),
+  produtos_falta           TEXT NOT NULL DEFAULT '[]',
+  ruptura_obs              TEXT,
+  recebeu_mercadoria       INTEGER CHECK (recebeu_mercadoria IN (0, 1)),
+  entradas                 TEXT NOT NULL DEFAULT '[]',
+  dificuldades             TEXT NOT NULL DEFAULT '[]',
+  dificuldade_descricao    TEXT,
+  primeira_acao_amanha     TEXT NOT NULL,
+  loja_prevista            TEXT,
+  sem_plano                INTEGER CHECK (sem_plano IN (0, 1)),
+  plano_amanha             TEXT NOT NULL DEFAULT '[]',
+  relatorio_texto          TEXT,
+  versao INTEGER NOT NULL DEFAULT 1, arquivado INTEGER NOT NULL DEFAULT 0 CHECK (arquivado IN (0, 1)),
+  criado_em TEXT NOT NULL, criado_por TEXT, atualizado_em TEXT NOT NULL, atualizado_por TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_pesquisas_repositor_op ON pesquisas_repositor (empresa_id, operacao_id) WHERE operacao_id IS NOT NULL AND arquivado = 0;
