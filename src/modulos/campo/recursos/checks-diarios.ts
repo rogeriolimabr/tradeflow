@@ -131,6 +131,11 @@ export const checksDiarios = definirRecurso({
     },
     // Loja fora do histórico: entra na fila de confirmação (o registo da ficha nunca é bloqueado por isto).
     depois(ctx) {
+      // Progresso do roteiro do dia: a ficha mudou, o roteiro refaz a contagem (atualizarProgressoRoteiro).
+      try {
+        const rs = ctx.servicos.registros.filtrar(ctx.usuario, 'roteiros_diarios', { colaborador_id: String(ctx.registro.colaborador_id ?? ''), data: String(ctx.registro.data ?? '') });
+        for (const rd of rs) ctx.servicos.registros.atualizar(ctx.usuario, 'roteiros_diarios', rd.id, {}, { porServico: true });
+      } catch { /* o roteiro é auxiliar: nunca impede a ficha */ }
       if (ctx.acao !== 'criar' || ctx.registro.escolha_manual !== true) return;
       try {
         const loja = ctx.servicos.registros.obterNoEscopo(ctx.usuario, 'lojas', String(ctx.registro.loja_id));
