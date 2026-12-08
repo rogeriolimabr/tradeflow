@@ -2,8 +2,9 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { FUNCOES_CHEFIA } from '../opcoes.js';
-import { aplicarAcaoAcesso, DIAS_VALIDADE_CONVITE, type AcaoAcesso, type CadastroParaAcesso } from '../acesso-equipa.ts';
+import { aplicarAcaoAcesso, perfilAoAceitar, DIAS_VALIDADE_CONVITE, type AcaoAcesso, type CadastroParaAcesso } from '../acesso-equipa.ts';
 import type { DefAcao } from '../../../nucleo/tipos.ts';
+import { ehAdmin } from '../../../nucleo/papel.ts';
 import { exigirFuncaoEquipa } from '../regras.ts';
 
 export const FUNCOES_EQUIPA = ['ADMIN', 'GESTOR', 'COORDENADORA', 'SUPERVISOR', 'VENDEDOR', 'MOTORISTA', 'ARMAZEM', 'FINANCEIRO', 'MARKETING', 'CLIENTE'] as const;
@@ -71,6 +72,11 @@ const acoesAcesso: readonly DefAcao[] = ACOES_ACESSO.map((a) => ({
       if (!u) throw Object.assign(new Error('Ainda não existe utilizador com este e-mail: a pessoa tem de entrar na app primeiro.'), { status: 409 });
       if (servicos.store.todos('cadastros_equipa').some((c) => c.id !== registro.id && c.empresa_id === registro.empresa_id && !c.arquivado && c.user_id === u.id)) throw Object.assign(new Error('Este utilizador já está associado a outro cadastro.'), { status: 409 });
       definir.user_id = String(u.id);
+      // Perfil de acesso segundo a função (nunca rebaixa, nunca o próprio ator nem o último admin).
+      const adminsUsr = servicos.store.todos('usuarios').filter((x) => !x.arquivado && x.empresa_id === u.empresa_id && x['ativo'] && ehAdmin({ papel: String(x['papel'] ?? '') })).length;
+      const perfil = perfilAoAceitar(String(registro.funcao), { id: String(u.id), papel: String(u['papel'] ?? '') }, { ator_user_id: usuario.id, ator_admin: ehAdmin(usuario), administradores_ativos: adminsUsr });
+      if (!perfil.ok) throw Object.assign(new Error(perfil.erro), { status: perfil.estado });
+      if (perfil.mudou) servicos.registros.atualizar(usuario, 'usuarios', String(u.id), {}, { porServico: true, definir: { papel: perfil.papel } });
     }
     return servicos.registros.atualizar(usuario, 'cadastros_equipa', String(registro.id), {}, { porServico: true, definir });
   },
