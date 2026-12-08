@@ -182,3 +182,20 @@ test('trava: material da ação — ação inexistente recusada, ação fixa, pr
     assert.throws(() => t.registros.criar(t.promotor1, 'materiais_acao', { acao_id: a.id, item: 'Y' }));
   } finally { t.fechar(); }
 });
+
+test('trava: KPIs da ação — lista validada (nome obrigatório, meta/atual ≥ 0, máx. 30) e normalizada', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal', kpis: JSON.stringify([{ nome: ' Kits vendidos ', meta: 100, atual: 40 }]) });
+    assert.deepEqual(JSON.parse(String(a.kpis)), [{ nome: 'Kits vendidos', meta: 100, atual: 40, unidade: 'unid.' }]);
+    assert.equal(t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Páscoa' }).kpis, '[]');
+    const mau = (kpis: string) => erroDe(() => t.registros.atualizar(t.gestor1, 'acoes_campo', a.id, { kpis })).detalhes.erros.kpis;
+    assert.ok(mau('[{"nome":"","meta":1}]'));
+    assert.ok(mau('[{"nome":"X","meta":-1}]'));
+    assert.ok(mau('[{"nome":"X","atual":"abc"}]'));
+    assert.ok(mau('{"nome":"X"}'));
+    assert.ok(mau('não é json'));
+    assert.ok(mau(JSON.stringify(Array.from({ length: 31 }, () => ({ nome: 'X' })))));
+    assert.throws(() => t.registros.atualizar(t.promotor1, 'acoes_campo', a.id, { kpis: '[]' }));
+  } finally { t.fechar(); }
+});

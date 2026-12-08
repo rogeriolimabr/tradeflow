@@ -41,3 +41,29 @@ export function custoTotalMaterial(qtdNecessaria: number, custoUnitario: number)
   const c = Number.isFinite(custoUnitario) ? custoUnitario : 0;
   return q * c;
 }
+
+export type KpiAcao = { nome: string; meta: number; atual: number; unidade: string };
+
+/** KPIs da ação (réplica de Acao.kpis / aba KPIs): até 30; nome obrigatório (≤ 100), meta e atual números ≥ 0, unidade ≤ 20 (omissão «unid.»). */
+// tipo-unknown: texto JSON vindo do pedido, validado item a item
+export function lerKpis(texto: unknown): { kpis: KpiAcao[] } | { erro: string } {
+  let bruto: unknown; // tipo-unknown: JSON ainda não validado
+  try { bruto = JSON.parse(String(texto ?? '[]')); } catch { return { erro: 'Lista de KPIs inválida.' }; }
+  if (!Array.isArray(bruto)) return { erro: 'Lista de KPIs inválida.' };
+  if (bruto.length > 30) return { erro: 'No máximo 30 KPIs por ação.' };
+  const kpis: KpiAcao[] = [];
+  for (const item of bruto as unknown[]) { // tipo-unknown: item do JSON
+    if (typeof item !== 'object' || item === null) return { erro: 'Lista de KPIs inválida.' };
+    const k = item as Record<string, unknown>; // tipo-unknown: campos do item
+    const nome = String(k['nome'] ?? '').trim();
+    if (nome === '') return { erro: 'Cada KPI precisa de nome.' };
+    if (nome.length > 100) return { erro: 'Nome de KPI demasiado longo (máx. 100).' };
+    const meta = Number(k['meta'] ?? 0);
+    const atual = Number(k['atual'] ?? 0);
+    if (!Number.isFinite(meta) || meta < 0 || !Number.isFinite(atual) || atual < 0) return { erro: 'Meta e atual do KPI têm de ser números ≥ 0.' };
+    const unidade = String(k['unidade'] ?? '').trim() || 'unid.';
+    if (unidade.length > 20) return { erro: 'Unidade de KPI demasiado longa (máx. 20).' };
+    kpis.push({ nome, meta, atual, unidade });
+  }
+  return { kpis };
+}
