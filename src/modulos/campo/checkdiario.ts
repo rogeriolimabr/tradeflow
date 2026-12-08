@@ -51,3 +51,46 @@ export function validarCheckDiario(r: Readonly<Record<string, unknown>>): Record
   if (r.checkout_gerente_alt === 'JUSTIFICATIVA' && vazio(r.descricao)) erros.descricao = 'Escreva a justificativa.';
   return erros;
 }
+
+/** Estados de item que contam como ruptura/risco no score da ficha (Base44: calcularScore em CheckDiario.jsx). */
+const ESTADOS_RISCO = new Set(['RUPTURA_TOTAL', 'RUPTURA_PARCIAL', 'VENCIDO', 'PROXIMO_VENCIMENTO']);
+
+// tipo-unknown: ficha vinda de fora; só se lêem estes campos
+export interface EntradaScoreFicha {
+  loja_fechada?: unknown; foto_fachada?: unknown; foto_depois?: unknown; foto_ponto_extra?: unknown; hora_saida?: unknown; // tipo-unknown: valor vindo de fora; só se lê o necessário
+}
+
+/**
+ * Score da ficha (0–100), igual ao do Base44: GPS 15 + fachada 15 + stock preenchido (≥50 % dos itens avaliáveis) 20
+ * + (20 − 5 por item em risco, mínimo 0) + foto do depois 10 + ponto extra 10 + hora de saída 10. Loja fechada = 50.
+ */
+// tipo-unknown: itens vindos de fora; só se lêem estes campos
+export function scoreDaFicha(
+  f: EntradaScoreFicha,
+  gpsOk: boolean,
+  itens: ReadonlyArray<Readonly<Record<string, unknown>>>, // tipo-unknown: itens vindos de fora // tipo-unknown: valor vindo de fora; só se lê o necessário
+): { score: number; rupturas: number } {
+  const rupturas = itens.filter((i) => ESTADOS_RISCO.has(String(i.status))).length;
+  if (f.loja_fechada === true) return { score: 50, rupturas };
+  const avaliaveis = itens.filter((i) => i.status !== 'OFF');
+  const preenchidos = avaliaveis.filter((i) => i.status === 'ABASTECIDO' || !vazio(i.estoque_qtd) || !vazio(i.frente)).length;
+  const stockOk = avaliaveis.length === 0 || preenchidos >= avaliaveis.length * 0.5;
+  let score = 0;
+  if (gpsOk) score += 15;
+  if (!vazio(f.foto_fachada)) score += 15;
+  if (stockOk) score += 20;
+  score += Math.max(0, 20 - rupturas * 5);
+  if (!vazio(f.foto_depois) && f.foto_depois !== 'PENDENTE_SUPERVISOR') score += 10;
+  if (!vazio(f.foto_ponto_extra)) score += 10;
+  if (!vazio(f.hora_saida)) score += 10;
+  return { score: Math.min(100, score), rupturas };
+}
+
+/** Duração em minutos entre HH:MM de chegada e saída; visita que cruza a meia-noite soma 24 h; inválido = 0. */
+// tipo-unknown: horas digitadas; só se lêem como texto HH:MM
+export function duracaoMinutos(chegada: unknown, saida: unknown): number { // tipo-unknown: valor vindo de fora; só se lê o necessário
+  const ler = (h: unknown): number | null => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(h ?? '').trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; }; // tipo-unknown: valor vindo de fora; só se lê o necessário
+  const c = ler(chegada); const s = ler(saida);
+  if (c === null || s === null) return 0;
+  return s < c ? s + 1440 - c : s - c;
+}
