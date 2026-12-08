@@ -1,6 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { TIPO_PONTO, SITUACAO_PONTO, ORIGEM_PONTO } from '../opcoes.js';
+import { tipoPermitido, erroAnulacao, anulacaoNova } from '../ponto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, minutosEntre, dataDeLuanda } from '../regras.js';
 
 /** Ponto digital: entrada e saída do dia (com GPS e foto), faltas, folgas e anulações. */
@@ -28,6 +29,8 @@ export const ponto = definirRecurso({
     { nome: 'foto_saida', rotulo: 'Foto da saída', tipo: 'imagem' },
     { nome: 'anulado', rotulo: 'Anulado', tipo: 'booleano', filtro: true, secao: 'Anulação' },
     { nome: 'motivo_anulacao', rotulo: 'Motivo da anulação', tipo: 'textoLongo', secao: 'Anulação' },
+    { nome: 'anulado_por', rotulo: 'Anulado por', tipo: 'texto', max: 120, somenteLeitura: true, secao: 'Anulação' },
+    { nome: 'anulado_em', rotulo: 'Anulado em', tipo: 'dataHora', somenteLeitura: true, secao: 'Anulação' },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
     { nome: 'client_id', rotulo: 'Identificador do envio', tipo: 'texto', max: 64, oculto: true },
   ],
@@ -62,6 +65,15 @@ export const ponto = definirRecurso({
           Object.assign(valores, base);
           Object.assign(final, base);
         }
+      }
+      const erroTipo = tipoPermitido(veEquipa(pode), final.tipo);
+      if (erroTipo) erros.tipo = erroTipo;
+      // Anulação: só faltas; quem e quando vêm do servidor; não se desfaz.
+      const erroAnul = erroAnulacao(atual ?? null, final);
+      if (erroAnul) erros[erroAnul.campo] = erroAnul.texto;
+      else if (anulacaoNova(atual ?? null, final)) {
+        valores.anulado_por = usuario.nome ?? usuario.email ?? usuario.id;
+        valores.anulado_em = new Date().toISOString();
       }
       if (vazio(final.data)) { valores.data = dataDeLuanda(final.entrada_em ?? new Date()); final.data = valores.data; }
       const valido = (r) => !r.anulado && !['DUPLICADA', 'INVALIDADA'].includes(r.situacao);

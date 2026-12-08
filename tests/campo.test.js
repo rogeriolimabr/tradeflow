@@ -117,8 +117,12 @@ test('ponto: um registo válido por dia; só o supervisor anula', () => {
     assert.equal(p.anulado, false);
     assert.equal(p.origem, 'APP');
     assert.match(erroDe(() => t.r.criar(t.promotor1, 'ponto', { entrada_em: new Date().toISOString() })).detalhes.erros.data, /Já existe/);
-    const anulado = t.r.atualizar(t.supervisor, 'ponto', p.id, { anulado: true, motivo_anulacao: 'Registo em duplicado' });
+    // Base44 (anularFaltaPonto): só faltas se anulam; um ponto normal não.
+    assert.match(erroDe(() => t.r.atualizar(t.supervisor, 'ponto', p.id, { anulado: true, motivo_anulacao: 'Registo em duplicado' })).detalhes.erros.anulado, /Apenas faltas/);
+    const falta = t.r.atualizar(t.supervisor, 'ponto', p.id, { tipo: 'FALTA' });
+    const anulado = t.r.atualizar(t.supervisor, 'ponto', falta.id, { anulado: true, motivo_anulacao: 'Registo em duplicado' });
     assert.equal(anulado.anulado, true);
+    assert.ok(anulado.anulado_por && anulado.anulado_em, 'quem e quando vêm do servidor');
     assert.ok(t.r.criar(t.promotor1, 'ponto', { entrada_em: new Date().toISOString() }).id, 'depois de anulado pode registar de novo');
   } finally { t.fechar(); }
 });
