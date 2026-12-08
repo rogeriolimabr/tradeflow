@@ -140,9 +140,11 @@ export function podeVerPainelPesquisas(perfil: string | null | undefined): boole
   return (PERFIS_PAINEL_PESQUISAS as readonly string[]).includes(String(perfil ?? '').toLowerCase());
 }
 
-// Coordenador vê sempre só a sua empresa (ignora o pedido); admin/misto escolhe, vazio = todas.
-export function empresaDoPainel(perfil: string, pedida: string | null | undefined, daConta: string | null | undefined): string {
-  return String(perfil).toLowerCase() === 'coordenador' ? String(daConta ?? '') : String(pedida ?? '');
+// Coordenador vê sempre só a sua empresa (ignora o pedido); sem empresa na conta devolve null = recusar
+// (falha fechada, P6). Admin/misto escolhe, vazio = todas.
+export function empresaDoPainel(perfil: string, pedida: string | null | undefined, daConta: string | null | undefined): string | null {
+  if (String(perfil).toLowerCase() === 'coordenador') return daConta ? String(daConta) : null;
+  return String(pedida ?? '');
 }
 
 export interface FiltroPainel { empresa_id?: string; de?: string; ate?: string; loja?: string; pessoa?: string }

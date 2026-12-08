@@ -133,7 +133,8 @@ test('painel de pesquisas: só admin/misto/coordenador; coordenador preso à sua
   assert.equal(podeVerPainelPesquisas('repositor'), false);
   assert.equal(podeVerPainelPesquisas(undefined), false);
   assert.equal(empresaDoPainel('coordenador', 'outra', 'minha'), 'minha');
-  assert.equal(empresaDoPainel('coordenador', 'outra', undefined), '');
+  assert.equal(empresaDoPainel('coordenador', 'outra', undefined), null);
+  assert.equal(empresaDoPainel('coordenador', 'outra', ''), null);
   assert.equal(empresaDoPainel('admin', 'x', 'minha'), 'x');
   assert.equal(empresaDoPainel('admin', '', 'minha'), '');
 });
