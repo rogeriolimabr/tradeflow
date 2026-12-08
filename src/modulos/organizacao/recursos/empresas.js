@@ -1,6 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
+import { criarFuncoesIniciais } from '../../acesso/regras.ts';
 
 /** Empresa cliente do TradeFlow. É o "inquilino": todos os outros registros pertencem a uma. */
 export const empresas = definirRecurso({
@@ -33,6 +34,13 @@ export const empresas = definirRecurso({
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
   ],
   unicos: [['nome'], ['nif']],
+  regras: {
+    // Empresa nova: as funções começam como cópia da sugestão dos módulos (depois editam-se por empresa).
+    depois({ acao, registro, usuario, servicos }) {
+      if (acao !== 'criar') return;
+      criarFuncoesIniciais(servicos, usuario, registro.id);
+    },
+  },
   pendencias: [
     { chave: 'sem_nif', rotulo: 'Sem NIF', teste: (r) => vazio(r.nif) },
     { chave: 'sem_contacto', rotulo: 'Sem telefone nem e-mail', teste: (r) => vazio(r.telefone) && vazio(r.email) },

@@ -16,6 +16,7 @@ interface Construido {
   menu: GrupoMenu[];
   colecoesInternas: string[];
   inquilino: string;
+  catalogo: Record<string, string[]>;
 }
 
 function construir(modulos: readonly DefModulo[]): Construido {
@@ -53,7 +54,14 @@ function construir(modulos: readonly DefModulo[]): Construido {
   const [inquilino] = inquilinos;
   if (inquilinos.length !== 1 || !inquilino) throw new Error('Tem de existir exatamente um recurso com inquilino: true (a empresa).');
 
-  return { recursos, permissoes, papeis, menu, colecoesInternas: [...colecoesInternas], inquilino: inquilino.nome };
+  // Catálogo do que se pode conceder (RBAC configurável): cada recurso com as ações CRUD (menos «excluir», que é só do
+  // superusuário) e as ações próprias, mais as capacidades que os módulos já declaram nas suas matrizes.
+  const catalogo: Record<string, string[]> = {};
+  const juntar = (chave: string, acoes: readonly string[]) => { catalogo[chave] = [...new Set([...(catalogo[chave] ?? []), ...acoes.filter((a) => a !== 'excluir')])]; };
+  for (const def of Object.values(recursos)) juntar(def.nome, ['ler', 'criar', 'editar', 'arquivar', ...def.acoes.flatMap((a) => (a.permissao ? [a.permissao] : []))]);
+  for (const mapa of Object.values(permissoes)) for (const [chave, acoes] of Object.entries(mapa)) juntar(chave, acoes);
+
+  return { recursos, permissoes, papeis, menu, colecoesInternas: [...colecoesInternas], inquilino: inquilino.nome, catalogo };
 }
 
 const R = construir(MODULOS);
@@ -71,6 +79,12 @@ export const COLECOES_HISTORICO: readonly string[] = Object.freeze(['auditoria',
 export const CAMPOS_SISTEMA: readonly string[] = Object.freeze(['id', 'empresa_id', 'versao', 'arquivado', 'criado_em', 'criado_por', 'atualizado_em', 'atualizado_por']);
 
 export const recursoInquilino = (): string => R.inquilino;
+/** Tudo o que uma função pode receber: recurso ou capacidade → ações (nunca «excluir»). */
+export const CATALOGO_PERMISSOES: Readonly<Record<string, readonly string[]>> = Object.freeze(R.catalogo);
+/** Matriz sugerida ao criar uma empresa: as matrizes dos módulos, sem o superusuário (que não se configura). */
+export const matrizSugerida = (): Record<string, Record<string, string[]>> => {
+  return Object.fromEntries(Object.entries(R.permissoes).filter(([f]) => f !== 'admin').map(([f, m]) => [f, Object.fromEntries(Object.entries(m).map(([c, a]) => [c, [...a]]))]));
+};
 export const permissoesDoPapel = (papel: string): Readonly<Record<string, readonly string[]>> => R.permissoes[papel] ?? {};
 
 export function recurso(nome: string): DefRecursoRegistado | null {

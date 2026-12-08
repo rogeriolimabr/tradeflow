@@ -15,7 +15,7 @@ export interface UsuarioRbac {
 }
 
 /** Capacidade que permite editar funções e permissões; nunca pode desaparecer de uma empresa. */
-export const CAPACIDADE_GERIR_FUNCOES = 'funcoes_acesso';
+export const CAPACIDADE_GERIR_FUNCOES = 'gerir_funcoes';
 
 const CHAVE_FUNCAO = /^[a-z][a-z0-9_]{1,39}$/;
 
