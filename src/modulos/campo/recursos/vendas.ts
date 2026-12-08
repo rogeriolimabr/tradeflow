@@ -3,8 +3,7 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { ehAdmin } from '../../../nucleo/papel.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
-import { derivarAcaoPorLojaData } from '../vinculo-acao.ts';
-import { lerLojasDoDia } from './roteiros-diarios.ts';
+import { derivarAcaoId } from '../derivar-acao.ts';
 import { TETO_VENDA_KZ, validarVenda } from '../vendas.ts';
 
 /**
@@ -57,21 +56,7 @@ export const vendas = definirRecurso({
       // Vínculo automático à ação (loja + data + empresa) só na criação; falha de derivação nunca bloqueia a venda.
       if (!atual) {
         const empresaVenda = String(final.empresa_id ?? usuario.empresa_id ?? '');
-        const loja = servicos.store.obter('lojas', String(final.loja_id ?? ''));
-        let derivada: string | null = null;
-        if (loja && empresaVenda) {
-          try {
-            const acoes = servicos.store.todos('acoes_campo')
-              .filter((a) => !a.arquivado && a.empresa_id === empresaVenda)
-              .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)))
-              .map((a) => ({
-                id: String(a.id), nome: String(a.nome), status: String(a.status), empresa_id: String(a.empresa_id),
-                data_inicio: a.data_inicio as string | null, data_fim: a.data_fim as string | null,
-                lojas_nomes: (lerLojasDoDia(a.lojas_ids) ?? []).map((id) => String(servicos.store.obter('lojas', id)?.nome ?? '')),
-              }));
-            derivada = derivarAcaoPorLojaData({ acoes, lojaNome: String(loja.nome ?? ''), empresaId: empresaVenda, data: String(final.data) })?.acao_id || null;
-          } catch { derivada = null; }
-        }
+        const derivada = derivarAcaoId(servicos, empresaVenda, String(final.loja_id ?? ''), String(final.data));
         valores.acao_id = derivada; final.acao_id = derivada;
       } else if ('acao_id' in valores) { delete valores.acao_id; final.acao_id = atual.acao_id; }
       if (!vazio(final.produto_id)) return; // do catálogo: guarda-se só o id (P5)

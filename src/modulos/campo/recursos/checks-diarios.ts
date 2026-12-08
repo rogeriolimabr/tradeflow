@@ -2,6 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { derivarAcaoId } from '../derivar-acao.ts';
 import { diferencaRelogioMin, duracaoMinutos, scoreDaFicha, motivoNaoSelo, lojaPerfeita, relogioSuspeito, statusGeral, validarCheckDiario } from '../checkdiario.ts';
 
 /**
@@ -47,6 +48,7 @@ export const checksDiarios = definirRecurso({
     { nome: 'escolha_manual', rotulo: 'Loja fora do histórico', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'A pessoa nunca visitou esta loja antes. Só o servidor decide; o registo não é bloqueado (vai para a fila de confirmação).' },
     { nome: 'app_versao', rotulo: 'Versão da aplicação', tipo: 'texto', max: 40, secao: 'Relógio', ajuda: 'Telemetria: só se grava na criação.' },
     { nome: 'score_visita', rotulo: 'Pontuação da visita', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, lista: true },
+    { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', somenteLeitura: true, filtro: true, ajuda: 'Derivada pela loja e data (ação ativa que inclui a loja); vazio = sem ação. Só se decide na criação.' },
     { nome: 'rupturas', rotulo: 'Itens em ruptura ou a vencer', tipo: 'inteiro', min: 0, somenteLeitura: true },
     { nome: 'duracao_minutos', rotulo: 'Duração (min)', tipo: 'inteiro', min: 0, somenteLeitura: true },
     { nome: 'timezone_dispositivo', rotulo: 'Fuso do telemóvel', tipo: 'texto', max: 60, secao: 'Relógio' },
@@ -103,6 +105,13 @@ export const checksDiarios = definirRecurso({
         const antes = servicos.registros.filtrar(usuario, 'visitas', { loja_id: String(final.loja_id ?? ''), colaborador_id: String(final.colaborador_id ?? '') });
         const manual = nomeNovo !== '' || !antes.some((v) => v.id !== final.visita_id); // loja não listada é sempre manual
         valores.escolha_manual = manual; final.escolha_manual = manual;
+      }
+      // Vínculo à ação (loja + data + empresa): só na criação; falha ou sem ação = vazio, nunca bloqueia a ficha.
+      if (atual) { valores.acao_id = atual.acao_id ?? null; final.acao_id = valores.acao_id; }
+      else {
+        const empresaFicha = String(final.empresa_id ?? usuario.empresa_id ?? '');
+        const derivada = derivarAcaoId(servicos, empresaFicha, String(final.loja_id ?? ''), String(final.data ?? ''));
+        valores.acao_id = derivada; final.acao_id = derivada;
       }
       // Telemetria da versão: só na criação, nunca sobrescrita.
       if (atual) { valores.app_versao = atual.app_versao ?? null; final.app_versao = valores.app_versao; }

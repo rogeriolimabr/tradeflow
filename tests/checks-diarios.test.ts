@@ -178,3 +178,19 @@ test('trava: evidência offline perdida é marca da app e limpa-se ao sincroniza
     assert.equal(u.evidencia_offline_perdida, false);
   } finally { t.fechar(); }
 });
+
+test('trava: a ficha deriva a ação pela loja e data só na criação (sem ação = vazio, valor do cliente ignorado)', () => {
+  const c = cenario();
+  try {
+    const data = String(c.visita.data);
+    const a = c.r.criar(c.gestor1, 'acoes_campo', { nome: 'Natal Kero', status: 'ativa', data_inicio: data, data_fim: data, lojas_ids: JSON.stringify([c.loja.id]) });
+    const ficha = c.r.criar(c.promotor1, 'checks_diarios', { ...c.base, acao_id: 'falsa' });
+    assert.equal(ficha.acao_id, a.id);
+    c.r.atualizar(c.gestor1, 'acoes_campo', a.id, { status: 'concluida' });
+    const editada = c.r.atualizar(c.promotor1, 'checks_diarios', ficha.id, { observacao: 'ok', acao_id: null });
+    assert.equal(editada.acao_id, a.id, 'depois de criada não muda');
+    const outra = c.r.criar(c.gestor1, 'lojas', { nome: 'Shoprite Belas' });
+    const v2 = c.r.criar(c.promotor2, 'visitas', { loja_id: outra.id, checkin_lat: -8.93, checkin_lng: 13.1867, motivo_fora_raio: 'GPS fraco', distancia_loja_m: 0, dentro_raio: true });
+    assert.equal(c.r.criar(c.promotor2, 'checks_diarios', { visita_id: v2.id }).acao_id ?? null, null);
+  } finally { c.fechar(); }
+});
