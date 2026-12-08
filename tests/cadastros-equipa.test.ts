@@ -146,5 +146,7 @@ test('trava: ficha de função própria só de uma ficha ativa da empresa; vazio
     assert.equal(b.funcao_ficha_id ?? null, null);
     assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: 'nao-existe', empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
     assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: off.id, empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
+    const outra = t.registros.criar(t.admin, 'fichas_funcao', { codigo: 'REP', nome_funcao: 'Outra empresa', empresa_id: t.emp2.id });
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: outra.id, empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
   } finally { t.fechar(); }
 });
