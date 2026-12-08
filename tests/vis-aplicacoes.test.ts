@@ -131,3 +131,13 @@ test('trava: o promotor só vê as suas aplicações', () => {
   assert.deepEqual(ids, [minha.id]);
   t.fechar();
 });
+
+test('trava: material do catálogo tem de existir, ser da empresa e estar ativo', () => {
+  const t = cenario();
+  const m = t.r.criar(t.gestor1, 'vis_materiais', { codigo: 'DISP-02', nome: 'Display grande' });
+  assert.equal(t.apl({ material_id: m.id }).material_id, m.id);
+  assert.ok(erroDe(() => t.apl({ material_id: 'inexistente' })).detalhes.erros.material_id);
+  t.r.atualizar(t.gestor1, 'vis_materiais', String(m.id), { ativo: false });
+  assert.match(String(erroDe(() => t.apl({ material_id: m.id })).detalhes.erros.material_id), /não autorizado/);
+  t.fechar();
+});

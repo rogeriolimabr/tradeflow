@@ -27,7 +27,7 @@ export const visAplicacoes = definirRecurso({
     { nome: 'loja_id', rotulo: 'Loja', tipo: 'ref', ref: 'lojas', obrigatorio: true, lista: true, filtro: true, busca: true },
     { nome: 'visita_id', rotulo: 'Visita', tipo: 'ref', ref: 'vis_visitas', obrigatorio: true, filtro: true },
     { nome: 'acao_id', rotulo: 'Ação (campanha)', tipo: 'ref', ref: 'acoes_campo', filtro: true },
-    { nome: 'material_id', rotulo: 'Material do catálogo', tipo: 'texto', max: 64 },
+    { nome: 'material_id', rotulo: 'Material do catálogo', tipo: 'ref', ref: 'vis_materiais' },
     { nome: 'tipo', rotulo: 'Tipo de material', tipo: 'enum', opcoes: TIPOS, obrigatorio: true, lista: true, filtro: true },
     { nome: 'marca', rotulo: 'Marca', tipo: 'texto', max: 120, lista: true, busca: true },
     { nome: 'posicao', rotulo: 'Posição na loja', tipo: 'texto', max: 160 },
@@ -65,6 +65,10 @@ export const visAplicacoes = definirRecurso({
       if (!vazio(final.acao_id)) {
         const acao = servicos.store.obter('acoes_campo', String(final.acao_id));
         if (!acao || acao.empresa_id !== empresa || acao.status !== 'ativa') { erros.acao_id = 'Ação não ativa ou não vinculada à empresa.'; return; }
+      }
+      if (!vazio(final.material_id)) {
+        const material = servicos.store.obter('vis_materiais', String(final.material_id));
+        if (!material || material.arquivado || material.empresa_id !== empresa || material.ativo === false) { erros.material_id = 'Material não autorizado nesta empresa.'; return; }
       }
       pondo('marca', vazio(final.marca) ? null : String(final.marca).trim());
       pondo('quantidade', final.quantidade === undefined || final.quantidade === null || final.quantidade === '' ? 1 : Number(final.quantidade));
