@@ -54,6 +54,7 @@ export const pesquisasRepositor = definirRecurso({
     { nome: 'loja_prevista', rotulo: 'Bloco 6 — Loja prevista', tipo: 'texto', max: 120 },
     { nome: 'sem_plano', rotulo: 'Sem plano de amanhã', tipo: 'booleano' },
     { nome: 'plano_amanha', rotulo: 'Plano de amanhã (JSON)', tipo: 'textoLongo', max: 20000 },
+    { nome: 'escolha_manual', rotulo: 'Loja fora do histórico', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'A pessoa nunca visitou a primeira loja do dia. Só o servidor decide; a pesquisa não é bloqueada (vai para a fila de confirmação).' },
     { nome: 'relatorio_texto', rotulo: 'Relatório do dia (texto)', tipo: 'textoLongo', somenteLeitura: true, max: 20000 },
   ],
   unicos: [['operacao_id']],
@@ -65,7 +66,7 @@ export const pesquisasRepositor = definirRecurso({
   regras: {
     antesDeGravar(ctx) {
       const { usuario, atual, valores, final, erros, servicos } = ctx;
-      if (atual) return; // só a gestão corrige; o relatório não se refaz
+      if (atual) { valores.escolha_manual = atual.escolha_manual === true; final.escolha_manual = valores.escolha_manual; return; } // só a gestão corrige; o relatório não se refaz
       const semColaborador = fixarColaborador(ctx);
       if (semColaborador) erros.colaborador_id = semColaborador;
       if (vazio(final.data)) { valores.data = dataDeLuanda(); final.data = valores.data; }
@@ -83,6 +84,10 @@ export const pesquisasRepositor = definirRecurso({
         .map((x) => ({ loja_id: txt(obj(x).loja_id), loja_nome: txt(obj(x).loja_nome), ordem: Number(obj(x).ordem) || 0 })).filter((l) => l.loja_id || l.loja_nome);
 
       // Produtos em falta: só os do catálogo da empresa (os que não existem saem, como no Base44).
+      // Loja fora do histórico (escolha manual): só na criação, pela primeira loja do dia e pelas visitas anteriores da pessoa.
+      const primeira = lojas[0];
+      const manual = !!primeira?.loja_id && !servicos.registros.filtrar(usuario, 'visitas', { loja_id: primeira.loja_id, colaborador_id: String(final.colaborador_id ?? '') }).length;
+      valores.escolha_manual = manual; final.escolha_manual = manual;
       const validos = falta.filter((p) => {
         if (!p.produto_id) return true;
         const prod = servicos.store.obter('produtos', p.produto_id);
@@ -105,6 +110,17 @@ export const pesquisasRepositor = definirRecurso({
       const empresa = usuario.empresa_id ? servicos.store.obter('empresas', String(usuario.empresa_id)) : null;
       const texto = gerarRelatorioTexto(dados, empresa?.nome ? String(empresa.nome) : undefined);
       valores.relatorio_texto = texto; final.relatorio_texto = texto;
+    },
+    // Loja fora do histórico: entra na fila de confirmação (a pesquisa nunca é bloqueada por isto).
+    depois(ctx) {
+      if (ctx.acao !== 'criar' || ctx.registro.escolha_manual !== true) return;
+      try {
+        const primeira = obj(lista(ctx.registro.lojas_dia)[0]);
+        ctx.servicos.registros.criar(ctx.usuario, 'atribuicoes_confirmar', { nota: 'Loja da pesquisa fora do histórico habitual. O registo não foi bloqueado.' }, {
+          porServico: true,
+          definir: { colaborador_id: ctx.registro.colaborador_id, loja_id: txt(primeira.loja_id), loja_nome: txt(primeira.loja_nome), loja_nao_listada: false, modulo: 'PESQUISA', registro_id: ctx.registro.id, data: ctx.registro.data },
+        });
+      } catch { /* a fila é auxiliar: nunca impede o registo da pesquisa */ }
     },
   },
 });
