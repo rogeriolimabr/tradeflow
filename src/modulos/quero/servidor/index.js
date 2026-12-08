@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
-import { faltasParaConfirmar, totalPedido } from '../regras.js';
+import { excedeLimiteCredito, faltasParaConfirmar, motivoSemCredito, totalPedido } from '../regras.js';
 
 const OPERACAO = 'quero.pedido.criar';
 const MAX_LINHAS = 200;
@@ -32,6 +32,15 @@ export function criarServidorQuero(nucleo) {
       const itens = itensDo(pedido.id);
       const faltas = faltasParaConfirmar(itens);
       if (faltas.length) throw new ErroHttp(422, `Não é possível confirmar: ${faltas.join(' ')}`);
+      if (pedido.modalidade_pagamento === 'CREDITO') {
+        const condicao = store.todos('crm_condicoes_pagamento').find((c) => c.cliente_id === pedido.cliente_id && c.ativo && !c.arquivado);
+        const motivo = motivoSemCredito(condicao);
+        if (motivo) throw new ErroHttp(409, motivo);
+        const exposto = store.todos('quero_pedidos')
+          .filter((p) => p.id !== pedido.id && p.cliente_id === pedido.cliente_id && p.modalidade_pagamento === 'CREDITO' && ['CONFIRMADO', 'EM_ENTREGA', 'PARCIAL'].includes(p.status) && !p.arquivado)
+          .reduce((a, p) => a + (totalPedido(itensDo(p.id)) ?? 0), 0);
+        if (excedeLimiteCredito(condicao.limite_credito, exposto, totalPedido(itens))) throw new ErroHttp(409, `Limite de crédito excedido (limite ${condicao.limite_credito} Kz, em aberto ${exposto} Kz).`);
+      }
       const rid = requestId ?? pedido.request_id;
       const confirmado = registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, requestId: rid, definir: { status: 'CONFIRMADO', confirmado_em: new Date().toISOString() } });
       const entrega = nucleo.kubuka.planearEntrega(usuario, confirmado, { requestId: rid });

@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { MODALIDADE } from '../opcoes.js';
 
-/** Condição de pagamento do cliente. Só uma ativa de cada vez; o limite vazio é "não definido" (não é zero). */
+/** Condição de pagamento do cliente. Só uma ativa de cada vez; crédito exige prazo e limite positivos. */
 export const crmCondicoes = definirRecurso({
   nome: 'crm_condicoes_pagamento',
   rotulo: 'Condições de pagamento',
@@ -21,7 +21,14 @@ export const crmCondicoes = definirRecurso({
     { nome: 'aprovado_em', rotulo: 'Aprovado em', tipo: 'dataHora' },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
   ],
-  validar: (r) => (r.modalidade === 'CREDITO_PERMITIDO' && vazio(r.prazo_dias) ? { prazo_dias: 'Indique o prazo do crédito.' } : {}),
+  // Como no Base44 (condicaoPagamentoOlive): crédito exige prazo e limite positivos.
+  validar: (r) => {
+    if (r.modalidade !== 'CREDITO_PERMITIDO') return {};
+    const e = {};
+    if (vazio(r.prazo_dias) || !(Number(r.prazo_dias) > 0)) e.prazo_dias = 'Indique o prazo do crédito.';
+    if (vazio(r.limite_credito) || !(Number(r.limite_credito) > 0)) e.limite_credito = 'Crédito exige um limite maior que zero.';
+    return e;
+  },
   regras: {
     antesDeGravar({ usuario, atual, final, erros, servicos }) {
       if (!final.ativo || !final.cliente_id) return;
