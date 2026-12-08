@@ -1,7 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { ESTADOS_ALERTA_ABERTO } from '../ruptura.ts';
-import { CONDICOES_INSPECAO, planearInspecao, planearRececao, type Obrigacao, type Resultado } from '../retorno-mercadoria.ts';
+import { CONDICOES_INSPECAO, planearInspecao, planearLiberacao, planearRececao, validarAtribuicaoTransporte, type Obrigacao, type Resultado } from '../retorno-mercadoria.ts';
 
 const ABERTOS: readonly string[] = ESTADOS_ALERTA_ABERTO;
 // tipo-unknown: valor de campo, de qualquer tipo
@@ -59,6 +59,9 @@ export const kubukaRetornos = definirRecurso({
     { nome: 'quantidade_conforme_inspecionada', rotulo: 'Conforme inspecionada', tipo: 'numero', somenteLeitura: true },
     { nome: 'inspecionada_em', rotulo: 'Inspecionada em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'inspetor_user_id', rotulo: 'Inspetor', tipo: 'texto', somenteLeitura: true, max: 80 },
+    { nome: 'liberacao_quantidade', rotulo: 'Quantidade a libertar', tipo: 'numero', min: 0.01, max: 1000000, ajuda: 'Grave antes de «Libertar quarentena».' },
+    { nome: 'atribuicao_responsavel_id', rotulo: 'Responsável pelo transporte (a atribuir)', tipo: 'texto', max: 80, ajuda: 'Id do utilizador ativo; grave antes de «Atribuir transporte».' },
+    { nome: 'atribuicao_motivo', rotulo: 'Motivo da atribuição', tipo: 'texto', max: 300, ajuda: 'Mínimo 5 caracteres; grave antes de «Atribuir transporte».' },
   ],
   distribuicoes: [{ titulo: 'Retornos por estado', campo: 'status' }],
   pendencias: [
@@ -125,6 +128,35 @@ export const kubukaRetornos = definirRecurso({
         return servicos.registros.atualizar(usuario, 'kubuka_retornos', String(registro.id), {}, { porServico: true, definir: {
           condicao_inspecionada: plano.condicao_inspecionada, quantidade_conforme_inspecionada: plano.quantidade_conforme_inspecionada,
           inspecionada_em: new Date().toISOString(), inspetor_user_id: usuario.id, inspecao_condicao: null, inspecao_conforme: null,
+        } });
+      } },
+    { chave: 'libertar', rotulo: 'Libertar quarentena', icone: 'acao', permissao: 'editar', visivel: (r) => num(r.quantidade_retida_un) > 0 && num(r.quantidade_conforme_inspecionada) > num(r.quantidade_liberada_un),
+      confirmar: { titulo: 'Libertar a mercadoria da quarentena?', texto: 'As unidades conformes inspecionadas entram no stock. Quem inspecionou não pode libertar.', rotulo: 'Libertar' },
+      executar: ({ registro, usuario, servicos }) => {
+        const funcao = FUNCAO[String(usuario.papel)] ?? '';
+        const plano = ouFalhar(planearLiberacao(obrigacaoDe(registro), funcao, usuario.id, [num(registro.liberacao_quantidade)]));
+        const atualizado = servicos.registros.atualizar(usuario, 'kubuka_retornos', String(registro.id), {}, { porServico: true, definir: {
+          quantidade_retida_un: plano.quantidade_retida_un, quantidade_disponibilizada_un: plano.quantidade_disponibilizada_un,
+          quantidade_liberada_un: plano.quantidade_liberada_un, condicao: plano.condicao, liberacao_quantidade: null,
+        } });
+        // a libertação é a primeira e única entrada destas unidades no livro de stock (a receção retida não criou movimento)
+        const entrega = servicos.store.obter('kubuka_entregas', String(registro.entrega_id));
+        if (registro.produto_id && entrega?.local_saida_id) {
+          servicos.registros.criar(usuario, 'kubuka_movimentos_stock', {
+            empresa_id: registro.empresa_id, produto_id: registro.produto_id, local_id: entrega.local_saida_id, tipo: 'DEVOLUCAO', quantidade: plano.liberada, motivo: 'Libertação de quarentena de retorno',
+          }, { porServico: true, requestId: `RETORNO-LIB:${String(registro.id)}:${plano.quantidade_liberada_un}`, definir: { origem_modulo: 'KUBUKA', origem_tipo: 'kubuka_retornos', origem_id: registro.id } });
+        }
+        return atualizado;
+      } },
+    { chave: 'atribuir_transporte', rotulo: 'Atribuir responsável pelo transporte', icone: 'acao', permissao: 'editar', visivel: (r) => r.status !== 'ANULADA',
+      executar: ({ registro, usuario, servicos }) => {
+        const funcao = FUNCAO[String(usuario.papel)] ?? '';
+        const responsavelId = String(registro.atribuicao_responsavel_id ?? '').trim();
+        const responsavel = responsavelId ? servicos.store.obter('usuarios', responsavelId) : null;
+        const ativo = !!responsavel && responsavel.empresa_id === registro.empresa_id && responsavel.ativo !== false && !responsavel.arquivado;
+        ouFalhar(validarAtribuicaoTransporte(funcao, String(registro.atribuicao_motivo ?? ''), ativo));
+        return servicos.registros.atualizar(usuario, 'kubuka_retornos', String(registro.id), {}, { porServico: true, definir: {
+          responsavel_user_id: responsavelId, responsabilidade_status: 'ATRIBUIDA', atribuicao_responsavel_id: null, atribuicao_motivo: null,
         } });
       } },
   ],

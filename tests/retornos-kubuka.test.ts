@@ -92,3 +92,52 @@ test('trava: só o conforme recebido repõe stock (movimento DEVOLUCAO no local 
     assert.ok(erroDe(() => t.retorno({ produto_id: 'inexistente' })).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava: libertar quarentena — só em ambiente de teste (real 423), outra pessoa que não o inspetor, só o conforme inspecionado; repõe stock uma vez', () => {
+  const t = cenario();
+  try {
+    const dev = () => t.r.listar(t.gestor1, 'kubuka_movimentos_stock', { tipo: 'DEVOLUCAO' }).itens;
+    const real = t.retorno({ quantidade: 4 });
+    t.receber(real.id, 4, 'NAO_CONFERIDA');
+    t.r.atualizar(t.gestor1, 'kubuka_retornos', real.id, { inspecao_condicao: 'CONFORME', inspecao_conforme: 4 });
+    t.r.executarAcao(t.gestor1, 'kubuka_retornos', real.id, 'inspecionar');
+    t.r.atualizar(t.admin, 'kubuka_retornos', real.id, { liberacao_quantidade: 4 });
+    assert.equal(erroDe(() => t.r.executarAcao(t.admin, 'kubuka_retornos', real.id, 'libertar')).status, 423, 'dados reais: bloqueado');
+
+    const a = t.retorno({ quantidade: 4, ambiente: 'teste' });
+    t.receber(a.id, 4, 'NAO_CONFERIDA');
+    assert.equal(dev().length, 0, 'retido não repõe stock');
+    t.r.atualizar(t.gestor1, 'kubuka_retornos', a.id, { inspecao_condicao: 'MISTA', inspecao_conforme: 3 });
+    t.r.executarAcao(t.gestor1, 'kubuka_retornos', a.id, 'inspecionar');
+    t.r.atualizar(t.gestor1, 'kubuka_retornos', a.id, { liberacao_quantidade: 3 });
+    assert.equal(erroDe(() => t.r.executarAcao(t.gestor1, 'kubuka_retornos', a.id, 'libertar')).status, 409, 'quem inspecionou não liberta');
+    t.r.atualizar(t.admin, 'kubuka_retornos', a.id, { liberacao_quantidade: 4 });
+    assert.equal(erroDe(() => t.r.executarAcao(t.admin, 'kubuka_retornos', a.id, 'libertar')).status, 409, 'acima do conforme inspecionado');
+    t.r.atualizar(t.admin, 'kubuka_retornos', a.id, { liberacao_quantidade: 3 });
+    t.r.executarAcao(t.admin, 'kubuka_retornos', a.id, 'libertar');
+    const e = t.estado(a.id);
+    assert.equal(Number(e?.quantidade_retida_un), 1); assert.equal(Number(e?.quantidade_liberada_un), 3); assert.equal(Number(e?.quantidade_disponibilizada_un), 3);
+    assert.equal(dev().length, 1); assert.equal(Number(dev()[0]?.quantidade), 3);
+    assert.ok(erroDe(() => t.r.executarAcao(t.admin, 'kubuka_retornos', a.id, 'libertar')).status >= 400, 'sem conforme por libertar');
+    assert.equal(dev().length, 1);
+  } finally { t.fechar(); }
+});
+
+test('trava: atribuir o responsável pelo transporte — só admin/gestor, motivo ≥ 5, utilizador ativo da mesma empresa', () => {
+  const t = cenario();
+  try {
+    const a = t.retorno();
+    const colega = t.r.criar(t.admin, 'usuarios', { nome: 'Motorista Zé', email: 'ze@x.ao', papel: 'promotor', empresa_id: t.emp1.id });
+    const outra = t.r.criar(t.admin, 'usuarios', { nome: 'Outra Empresa', email: 'oe@x.ao', papel: 'promotor', empresa_id: t.emp2.id });
+    const atribuir = (id: string, motivo: string, quem = t.gestor1) => {
+      t.r.atualizar(quem, 'kubuka_retornos', a.id, { atribuicao_responsavel_id: id, atribuicao_motivo: motivo });
+      return t.r.executarAcao(quem, 'kubuka_retornos', a.id, 'atribuir_transporte');
+    };
+    assert.equal(t.estado(a.id)?.responsabilidade_status, 'POR_ATRIBUIR');
+    assert.equal(erroDe(() => atribuir(colega.id, 'abc')).status, 400);
+    assert.equal(erroDe(() => atribuir('inexistente', 'Motorista da rota')).status, 400);
+    assert.equal(erroDe(() => atribuir(outra.id, 'Motorista da rota')).status, 400, 'de outra empresa');
+    atribuir(colega.id, 'Motorista da rota');
+    assert.equal(t.estado(a.id)?.responsabilidade_status, 'ATRIBUIDA'); assert.equal(t.estado(a.id)?.responsavel_user_id, colega.id);
+  } finally { t.fechar(); }
+});
