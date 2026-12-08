@@ -60,6 +60,33 @@ test('o esquema é aplicado no remoto uma vez e recusado se um ficheiro mudar', 
   await assert.rejects(instancia(remoto), /difere do que está aplicado no Turso/);
 });
 
+test('duas instâncias a arrancar juntas: o ficheiro que a outra já aplicou não derruba o arranque', async () => {
+  Replica.esperaEsquemaMs = 5;
+  const remoto = remotoEmMemoria();
+  await instancia(remoto);
+  const [ultimo] = criarArmazenamento(config, ':memory:').ficheirosEsquema().slice(-1);
+  assert.ok(ultimo);
+  const [arquivo, , sha] = ultimo;
+  // Simula a corrida: a outra instância já correu o SQL e regista-o logo a seguir ao nosso erro.
+  remoto.db.prepare('DELETE FROM esquema_versoes WHERE arquivo = ?').run(arquivo);
+  const original = remoto.script.bind(remoto);
+  remoto.script = async (sql: string) => {
+    if (!sql.startsWith('CREATE TABLE IF NOT EXISTS esquema_versoes')) {
+      setTimeout(() => remoto.db.prepare('INSERT INTO esquema_versoes VALUES (?, ?, ?)').run(arquivo, sha, agora), 10);
+      throw new Error('SQLite error: duplicate column name: x');
+    }
+    await original(sql);
+  };
+  await instancia(remoto);
+  // Sem ninguém a registar, o erro é real e o arranque falha.
+  remoto.db.prepare('DELETE FROM esquema_versoes WHERE arquivo = ?').run(arquivo);
+  remoto.script = async (sql: string) => {
+    if (!sql.startsWith('CREATE TABLE IF NOT EXISTS esquema_versoes')) throw new Error('SQLite error: duplicate column name: x');
+    await original(sql);
+  };
+  await assert.rejects(instancia(remoto), /duplicate column name/);
+});
+
 test('o que uma instância grava, a outra vê depois de puxar (inserir, alterar, remover)', async () => {
   const remoto = remotoEmMemoria();
   const a = await instancia(remoto);

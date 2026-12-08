@@ -86,13 +86,35 @@ export class Replica {
         if (ja !== sha) throw new Error(`db/esquema/${arquivo} difere do que está aplicado no Turso. Não altere ficheiros de esquema: crie um novo.`);
         continue;
       }
-      await this.remoto.script(sql);
+      try {
+        await this.remoto.script(sql);
+      } catch (erro) {
+        // Outra instância a arrancar ao mesmo tempo pode já ter aplicado este ficheiro (um ALTER TABLE ADD COLUMN
+        // repetido dá "duplicate column name"). Se ela o registar com o mesmo sha, segue; senão o erro é real.
+        if (await this.registadoPorOutra(arquivo, sha)) continue;
+        throw erro;
+      }
       // INSERT OR IGNORE: duas instâncias a arrancar ao mesmo tempo podem aplicar o mesmo ficheiro (os
       // ficheiros usam IF NOT EXISTS); a segunda só confirma que o registado é igual.
       await this.remoto.lote([{ sql: 'INSERT OR IGNORE INTO esquema_versoes (arquivo, sha256, aplicado_em) VALUES (?, ?, ?)', args: [arquivo, sha, new Date().toISOString()] }]);
       const [registado] = await this.remoto.consultar('SELECT sha256 FROM esquema_versoes WHERE arquivo = ?', [arquivo]);
       if (String(registado?.sha256) !== sha) throw new Error(`db/esquema/${arquivo} difere do que está aplicado no Turso.`);
     }
+  }
+
+  /** Tempo de espera (ms) entre consultas a esquema_versoes quando um ficheiro falha por concorrência. */
+  static esperaEsquemaMs = 500;
+
+  private async registadoPorOutra(arquivo: string, sha: string): Promise<boolean> {
+    for (let tentativa = 0; tentativa < 10; tentativa++) {
+      const [registado] = await this.remoto.consultar('SELECT sha256 FROM esquema_versoes WHERE arquivo = ?', [arquivo]);
+      if (registado) {
+        if (String(registado.sha256) !== sha) throw new Error(`db/esquema/${arquivo} difere do que está aplicado no Turso.`);
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, Replica.esperaEsquemaMs));
+    }
+    return false;
   }
 
   /** Corre fn como um pedido: as escritas que ele fizer na base local vão para `escritas`. */
