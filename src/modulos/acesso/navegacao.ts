@@ -4,6 +4,7 @@
 //   consulta → restantes (ex.: administrador sem empresa escolhida): cadastros e qualidade dos dados.
 // Devolve nomes de ícones (texto); a interface traduz para o desenho.
 import { CAPACIDADE } from '../campo/regras.js';
+import { CAPACIDADE_GERIR_FUNCOES } from '../../nucleo/rbac.ts';
 import { VER_EQUIPA } from '../campo/opcoes.js';
 
 export type Perfil = 'campo' | 'equipa' | 'consulta';
@@ -68,7 +69,7 @@ export function navegacaoDoPerfil<U extends UsuarioNavegacao>(usuario: U | null,
   };
   const principais = porPerfil[perfil].slice(0, 4);
   const naPrincipal = new Set(principais.map((i) => i.href));
-  const sistema: GrupoNavegacao = { rotulo: 'Sistema', itens: limpo([pode(usuario, 'ler', 'auditoria') && item('/historico', 'Histórico', 'historico'), item('/conta', 'Minha conta', 'conta')]) };
+  const sistema: GrupoNavegacao = { rotulo: 'Sistema', itens: limpo([pode(usuario, 'ler', 'auditoria') && item('/historico', 'Histórico', 'historico'), pode(usuario, 'editar', CAPACIDADE_GERIR_FUNCOES) && item('/funcoes', 'Funções e permissões', 'chave'), item('/conta', 'Minha conta', 'conta')]) };
 
   // Quem está no terreno vê só tarefas e os próprios registos; os cadastros de referência continuam acessíveis
   // pelas ligações dentro dos registos (as permissões não mudam).

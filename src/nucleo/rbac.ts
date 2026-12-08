@@ -102,3 +102,13 @@ export function diferencaMatriz(antes: MatrizEmpresa, depois: MatrizEmpresa): Al
 export function podeEditarMatriz(usuario: UsuarioRbac | null | undefined, matriz: MatrizEmpresa): boolean {
   return podeComMatriz(usuario, 'editar', CAPACIDADE_GERIR_FUNCOES, matriz);
 }
+
+/** Liga ou desliga uma ação numa função (ecrã de gestão); devolve uma cópia ordenada, sem entradas vazias. */
+export function alternarPermissao(mapa: MatrizFuncao, chave: string, acao: string, ligada: boolean): Record<string, string[]> {
+  const depois: Record<string, string[]> = {};
+  for (const [c, acoes] of Object.entries(mapa)) depois[c] = [...acoes];
+  const atuais = new Set(depois[chave] ?? []);
+  if (ligada) atuais.add(acao); else atuais.delete(acao);
+  if (atuais.size > 0) depois[chave] = [...atuais].sort(); else delete depois[chave];
+  return Object.fromEntries(Object.keys(depois).sort().map((c) => [c, depois[c] as string[]]));
+}
