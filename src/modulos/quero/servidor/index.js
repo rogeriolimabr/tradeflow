@@ -10,6 +10,7 @@
 import crypto from 'node:crypto';
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { vazio } from '../../../nucleo/texto.ts';
+import { exigirAcao } from '../../organizacao/regras.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
 import { ESTADOS_CREDITO_ABERTO, emAbertoPedido, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
 
@@ -85,8 +86,17 @@ export function criarServidorQuero(nucleo) {
     }
   }
 
+  /** Matriz de permissões por função (T53h): quem tem cadastro de equipa ATIVO fica limitado à sua função; sem cadastro vale só o perfil. */
+  function exigirFuncao(usuario, acao) {
+    const cad = store.todos('cadastros_equipa').find((c) => !c.arquivado && c.user_id === usuario.id && c.estado_acesso === 'ATIVO' && (c.empresa_id ?? null) === (usuario.empresa_id ?? null));
+    if (!cad) return;
+    const d = exigirAcao(cad.funcao, acao);
+    if (!d.ok) throw new ErroHttp(d.estado, d.erro);
+  }
+
   function submeter(usuario, pedidoId) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
+    exigirFuncao(usuario, 'submeter_pedido');
     return store.transacao(() => {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
       if (pedido.status !== 'RASCUNHO') throw new ErroHttp(409, 'Pedido não está em rascunho.');
@@ -98,6 +108,7 @@ export function criarServidorQuero(nucleo) {
   function aprovar(usuario, pedidoId) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
     if (!podeDecidirPedido(usuario)) throw new ErroHttp(403, 'Só a gestão aprova pedidos.');
+    exigirFuncao(usuario, 'aprovar_pedido');
     return store.transacao(() => {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
       if (pedido.status !== 'ENVIADO') throw new ErroHttp(409, 'Pedido não está em estado ENVIADO.');
@@ -115,6 +126,7 @@ export function criarServidorQuero(nucleo) {
   function rejeitar(usuario, pedidoId) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
     if (!podeDecidirPedido(usuario)) throw new ErroHttp(403, 'Só a gestão rejeita pedidos.');
+    exigirFuncao(usuario, 'rejeitar_pedido');
     return store.transacao(() => {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
       if (!['ENVIADO', 'APROVADO'].includes(pedido.status)) throw new ErroHttp(409, 'Pedido não pode ser rejeitado.');
@@ -135,6 +147,7 @@ export function criarServidorQuero(nucleo) {
 
   function cancelar(usuario, pedidoId) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
+    exigirFuncao(usuario, 'cancelar_pedido');
     return store.transacao(() => {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
       if (vazio(pedido.motivo_cancelamento)) throw new ErroHttp(422, 'Escreva o motivo do cancelamento e grave antes.');
