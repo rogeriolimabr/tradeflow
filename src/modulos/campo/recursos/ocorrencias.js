@@ -2,6 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { TIPO_OCORRENCIA, PRIORIDADE, STATUS_OCORRENCIA, STATUS_DO_PROMOTOR, STATUS_FECHADOS } from '../opcoes.js';
 import { veEquipa } from '../regras.js';
+import { prazoOcorrencia, statusPrazo } from '../prazos.ts';
 
 /** Problemas encontrados nas lojas, com responsável, prazo, evidência e validação do supervisor. */
 export const ocorrencias = definirRecurso({
@@ -22,6 +23,7 @@ export const ocorrencias = definirRecurso({
     { nome: 'produto_descricao', rotulo: 'Produto (texto)', tipo: 'texto', max: 200, busca: true },
     { nome: 'responsavel_id', rotulo: 'Responsável', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
     { nome: 'prazo', rotulo: 'Prazo', tipo: 'dataHora', lista: true },
+    { nome: 'status_prazo', rotulo: 'Estado do prazo', tipo: 'enum', opcoes: [{ valor: 'NO_PRAZO', rotulo: 'No prazo', cor: 'verde' }, { valor: 'PROXIMO_VENCIMENTO', rotulo: 'Perto de vencer', cor: 'amarelo' }, { valor: 'VENCIDO', rotulo: 'Vencido', cor: 'vermelho' }], somenteLeitura: true, lista: true, filtro: true },
     { nome: 'contador', rotulo: 'Vezes reportada', tipo: 'inteiro', somenteLeitura: true, lista: true },
     { nome: 'data_ocorrencia', rotulo: 'Reportada em', tipo: 'data', lista: true, filtro: true },
     { nome: 'ultima_em', rotulo: 'Última vez reportada', tipo: 'dataHora', somenteLeitura: true },
@@ -61,6 +63,17 @@ export const ocorrencias = definirRecurso({
         if (!veEquipa(pode) && usuario.colaborador_id) valores.colaborador_id = usuario.colaborador_id;
         if (!veEquipa(pode) || vazio(final.status)) { valores.status = 'ABERTA'; final.status = 'ABERTA'; }
       }
+      // Prazo e responsável: o promotor não os escolhe nem os muda; sem prazo, o servidor aplica o SLA da prioridade.
+      if (!veEquipa(pode)) {
+        if (atual && 'prazo' in valores && valores.prazo !== atual.prazo) erros.prazo = 'Só o supervisor muda o prazo.';
+        if (atual && 'responsavel_id' in valores && valores.responsavel_id !== atual.responsavel_id) erros.responsavel_id = 'Só o supervisor atribui o responsável.';
+        if (!atual) { delete valores.prazo; delete valores.responsavel_id; final.prazo = null; final.responsavel_id = null; }
+      }
+      const agora = new Date();
+      if (!atual && vazio(final.prazo)) { valores.prazo = prazoOcorrencia(agora, final.prioridade); final.prazo = valores.prazo; }
+      // Estado do prazo: só do servidor; ocorrência fechada deixa de ter estado.
+      const sp = STATUS_FECHADOS.includes(String(final.status)) ? null : statusPrazo(final.prazo, agora);
+      valores.status_prazo = sp; final.status_prazo = sp;
       if (atual && 'status' in valores && atual.status !== valores.status) {
         if (!veEquipa(pode) && !STATUS_DO_PROMOTOR.includes(valores.status)) erros.status = 'Só o supervisor atribui, valida ou encerra.';
         if (atual && STATUS_FECHADOS.includes(atual.status) && !veEquipa(pode)) erros.status = 'Ocorrência fechada.';

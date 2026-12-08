@@ -255,3 +255,28 @@ test('ficheiros no Vercel Blob: guardar, ler e isolamento por empresa', async ()
     assert.equal((await erroDeAsync(() => arquivos.guardar(t.promotor1, 'data:image/jpeg;base64,PGh0bWw+'))).status, 422);
   } finally { t.fechar(); }
 });
+
+test('T13g: prazo da ocorrência pelo SLA da prioridade, estado do prazo só do servidor, promotor não muda prazo nem responsável', async () => {
+  const { slaHoras, prazoOcorrencia, prazoCheckDiario, statusPrazo } = await import('../src/modulos/campo/prazos.ts');
+  assert.deepEqual(['CRITICA', 'ALTA', 'MEDIA', 'BAIXA', 'X'].map(slaHoras), [4, 48, 120, 168, 24]);
+  const agora = new Date('2026-12-07T10:00:00Z');
+  assert.equal(prazoOcorrencia(agora, 'CRITICA'), '2026-12-07T14:00:00.000Z');
+  assert.equal(prazoCheckDiario(agora), '2026-12-07T17:00:00.000Z', 'hoje 18:00 de Luanda');
+  assert.equal(prazoCheckDiario(new Date('2026-12-07T15:30:00Z')), '2026-12-08T11:00:00.000Z', 'após 16:00 locais → amanhã 12:00');
+  assert.equal(statusPrazo(null, agora), null);
+  assert.equal(statusPrazo('lixo', agora), null);
+  assert.equal(statusPrazo('2026-12-07T09:00:00Z', agora), 'VENCIDO');
+  assert.equal(statusPrazo('2026-12-08T10:00:00Z', agora), 'PROXIMO_VENCIMENTO');
+  assert.equal(statusPrazo('2026-12-08T10:00:01Z', agora), 'NO_PRAZO');
+  const t = cenario();
+  try {
+    const o = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Ruptura', tipo: 'RUPTURA', prioridade: 'CRITICA', prazo: '2030-01-01T00:00:00Z', status_prazo: 'VENCIDO' });
+    assert.ok(o.prazo && o.prazo < '2030', 'o promotor não escolhe o prazo');
+    assert.equal(o.status_prazo, 'PROXIMO_VENCIMENTO');
+    assert.throws(() => t.r.atualizar(t.promotor1, 'ocorrencias', o.id, { prazo: '2031-01-01T00:00:00Z' }));
+    const s = t.r.atualizar(t.supervisor, 'ocorrencias', o.id, { prazo: '2020-01-01T00:00:00Z' });
+    assert.equal(s.status_prazo, 'VENCIDO');
+    const f = t.r.atualizar(t.supervisor, 'ocorrencias', o.id, { status: 'ENCERRADA' });
+    assert.equal(f.status_prazo, null);
+  } finally { t.fechar(); }
+});
