@@ -122,3 +122,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Candidatura por vídeo/tag (T40d)
 - Regras copiadas de campanhasCandidatarVideo do Base44 (só leitura); nada externo a reutilizar (semana ISO é função pura de 6 linhas). **Decisão:** função pura testada, sem dependência.
+
+## 08/12/2026 — Distribuição de roteiros (T14h)
+- Regras copiadas de distribuirRoteiros do Base44 (só leitura); haversine + vizinho mais próximo + 2-opt são funções puras curtas, sem dependência. **Decisão:** função pura testada.
