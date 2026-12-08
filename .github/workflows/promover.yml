@@ -1,0 +1,33 @@
+# Promove a main para a branch `producao` (a única que a Vercel publica) no máximo 8 vezes por dia,
+# juntando tudo o que os agentes entregaram nesse intervalo num só deploy. Só promove com `verificar` verde.
+name: promover
+on:
+  schedule:
+    - cron: '50 */3 * * *'   # 8x por dia (limite da Vercel: 100 deploys/dia; usamos ≤10)
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: promover
+  cancel-in-progress: false
+jobs:
+  promover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: main, fetch-depth: 0 }
+      - id: novo
+        run: |
+          if git ls-remote --exit-code origin refs/heads/producao >/dev/null && [ "$(git rev-parse origin/producao)" = "$(git rev-parse HEAD)" ]; then
+            echo "Nada novo desde a última promoção."; echo "promover=nao" >> "$GITHUB_OUTPUT"
+          else
+            echo "promover=sim" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.novo.outputs.promover == 'sim'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - if: steps.novo.outputs.promover == 'sim'
+        run: npm ci && npm run verificar
+      - if: steps.novo.outputs.promover == 'sim'
+        run: git push origin HEAD:refs/heads/producao

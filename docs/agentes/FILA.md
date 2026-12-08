@@ -38,6 +38,11 @@ Limpeza (faixa A, uma vez por dia): apaga branches claude/* já entregues; arqui
 as 15 mais recentes) e da secção Feito em docs/agentes/arquivo/; tira do Git ficheiros que o .gitignore já exclui ou que
 entraram por engano (atalhos, caches, logs). Nunca apaga código, testes, docs de paridade, dados nem histórico do Git.
 
+Produção (pedido do dono, 2026-12-08: limite de 100 deploys/dia na Vercel, usar no máximo 10): os agentes continuam a
+juntar tudo na `main`, mas a Vercel só publica a branch `producao`. O GitHub Actions (`promover.yml`) passa a main para a
+`producao` a cada 3 horas (8 por dia), só com `verificar` verde. As branches `claude/*` e a `main` não geram deploy.
+Ninguém faz push direto para `producao`.
+
 ## Feito
 - [x] T3 (substituída: a réplica mantém o armazenamento síncrono; ver T4) Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
 - [x] T4 (sessão principal) Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DB_URL`/`TURSO_DB_AUTH` (nomes já criados na Vercel, só em produção); filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
