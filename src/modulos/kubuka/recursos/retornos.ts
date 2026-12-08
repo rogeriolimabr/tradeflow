@@ -40,6 +40,7 @@ export const kubukaRetornos = definirRecurso({
   descricao: 'Mercadoria recusada que volta ao armazém: receber, inspecionar e reter o que não está conforme.',
   campos: [
     { nome: 'entrega_id', rotulo: 'Entrega', tipo: 'ref', ref: 'kubuka_entregas', obrigatorio: true, lista: true, filtro: true },
+    { nome: 'produto_id', rotulo: 'Produto', tipo: 'ref', ref: 'produtos', ajuda: 'Obrigatório se a entrega tem mais de um produto; senão vem da entrega.', lista: true },
     { nome: 'quantidade', rotulo: 'Quantidade a devolver', tipo: 'numero', min: 0.01, max: 1000000, obrigatorio: true, lista: true },
     { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: [op('PENDENTE', 'Pendente', 'amarelo'), op('RECEBIDA_PARCIAL', 'Recebida em parte', 'azul'), op('RECEBIDA', 'Recebida', 'verde'), op('ANULADA', 'Anulada', 'cinza')], somenteLeitura: true, padrao: 'PENDENTE', lista: true, filtro: true },
     { nome: 'ambiente', rotulo: 'Ambiente', tipo: 'enum', opcoes: [op('real', 'Real', 'verde'), op('teste', 'Teste', 'cinza')], padrao: 'real', filtro: true },
@@ -69,6 +70,7 @@ export const kubukaRetornos = definirRecurso({
       if (atual) {
         for (const k of CALCULADOS) delete valores[k];
         if ('entrega_id' in valores && valores.entrega_id !== atual.entrega_id) erros.entrega_id = 'O retorno não muda de entrega.';
+        if ('produto_id' in valores && valores.produto_id !== atual.produto_id) erros.produto_id = 'O retorno não muda de produto.';
         if ('quantidade' in valores && num(valores.quantidade) !== num(atual.quantidade) && atual.status !== 'PENDENTE') erros.quantidade = 'Já houve receção: a quantidade a devolver não muda.';
         return;
       }
@@ -78,6 +80,14 @@ export const kubukaRetornos = definirRecurso({
       for (const k of ['condicao', 'responsavel_user_id', 'condicao_inspecionada', 'inspecionada_em', 'inspetor_user_id']) set(k, null);
       set('responsabilidade_status', 'POR_ATRIBUIR');
       if (final.entrega_id && !servicos.store.obter('kubuka_entregas', String(final.entrega_id))) erros.entrega_id = erros.entrega_id ?? 'Entrega não encontrada.';
+      else if (final.entrega_id) {
+        // produtos da entrega: o do retorno tem de ser um deles; com um só produto, vem da entrega
+        const produtos = new Set(servicos.store.todos('kubuka_entrega_itens').filter((i) => i.entrega_id === final.entrega_id)
+          .map((i) => String(servicos.store.obter('quero_pedido_itens', String(i.pedido_item_id))?.produto_id ?? '')).filter(Boolean));
+        if (!final.produto_id && produtos.size === 1) set('produto_id', [...produtos][0] ?? null);
+        else if (!final.produto_id && produtos.size > 1) erros.produto_id = 'A entrega tem vários produtos: indique o produto.';
+        else if (final.produto_id && produtos.size > 0 && !produtos.has(String(final.produto_id))) erros.produto_id = 'O produto não pertence à entrega.';
+      }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um retorno não se arquiva.'); },
   },
@@ -97,6 +107,14 @@ export const kubukaRetornos = definirRecurso({
           servicos.registros.criar(usuario, 'kubuka_alertas', {
             empresa_id: registro.empresa_id, tipo: 'QUARENTENA_PENDENTE', titulo: 'Mercadoria retida à espera de inspeção', gravidade: 'MEDIA', entidade: 'RetornoMercadoria', entidade_id: registro.id,
           });
+        }
+        // só o conforme repõe stock: movimento DEVOLUCAO no local de saída da entrega (sem repetir a mesma receção)
+        const entrega = servicos.store.obter('kubuka_entregas', String(registro.entrega_id));
+        const acrescimo = plano.quantidade_disponibilizada_un - num(registro.quantidade_disponibilizada_un);
+        if (acrescimo > 0 && registro.produto_id && entrega?.local_saida_id) {
+          servicos.registros.criar(usuario, 'kubuka_movimentos_stock', {
+            empresa_id: registro.empresa_id, produto_id: registro.produto_id, local_id: entrega.local_saida_id, tipo: 'DEVOLUCAO', quantidade: acrescimo, motivo: 'Retorno de mercadoria recusada',
+          }, { porServico: true, requestId: `RETORNO:${String(registro.id)}:${plano.quantidade_recebida}`, definir: { origem_modulo: 'KUBUKA', origem_tipo: 'kubuka_retornos', origem_id: registro.id } });
         }
         return atualizado;
       } },

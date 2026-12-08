@@ -77,3 +77,18 @@ test('trava: inspeção só com mercadoria retida, por gestão/supervisão; o co
     assert.equal(Number(e?.quantidade_conforme_inspecionada), 10); assert.equal(e?.inspetor_user_id, 'u-g1'); assert.ok(e?.inspecionada_em);
   } finally { t.fechar(); }
 });
+
+test('trava: só o conforme recebido repõe stock (movimento DEVOLUCAO no local de saída); o retido não, e o produto vem da entrega', () => {
+  const t = cenario();
+  try {
+    const a = t.retorno({ quantidade: 3 });
+    assert.ok(t.estado(a.id)?.produto_id, 'produto derivado da entrega com um só produto');
+    const saldo = () => t.r.listar(t.gestor1, 'kubuka_movimentos_stock', { tipo: 'DEVOLUCAO' }).itens;
+    t.receber(a.id, 1, 'DANIFICADA');
+    assert.equal(saldo().length, 0, 'danificada não repõe stock');
+    t.receber(a.id, 2, 'CONFORME');
+    const m = saldo();
+    assert.equal(m.length, 1); assert.equal(Number(m[0]?.quantidade), 2); assert.equal(m[0]?.origem_id, a.id);
+    assert.ok(erroDe(() => t.retorno({ produto_id: 'inexistente' })).status >= 400);
+  } finally { t.fechar(); }
+});
