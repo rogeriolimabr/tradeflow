@@ -42,7 +42,7 @@ export const ocorrencias = definirRecurso({
     { nome: 'validada_por', rotulo: 'Validada por', tipo: 'texto', max: 64, somenteLeitura: true, secao: 'Resolução' },
     { nome: 'validada_em', rotulo: 'Validada em', tipo: 'dataHora', somenteLeitura: true, secao: 'Resolução' },
     { nome: 'duplicado_de', rotulo: 'Duplicada de', tipo: 'ref', ref: 'ocorrencias', somenteLeitura: true, secao: 'Resolução' },
-    { nome: 'historico', rotulo: 'Histórico de ações (JSON)', tipo: 'textoLongo', somenteLeitura: true, oculto: true, max: 30000 },
+    { nome: 'historico', rotulo: 'Histórico de ações (JSON)', tipo: 'textoLongo', somenteLeitura: true, oculto: true, max: 500000 },
     { nome: 'client_id', rotulo: 'Identificador do envio', tipo: 'texto', max: 64, oculto: true },
   ],
   unicos: [['client_id']],
@@ -90,7 +90,7 @@ export const ocorrencias = definirRecurso({
         try { lista = JSON.parse(String(atual?.historico ?? '[]')); } catch { lista = []; }
         if (!Array.isArray(lista)) lista = [];
         lista.push({ acao, detalhe, por: usuario.id, em: new Date().toISOString() });
-        const texto = JSON.stringify(lista.slice(-50));
+        const texto = JSON.stringify(lista);
         valores.historico = texto; final.historico = texto;
       };
       if (!atual) juntar('CRIADA', String(final.status ?? 'ABERTA'));
