@@ -152,3 +152,41 @@ export function pedirRoteiro(
     conteudo: `${quem.nome} (supervisor) pede a montagem do roteiro de visitas. Empresa: ${quem.empresa_nome ?? empresa}.`,
   };
 }
+
+export interface ColaboradorLote { id: string; funcao: string; supervisor_id?: string | null }
+export interface RotaExistenteLote { id: string; colaborador_id: string; dia_semana: DiaSemana }
+export type OperacaoLote =
+  | { tipo: 'atualizar'; rota_id: string; colaborador_id: string; lojas_ids: string[]; visitas_planeadas: number; ordem: 1 }
+  | { tipo: 'criar'; colaborador_id: string; dia_semana: DiaSemana; lojas_ids: string[]; visitas_planeadas: number; ordem: 1; supervisor_id: string; status: 'PLANEADA'; ativo: true };
+export type ResultadoLote = { ok: true; operacoes: OperacaoLote[] } | { ok: false; status: 400; mensagem: string };
+
+/** Equipa do lote (LoteSupervisorModal): o próprio supervisor + todos os repositores e promotores; não depende do supervisor de cada um. */
+export function equipaDoLote(supervisorId: string, colaboradores: readonly ColaboradorLote[]): ColaboradorLote[] {
+  if (!colaboradores.some((c) => c.id === supervisorId && c.funcao === 'SUPERVISOR')) return [];
+  return colaboradores.filter((c) => c.id === supervisorId || c.funcao === 'REPOSITOR' || c.funcao === 'PROMOTOR');
+}
+
+/**
+ * Lote por supervisor (guardarTudo do Base44): monta o dia de toda a equipa de uma vez. Não há lote ao domingo;
+ * o supervisor tem de existir e ser SUPERVISOR. Rota existente do dia é atualizada (mesmo para ficar vazia);
+ * rota nova só se houver lojas. Lojas sem repetidos, ordem 1, visitas planeadas = nº de lojas, estado PLANEADA.
+ */
+export function planearLoteSupervisor(
+  supervisorId: string,
+  dia: DiaSemana,
+  colaboradores: readonly ColaboradorLote[],
+  lojasPorColaborador: Readonly<Record<string, readonly string[]>>,
+  rotasExistentes: readonly RotaExistenteLote[],
+): ResultadoLote {
+  if (dia === 'DOM') return { ok: false, status: 400, mensagem: 'O lote não monta o domingo.' };
+  const equipa = equipaDoLote(supervisorId, colaboradores);
+  if (equipa.length === 0) return { ok: false, status: 400, mensagem: 'Supervisor inválido ou sem equipa.' };
+  const operacoes: OperacaoLote[] = [];
+  for (const c of equipa) {
+    const lojas = [...new Set(lojasPorColaborador[c.id] ?? [])];
+    const existente = rotasExistentes.find((r) => r.colaborador_id === c.id && r.dia_semana === dia);
+    if (existente) operacoes.push({ tipo: 'atualizar', rota_id: existente.id, colaborador_id: c.id, lojas_ids: lojas, visitas_planeadas: lojas.length, ordem: 1 });
+    else if (lojas.length > 0) operacoes.push({ tipo: 'criar', colaborador_id: c.id, dia_semana: dia, lojas_ids: lojas, visitas_planeadas: lojas.length, ordem: 1, supervisor_id: c.supervisor_id || supervisorId, status: 'PLANEADA', ativo: true });
+  }
+  return { ok: true, operacoes };
+}
