@@ -67,3 +67,24 @@ test('trava: o promotor pede mas não decide; o supervisor só vê os seus ou se
     assert.deepEqual(ids(t.supervisor), [livre.id]);
   } finally { t.fechar(); }
 });
+
+test('trava: o promotor cria o pedido em seu nome e ele nasce pendente', () => {
+  const t = cenario();
+  try {
+    const colab = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Promotor 1' });
+    const promotor = { ...t.promotor1, colaborador_id: colab.id };
+    const p = t.registros.criar(promotor, 'pedidos_confirmacao', { titulo: 'GPS fora do raio', colaborador_id: 'outra-pessoa', status: 'APROVADO' });
+    assert.equal(p.status, 'PENDENTE');
+    assert.equal(p.colaborador_id, colab.id);
+  } finally { t.fechar(); }
+});
+
+test('trava: a gestão vê os pedidos de qualquer destinatário', () => {
+  const t = cenario();
+  try {
+    const a = t.pedido({ supervisor_destinatario_nome: 'Sofia Supervisora' });
+    const b = t.pedido({ supervisor_destinatario_nome: 'Outro Supervisor' });
+    const ids = t.registros.listar(t.gestor1, 'pedidos_confirmacao', {}).itens.map((x: { id: string }) => x.id);
+    assert.deepEqual(ids.sort(), [a.id, b.id].sort());
+  } finally { t.fechar(); }
+});
