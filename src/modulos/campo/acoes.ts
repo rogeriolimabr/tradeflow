@@ -34,3 +34,10 @@ export function custoPrevistoMembro(custoDia: number, inicio: string, fim: strin
   const dias = inicio && fim ? Math.max(1, Math.round((Date.parse(fim) - Date.parse(inicio)) / 86_400_000)) : 1;
   return (Number.isFinite(custoDia) ? custoDia : 0) * dias;
 }
+
+/** Custo total de um material (réplica de TabMateriais): quantidade necessária × custo unitário (Kz inteiros). */
+export function custoTotalMaterial(qtdNecessaria: number, custoUnitario: number): number {
+  const q = Number.isFinite(qtdNecessaria) ? qtdNecessaria : 0;
+  const c = Number.isFinite(custoUnitario) ? custoUnitario : 0;
+  return q * c;
+}
