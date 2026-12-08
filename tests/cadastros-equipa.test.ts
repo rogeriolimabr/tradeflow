@@ -167,3 +167,31 @@ test('trava: datas do convite carimbadas só pelo servidor (envio, prazo de 7 di
     assert.ok(Date.parse(b.convite_aceite_em) >= Date.parse(c.convite_enviado_em));
   } finally { t.fechar(); }
 });
+
+import { perfilAoAceitar, PAPEL_POR_FUNCAO } from '../src/modulos/organizacao/acesso-equipa.ts';
+
+test('regras puras T53o: perfil por função, nunca rebaixa, nunca o próprio ator, admin só por admin', () => {
+  const c = { ator_user_id: 'a1', ator_admin: true, administradores_ativos: 2 };
+  assert.deepEqual(perfilAoAceitar('SUPERVISOR', { id: 'u', papel: 'promotor' }, c), { ok: true, papel: 'supervisor', mudou: true });
+  assert.deepEqual(perfilAoAceitar('VENDEDOR', { id: 'u', papel: 'gestor' }, c), { ok: true, papel: 'gestor', mudou: false }); // não rebaixa
+  assert.deepEqual(perfilAoAceitar('ADMIN', { id: 'a1', papel: 'gestor' }, c), { ok: true, papel: 'gestor', mudou: false }); // próprio ator
+  assert.deepEqual(perfilAoAceitar('GESTOR', { id: 'u', papel: 'admin' }, { ...c, administradores_ativos: 1 }), { ok: true, papel: 'admin', mudou: false }); // último admin
+  assert.equal(perfilAoAceitar('ADMIN', { id: 'u', papel: 'gestor' }, { ...c, ator_admin: false }).ok, false);
+  assert.equal(PAPEL_POR_FUNCAO.COORDENADORA, 'gestor');
+});
+
+test('trava T53o: aceitar aplica o perfil do utilizador segundo a função e nunca rebaixa', () => {
+  const t = ambiente();
+  try {
+    const u = t.registros.criar(t.admin, 'usuarios', { nome: 'Rui', email: 'rui@x.ao', papel: 'promotor', empresa_id: t.emp1.id });
+    const a = t.registros.criar(t.admin, R, { nome: 'Rui Dias', email: 'rui@x.ao', funcao: 'SUPERVISOR', empresa_id: t.emp1.id });
+    t.registros.executarAcao(t.admin, R, a.id, 'convidar');
+    t.registros.executarAcao(t.admin, R, a.id, 'aceitar');
+    assert.equal(t.store.obter('usuarios', u.id)?.['papel'], 'supervisor');
+    const v = t.registros.criar(t.admin, 'usuarios', { nome: 'Eva', email: 'eva@x.ao', papel: 'gestor', empresa_id: t.emp1.id });
+    const b = t.registros.criar(t.admin, R, { nome: 'Eva Reis', email: 'eva@x.ao', funcao: 'VENDEDOR', empresa_id: t.emp1.id });
+    t.registros.executarAcao(t.admin, R, b.id, 'convidar');
+    t.registros.executarAcao(t.admin, R, b.id, 'aceitar');
+    assert.equal(t.store.obter('usuarios', v.id)?.['papel'], 'gestor');
+  } finally { t.fechar(); }
+});

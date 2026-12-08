@@ -60,3 +60,37 @@ export function aplicarAcaoAcesso(c: CadastroParaAcesso, acao: AcaoAcesso, ctx: 
       return { ok: true, ...mantem, estado_acesso: 'ATIVO' };
   }
 }
+
+/** Papel de acesso (campo `papel` de `usuarios`) que cada função do cadastro da equipa pede. Dúvida registada na PASSAGEM (T53o). */
+export const PAPEL_POR_FUNCAO: Readonly<Record<string, string>> = {
+  ADMIN: 'admin', GESTOR: 'gestor', COORDENADORA: 'gestor', SUPERVISOR: 'supervisor',
+  VENDEDOR: 'promotor', MOTORISTA: 'promotor', ARMAZEM: 'promotor', FINANCEIRO: 'promotor', MARKETING: 'promotor', CLIENTE: 'cliente',
+};
+/** Nível de cada papel: o perfil aplicado ao aceitar nunca desce o nível já existente. */
+const NIVEL_PAPEL: Readonly<Record<string, number>> = { cliente: 0, promotor: 1, supervisor: 2, gestor: 3, admin: 4 };
+
+export type ContextoPerfil = {
+  ator_user_id?: string; ator_admin: boolean;
+  /** Administradores ativos da empresa (utilizadores com papel admin e ativos). */
+  administradores_ativos: number;
+};
+export type ResultadoPerfil =
+  | { ok: true; papel: string; mudou: boolean }
+  | { ok: false; erro: string; estado: 403 | 409 };
+
+/**
+ * Perfil de acesso a aplicar ao utilizador quando o cadastro é aceite (réplica de associarCadastro do Base44).
+ * Nunca rebaixa; nunca altera o próprio ator nem o último administrador ativo; só um administrador cria outro.
+ */
+export function perfilAoAceitar(funcao: string, utilizador: { id: string; papel?: string }, ctx: ContextoPerfil): ResultadoPerfil {
+  const alvo = PAPEL_POR_FUNCAO[funcao];
+  if (!alvo) return { ok: false, erro: `Função ${funcao} sem perfil de acesso definido.`, estado: 409 };
+  const atual = utilizador.papel ?? '';
+  const nivelAtual = NIVEL_PAPEL[atual];
+  // Papel atual desconhecido, igual ou superior: mantém-se (nunca rebaixar nem tocar no que não se conhece).
+  if (atual === alvo || (nivelAtual !== undefined && nivelAtual >= NIVEL_PAPEL[alvo]!)) return { ok: true, papel: atual, mudou: false };
+  if (nivelAtual === undefined && atual) return { ok: true, papel: atual, mudou: false };
+  if (ctx.ator_user_id && ctx.ator_user_id === utilizador.id) return { ok: true, papel: atual, mudou: false };
+  if (alvo === 'admin' && !ctx.ator_admin) return { ok: false, erro: 'Só um administrador pode aceitar um cadastro com função ADMIN.', estado: 403 };
+  return { ok: true, papel: alvo, mudou: true };
+}
