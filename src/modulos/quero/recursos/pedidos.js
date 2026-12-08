@@ -31,6 +31,8 @@ export const queroPedidos = definirRecurso({
     { nome: 'confirmado_em', rotulo: 'Confirmado em', tipo: 'dataHora', somenteLeitura: true, lista: true },
     { nome: 'aprovado_por', rotulo: 'Aprovado por', tipo: 'texto', somenteLeitura: true },
     { nome: 'aprovado_em', rotulo: 'Aprovado em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'prazo_dias', rotulo: 'Prazo de crédito (dias)', tipo: 'inteiro', somenteLeitura: true },
+    { nome: 'data_vencimento', rotulo: 'Vencimento', tipo: 'data', somenteLeitura: true, lista: true },
     { nome: 'cancelado_em', rotulo: 'Cancelado em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'numero_origem', rotulo: 'Número no sistema antigo', tipo: 'texto', somenteLeitura: true, busca: true },
     { nome: 'demanda_id', rotulo: 'Demanda (QUERO)', tipo: 'ref', ref: 'quero_demandas', somenteLeitura: true },
