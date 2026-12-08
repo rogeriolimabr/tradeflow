@@ -1,0 +1,56 @@
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { escopoDoColaborador, fixarColaborador, dataDeLuanda } from '../regras.js';
+import { statusDoItem, validarCheckItem } from '../checkitens.ts';
+
+/**
+ * Itens do Check Diário (réplica de CheckItem do Base44): um por produto e ficha.
+ * O estado é sempre calculado aqui; a loja e o colaborador vêm da ficha.
+ */
+export const checkItens = definirRecurso({
+  nome: 'check_itens',
+  rotulo: 'Itens do check',
+  singular: 'Item do check',
+  icone: 'checklist',
+  campoTitulo: 'produto',
+  ordemPadrao: '-criado_em',
+  descricao: 'Produtos verificados numa visita: stock, frente, preço e validade, com o estado calculado.',
+  campos: [
+    { nome: 'check_diario_id', rotulo: 'Ficha do check', tipo: 'ref', ref: 'checks_diarios', obrigatorio: true, filtro: true },
+    { nome: 'loja_id', rotulo: 'Loja', tipo: 'ref', ref: 'lojas', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'colaborador_id', rotulo: 'Promotor / repositor', tipo: 'ref', ref: 'colaboradores', filtro: true },
+    { nome: 'produto_id', rotulo: 'Produto do catálogo', tipo: 'ref', ref: 'produtos', filtro: true },
+    { nome: 'produto', rotulo: 'Produto', tipo: 'texto', max: 200, obrigatorio: true, lista: true },
+    { nome: 'ean_bipado', rotulo: 'Código de barras lido', tipo: 'texto', max: 32 },
+    { nome: 'preco', rotulo: 'Preço (Kz)', tipo: 'inteiro', min: 0, max: 10_000_000, lista: true, ajuda: 'Kz inteiros.' },
+    { nome: 'estoque_qtd', rotulo: 'Stock total na loja', tipo: 'inteiro', min: 0, lista: true, ajuda: 'Total na loja (prateleira + armazém). Inclui a frente.' },
+    { nome: 'frente', rotulo: 'Frentes (gôndola)', tipo: 'inteiro', min: 0, lista: true },
+    { nome: 'validade', rotulo: 'Validade', tipo: 'data' },
+    { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: [op('ABASTECIDO', 'Abastecido', 'verde'), op('BAIXO', 'Baixo', 'amarelo'), op('RUPTURA_TOTAL', 'Ruptura total', 'vermelho'), op('PROXIMO_VENCIMENTO', 'Próximo do vencimento', 'amarelo'), op('VENCIDO', 'Vencido', 'vermelho'), op('OFF', 'Fora de sortido', 'cinza')], somenteLeitura: true, padrao: 'ABASTECIDO', lista: true, filtro: true },
+    { nome: 'fora_sortido', rotulo: 'Fora do sortido da rede', tipo: 'booleano' },
+    { nome: 'descricao', rotulo: 'Descrição', tipo: 'texto', max: 1000 },
+    { nome: 'client_write_id', rotulo: 'Identificador do envio', tipo: 'texto', max: 64, oculto: true },
+  ],
+  unicos: [['client_write_id'], ['check_diario_id', 'produto']],
+  escopo: escopoDoColaborador,
+  validar: (r) => validarCheckItem(r),
+  pendencias: [
+    { chave: 'ruptura', rotulo: 'Rupturas totais', teste: (r) => r.status === 'RUPTURA_TOTAL' },
+    { chave: 'vencimento', rotulo: 'Vencidos ou a vencer', teste: (r) => r.status === 'VENCIDO' || r.status === 'PROXIMO_VENCIMENTO' },
+  ],
+  distribuicoes: [{ titulo: 'Itens por estado', campo: 'status' }],
+  regras: {
+    antesDeGravar(ctx) {
+      const { usuario, atual, valores, final, erros, servicos } = ctx;
+      const semColaborador = fixarColaborador(ctx);
+      if (semColaborador) erros.colaborador_id = semColaborador;
+      if (atual && 'check_diario_id' in valores && valores.check_diario_id !== atual.check_diario_id) erros.check_diario_id = 'A ficha não se altera.';
+      try {
+        const ficha = servicos.registros.obterNoEscopo(usuario, 'checks_diarios', String(final.check_diario_id));
+        for (const k of ['loja_id', 'colaborador_id']) { valores[k] = ficha[k] ?? null; final[k] = valores[k]; }
+      } catch { if (!erros.check_diario_id) erros.check_diario_id = 'Ficha inexistente ou de outra pessoa.'; }
+      const estado = statusDoItem(final.estoque_qtd, final.frente, final.validade as string | null, dataDeLuanda(), atual?.status);
+      valores.status = estado; final.status = estado;
+    },
+  },
+});
