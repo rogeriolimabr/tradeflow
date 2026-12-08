@@ -3,6 +3,8 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { ehAdmin } from '../../../nucleo/papel.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
+import { derivarAcaoPorLojaData } from '../vinculo-acao.ts';
+import { lerLojasDoDia } from './roteiros-diarios.ts';
 import { TETO_VENDA_KZ, validarVenda } from '../vendas.ts';
 
 /**
@@ -26,6 +28,7 @@ export const vendas = definirRecurso({
     { nome: 'preco_unitario_kz', rotulo: 'Preço unitário (Kz)', tipo: 'moeda', min: 0, obrigatorio: true, lista: true },
     { nome: 'valor_total_kz', rotulo: 'Valor total (Kz)', tipo: 'moeda', min: 0, somenteLeitura: true, lista: true, ajuda: 'Calculado: quantidade × preço unitário.' },
     { nome: 'colaborador_id', rotulo: 'Promotor / repositor', tipo: 'ref', ref: 'colaboradores', filtro: true },
+    { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', somenteLeitura: true, filtro: true, ajuda: 'Derivada pela loja e data (ação ativa que inclui a loja); vazio = sem ação.' },
     { nome: 'observacao', rotulo: 'Observação', tipo: 'texto', max: 500 },
     { nome: 'motivo_excecao_admin', rotulo: 'Motivo da exceção do administrador', tipo: 'texto', max: 300 },
     { nome: 'estado_validacao', rotulo: 'Estado de validação', tipo: 'enum', opcoes: [op('DECLARADA', 'Declarada', 'amarelo'), op('REVISTA', 'Revista', 'verde')], padrao: 'DECLARADA', filtro: true },
@@ -51,6 +54,26 @@ export const vendas = definirRecurso({
       if (vazio(final.data)) { valores.data = dataDeLuanda(); final.data = valores.data; }
       // A venda é do dia: depois de gravada só a equipa que vê tudo corrige a data (promotor não retrocede).
       if (atual && 'data' in valores && valores.data !== atual.data && !veEquipa(pode)) erros.data = 'A data da venda não se altera.';
+      // Vínculo automático à ação (loja + data + empresa) só na criação; falha de derivação nunca bloqueia a venda.
+      if (!atual) {
+        const empresaVenda = String(final.empresa_id ?? usuario.empresa_id ?? '');
+        const loja = servicos.store.obter('lojas', String(final.loja_id ?? ''));
+        let derivada: string | null = null;
+        if (loja && empresaVenda) {
+          try {
+            const acoes = servicos.store.todos('acoes_campo')
+              .filter((a) => !a.arquivado && a.empresa_id === empresaVenda)
+              .sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)))
+              .map((a) => ({
+                id: String(a.id), nome: String(a.nome), status: String(a.status), empresa_id: String(a.empresa_id),
+                data_inicio: a.data_inicio as string | null, data_fim: a.data_fim as string | null,
+                lojas_nomes: (lerLojasDoDia(a.lojas_ids) ?? []).map((id) => String(servicos.store.obter('lojas', id)?.nome ?? '')),
+              }));
+            derivada = derivarAcaoPorLojaData({ acoes, lojaNome: String(loja.nome ?? ''), empresaId: empresaVenda, data: String(final.data) })?.acao_id || null;
+          } catch { derivada = null; }
+        }
+        valores.acao_id = derivada; final.acao_id = derivada;
+      } else if ('acao_id' in valores) { delete valores.acao_id; final.acao_id = atual.acao_id; }
       if (!vazio(final.produto_id)) return; // do catálogo: guarda-se só o id (P5)
       // Produto manual: empresas que exigem catálogo só aceitam com exceção justificada do administrador.
       const empresaId = final.empresa_id ?? usuario.empresa_id;

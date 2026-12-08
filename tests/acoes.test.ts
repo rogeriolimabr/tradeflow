@@ -89,3 +89,42 @@ test('trava: despesa — ação existente e fixa, categoria «outros» e data de
     assert.equal(t.registros.listar(t.promotor1, 'despesas_acao').itens.length, 1);
   } finally { t.fechar(); }
 });
+
+test('trava: lojas da ação só ativas e da empresa; a venda deriva a ação pela loja e data (sem ação = vazio)', () => {
+  const t = ambiente();
+  try {
+    const r = t.registros;
+    const loja = r.criar(t.gestor1, 'lojas', { nome: 'Kero Talatona' });
+    const outra = r.criar(t.gestor1, 'lojas', { nome: 'Shoprite Belas' });
+    const produto = r.criar(t.gestor1, 'produtos', { nome: 'Óleo Fula 1L', ean: '5601234567894' });
+    assert.ok(erroDe(() => r.criar(t.gestor1, 'acoes_campo', { nome: 'X', lojas_ids: '["inexistente"]' })).detalhes.erros.lojas_ids);
+    const a = r.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero', status: 'ativa', data_inicio: '2026-12-01', data_fim: '2026-12-31', lojas_ids: JSON.stringify([loja.id, loja.id]) });
+    assert.deepEqual(JSON.parse(String(a.lojas_ids)), [loja.id]);
+    const venda = (lojaId: string, data: string, extra = {}) =>
+      r.criar(t.gestor1, 'vendas', { loja_id: lojaId, produto_id: produto.id, quantidade: 1, preco_unitario_kz: 100, data, ...extra });
+    assert.equal(venda(loja.id, '2026-12-08', { acao_id: 'falsa' }).acao_id, a.id);
+    assert.equal(venda(outra.id, '2026-12-08').acao_id ?? null, null);
+    assert.equal(venda(loja.id, '2027-01-02').acao_id ?? null, null);
+    r.atualizar(t.gestor1, 'acoes_campo', a.id, { status: 'concluida' });
+    assert.equal(venda(loja.id, '2026-12-09').acao_id ?? null, null);
+  } finally { t.fechar(); }
+});
+
+test('trava: loja inativa ou de outra empresa é recusada na ação; entre duas ações ativas ganha a mais recente', () => {
+  const t = ambiente();
+  try {
+    const r = t.registros;
+    const inativa = r.criar(t.gestor1, 'lojas', { nome: 'Loja Fechada', status: 'INATIVA' });
+    const loja = r.criar(t.gestor1, 'lojas', { nome: 'Kero Talatona' });
+    const alheia = r.criar(t.admin, 'lojas', { nome: 'Loja Alheia', empresa_id: t.emp2.id });
+    assert.ok(erroDe(() => r.criar(t.gestor1, 'acoes_campo', { nome: 'A', lojas_ids: JSON.stringify([inativa.id]) })).detalhes.erros.lojas_ids);
+    assert.ok(erroDe(() => r.criar(t.gestor1, 'acoes_campo', { nome: 'B', lojas_ids: JSON.stringify([alheia.id]) })).detalhes.erros.lojas_ids);
+    const produto = r.criar(t.gestor1, 'produtos', { nome: 'Óleo Fula 1L', ean: '5601234567894' });
+    const campos = { status: 'ativa', data_inicio: '2026-12-01', data_fim: '2026-12-31', lojas_ids: JSON.stringify([loja.id]) };
+    r.criar(t.gestor1, 'acoes_campo', { nome: 'Antiga', ...campos });
+    const espera = Date.now() + 5; while (Date.now() < espera) { /* garante carimbos distintos */ }
+    const nova = r.criar(t.gestor1, 'acoes_campo', { nome: 'Nova', ...campos });
+    const v = r.criar(t.gestor1, 'vendas', { loja_id: loja.id, produto_id: produto.id, quantidade: 1, preco_unitario_kz: 100, data: '2026-12-08' });
+    assert.equal(v.acao_id, nova.id);
+  } finally { t.fechar(); }
+});

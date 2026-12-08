@@ -1,5 +1,6 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
+import { lerLojasDoDia } from './roteiros-diarios.ts';
 import { calcularRoi, totaisDespesas, validarAcao } from '../acoes.ts';
 
 /**
@@ -22,6 +23,7 @@ export const acoes = definirRecurso({
     { nome: 'data_inicio', rotulo: 'Início', tipo: 'data', lista: true, filtro: true },
     { nome: 'data_fim', rotulo: 'Fim', tipo: 'data', lista: true },
     { nome: 'responsavel_id', rotulo: 'Responsável', tipo: 'ref', ref: 'colaboradores', filtro: true },
+    { nome: 'lojas_ids', rotulo: 'Lojas da ação', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de lojas ativas da empresa abrangidas pela ação.' },
     { nome: 'objetivo', rotulo: 'Objetivo', tipo: 'texto', max: 1000 },
     { nome: 'resultados_esperados', rotulo: 'Resultados esperados', tipo: 'texto', max: 1000 },
     { nome: 'orcamento_total', rotulo: 'Orçamento (Kz)', tipo: 'inteiro', min: 0, padrao: 0, lista: true, somenteLeitura: true, ajuda: 'Calculado: soma do valor planeado das despesas.' },
@@ -34,7 +36,21 @@ export const acoes = definirRecurso({
   validar: (r) => validarAcao(r),
   distribuicoes: [{ titulo: 'Ações por estado', campo: 'status' }],
   regras: {
-    antesDeGravar({ atual, valores, final, servicos }) {
+    antesDeGravar({ usuario, atual, valores, final, erros, servicos }) {
+      // Lojas da ação: só lojas existentes e ativas da empresa, sem repetidos (a venda deriva a ação por elas).
+      if (!atual || 'lojas_ids' in valores) {
+        const lojas = lerLojasDoDia(final.lojas_ids);
+        if (lojas === null) erros.lojas_ids = 'Lista de lojas inválida.';
+        else {
+          for (const id of lojas) {
+            let l;
+            try { l = servicos.registros.obterNoEscopo(usuario, 'lojas', id); } catch { l = null; }
+            if (!l) { erros.lojas_ids = 'Há uma loja inexistente ou de outra empresa na ação.'; break; }
+            if (l.status !== 'ATIVA') { erros.lojas_ids = 'Há uma loja inativa na ação.'; break; }
+          }
+          valores.lojas_ids = JSON.stringify(lojas); final.lojas_ids = valores.lojas_ids;
+        }
+      }
       // Orçamento e custo real vêm só das despesas (o Base44 não os aceita do formulário).
       const t = atual ? totaisDespesas(servicos.store.todos('despesas_acao').filter((d) => d.acao_id === atual.id && !d.arquivado)) : { orcamento_total: 0, custo_real_total: 0 };
       Object.assign(valores, t); Object.assign(final, t);
