@@ -39,7 +39,7 @@ export const atribuicoesConfirmar = definirRecurso({
   distribuicoes: [{ titulo: 'Atribuições por estado', campo: 'status' }],
   pendencias: [{ chave: 'por_confirmar', rotulo: 'Atribuições por confirmar', teste: (r) => r.status === 'PENDENTE' }],
   regras: {
-    antesDeGravar({ usuario, atual, valores, final, erros, pode }) {
+    antesDeGravar({ servicos, usuario, atual, valores, final, erros, pode }) {
       if (!atual) { // só o servidor cria (a ficha do check); nasce sempre pendente
         valores.status = 'PENDENTE'; final.status = 'PENDENTE';
         for (const k of ['acao_tomada', 'confirmado_por', 'confirmado_em']) { valores[k] = null; final[k] = null; }
@@ -56,6 +56,12 @@ export const atribuicoesConfirmar = definirRecurso({
       const decisao = valores.acao_tomada;
       if (vazio(decisao)) { for (const k of ['status', 'acao_tomada', 'confirmado_por', 'confirmado_em']) { valores[k] = atual[k] ?? null; final[k] = valores[k]; } return; }
       if (decisao === 'ATRIBUIR_LOJA_PESSOA' && (vazio(atual.loja_id))) erros.acao_tomada = 'Confirme primeiro o cadastro da loja indicada; não se cria uma loja duplicada.';
+      if (decisao === 'ATRIBUIR_LOJA_PESSOA' && !erros.acao_tomada) { // réplica: «Loja não activa nesta empresa»
+        let loja: ReturnType<typeof servicos.registros.obterNoEscopo> | null = null;
+        try { loja = servicos.registros.obterNoEscopo(usuario, 'lojas', String(atual.loja_id)); } catch { loja = null; }
+        if (!loja || loja.status !== 'ATIVA') erros.acao_tomada = 'Loja não ativa nesta empresa.';
+      }
+      if (erros.acao_tomada) return;
       const agora = new Date().toISOString();
       const estado = decisao === 'CORRIGIR_REGISTO' ? 'CORRIGIDA' : 'CONFIRMADA';
       Object.assign(valores, { status: estado, confirmado_por: usuario.id, confirmado_em: agora });
