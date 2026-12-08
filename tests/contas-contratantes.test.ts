@@ -41,3 +41,22 @@ test('trava: módulos desconhecidos do portal são recusados; conta não se arqu
     assert.equal(erroDe(() => t.registros.arquivar(t.admin, 'contas_contratantes', c.id)).status, 422);
   } finally { t.fechar(); }
 });
+
+test('trava: conta inativa não se liberta', () => {
+  const t = ambiente();
+  try {
+    const c = t.registros.criar(t.admin, 'contas_contratantes', { nome: 'Parada', empresa_id: t.emp1.id, status: 'INATIVO' });
+    assert.ok(erroDe(() => t.registros.executarAcao(t.admin, 'contas_contratantes', c.id, 'liberar')).status >= 400);
+    assert.equal(t.store.obter('contas_contratantes', c.id)?.liberacao_operacional ?? false, false);
+  } finally { t.fechar(); }
+});
+
+test('trava: o gestor só lê — não cria nem edita contas', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'contas_contratantes', { nome: 'G', empresa_id: t.emp1.id })).status >= 400);
+    const c = t.registros.criar(t.admin, 'contas_contratantes', { nome: 'A', empresa_id: t.emp1.id });
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'contas_contratantes', c.id, { nome: 'B' })).status >= 400);
+    assert.equal(t.store.obter('contas_contratantes', c.id)?.nome, 'A');
+  } finally { t.fechar(); }
+});
