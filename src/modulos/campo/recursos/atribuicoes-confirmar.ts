@@ -6,7 +6,7 @@ import { escopoDoColaborador, veEquipa } from '../regras.js';
 const MODULOS = [op('CHECKIN', 'Check-in', 'azul'), op('VENDA', 'Venda', 'verde'), op('PRECO', 'Preço', 'roxo'), op('PESQUISA', 'Pesquisa', 'roxo')];
 const ESTADOS = [op('PENDENTE', 'Pendente', 'amarelo'), op('CONFIRMADA', 'Confirmada', 'verde'), op('CORRIGIDA', 'Corrigida', 'vermelho')];
 const ACOES = [op('ATRIBUIR_LOJA_PESSOA', 'Atribuir a loja à pessoa', 'verde'), op('MANTER_SEM_ATRIBUICAO', 'Manter sem atribuição', 'cinza'), op('CORRIGIR_REGISTO', 'Corrigir o registo', 'vermelho')];
-const FIXOS = ['colaborador_id', 'loja_id', 'loja_nome', 'modulo', 'registro_id', 'data'];
+const FIXOS = ['loja_nao_listada', 'colaborador_id', 'loja_id', 'loja_nome', 'modulo', 'registro_id', 'data'];
 
 /**
  * Fila de atribuições a confirmar (réplica de AtribuicaoConfirmar do Base44): nasce sozinha quando a pessoa regista
@@ -24,6 +24,7 @@ export const atribuicoesConfirmar = definirRecurso({
     { nome: 'colaborador_id', rotulo: 'Pessoa', tipo: 'ref', ref: 'colaboradores', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'loja_id', rotulo: 'Loja', tipo: 'ref', ref: 'lojas', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'loja_nome', rotulo: 'Loja escolhida', tipo: 'texto', max: 120, somenteLeitura: true, lista: true },
+    { nome: 'loja_nao_listada', rotulo: 'Pedido de cadastro de loja', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'A loja indicada não está cadastrada: rever o cadastro antes de atribuir.' },
     { nome: 'modulo', rotulo: 'Módulo', tipo: 'enum', opcoes: MODULOS, somenteLeitura: true, padrao: 'CHECKIN', lista: true, filtro: true },
     { nome: 'registro_id', rotulo: 'Registo ligado', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'data', rotulo: 'Data', tipo: 'data', somenteLeitura: true, lista: true, filtro: true },
