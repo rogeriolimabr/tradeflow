@@ -1,0 +1,31 @@
+-- Módulo CAMPO · presença diária (T15d): AtaPresenca do Base44.
+CREATE TABLE IF NOT EXISTS presencas (
+  id                       TEXT PRIMARY KEY,
+  empresa_id               TEXT NOT NULL REFERENCES empresas (id),
+  colaborador_id           TEXT NOT NULL REFERENCES colaboradores (id),
+  data                     TEXT NOT NULL CHECK (data GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  origem_registo           TEXT NOT NULL DEFAULT 'BOTAO' CHECK (origem_registo IN ('BOTAO', 'AUTOMATICO')),
+  estado_entrada           TEXT NOT NULL DEFAULT 'CONFIRMADO' CHECK (estado_entrada IN ('CONFIRMADO', 'ENTRADA_A_CONFIRMAR')),
+  status                   TEXT NOT NULL DEFAULT 'PRESENTE' CHECK (status IN ('PRESENTE', 'FALTA')),
+  hora_entrada             TEXT,
+  inicio_turno             TEXT,
+  entrada_antecipada       INTEGER CHECK (entrada_antecipada IN (0, 1)),
+  entrada_antecipada_min   INTEGER CHECK (entrada_antecipada_min >= 0),
+  hora_saida               TEXT,
+  confirmacao_saida_explicita INTEGER CHECK (confirmacao_saida_explicita IN (0, 1)),
+  justificacao_fecho       TEXT,
+  motivo_fecho             TEXT,
+  origem_fecho             TEXT,
+  fora_turno               INTEGER CHECK (fora_turno IN (0, 1)),
+  gps_status               TEXT NOT NULL DEFAULT 'GPS_PENDENTE' CHECK (gps_status IN ('GPS_PENDENTE', 'COM_GPS', 'SEM_GPS')),
+  geo_lat                  REAL CHECK (geo_lat BETWEEN -90 AND 90),
+  geo_lng                  REAL CHECK (geo_lng BETWEEN -180 AND 180),
+  gps_motivo               TEXT CHECK (gps_motivo IN ('GPS_SEM_SINAL', 'PERMISSAO_NEGADA', 'APARELHO_SEM_GPS', 'SEM_JUSTIFICACAO')),
+  gps_justificacao         TEXT,
+  gps_confirmado           INTEGER CHECK (gps_confirmado IN (0, 1)),
+  gps_confirmado_por       TEXT,
+  gps_confirmado_em        TEXT,
+  versao INTEGER NOT NULL DEFAULT 1, arquivado INTEGER NOT NULL DEFAULT 0 CHECK (arquivado IN (0, 1)),
+  criado_em TEXT NOT NULL, criado_por TEXT, atualizado_em TEXT NOT NULL, atualizado_por TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_presencas_colab_data ON presencas (empresa_id, colaborador_id, data) WHERE arquivado = 0;
