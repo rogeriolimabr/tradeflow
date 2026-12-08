@@ -59,5 +59,5 @@ Vendas/pedidos: registrarVendaOlive, confirmarVendaOlive, cancelarVendaOlive, ca
 Stock: movimentarEstoqueOlive, entradaEstoqueOlive, aberturaEstoqueOlive, prepararReposicaoOlive, verificarRupturaOlive.
 Entregas: entregaOlive, checklistEntregaOlive, rotaOlive, registrarPosicaoMotorista. Equipa e acesso: fichaCadastralOlive, matrizPermissoesOlive, validacaoAcessoOlive, adminOlive, contaOperacaoOlive.
 CRM e prospeção: crmOlive, clienteOlive, classificarVisitaOlive, visitaOlive, prospeccaoSaloesOlive, aprovarProspeccaoOlive, importarSalaoOlive. Outras: marketingOlive, metasOlive, despesaOlive, relatoriosOlive, indicadoresOlive, assistenteOlive/falarAssistente, portalOlive, outboxSyncOlive.
-Workflows: VerificarRupturaStock (alerta de ruptura), SincronizacaoOutbox (sincronização de eventos; decisão do dono, não migrar).
+Workflows: VerificarRupturaStock (alerta de ruptura), SincronizacaoOutbox (sincronização de eventos do app antigo; a confirmar com o dono se se migra, por isso sem tarefa).
 Nota: Supabase (conector) e gateway transacional/HTTPS (oliveGateway*, oliveAberturaHttps, oliveTls*) são infraestrutura do app antigo; não replicar.
