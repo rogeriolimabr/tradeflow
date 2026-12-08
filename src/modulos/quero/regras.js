@@ -15,3 +15,15 @@ export function faltasParaConfirmar(itens) {
   if (itens.some((i) => vazio(i.preco_unitario_kz))) f.push('Há produtos sem preço.');
   return f;
 }
+
+/** Crédito só com condição em vigor "crédito permitido", prazo e limite positivos (como pedidoOlive do Base44). */
+export function motivoSemCredito(condicao) {
+  if (!condicao || condicao.modalidade !== 'CREDITO_PERMITIDO') return 'Crédito não permitido para este cliente: defina a condição de pagamento no CRM.';
+  if (!(Number(condicao.prazo_dias) > 0) || !(Number(condicao.limite_credito) > 0)) return 'Condições de crédito incompletas (prazo e limite obrigatórios).';
+  return null;
+}
+
+/** Limite de crédito: o que já está exposto + este pedido não pode passar do limite. */
+export function excedeLimiteCredito(limite, exposto, totalPedidoKz) {
+  return Number(exposto) + Number(totalPedidoKz) > Number(limite);
+}

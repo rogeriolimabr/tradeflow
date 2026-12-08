@@ -106,3 +106,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Rotinas de contratos e cobrança (T39a)
 - Funções puras copiadas das funções do Base44 (verificarContratosPrePagosExpirando, alertaFimContrato, cobrancaDiariaPendencias); nada externo a reutilizar (regras de negócio próprias; zod já no projeto). **Decisão:** construir.
+
+## 08/12/2026 — Travas de crédito do pedido (T52)
+- Regras puras novas em quero/regras.js copiadas de pedidoOlive/condicaoPagamentoOlive do Base44; nada externo a reutilizar. **Decisão:** sem dependência nova.

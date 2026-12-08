@@ -1,5 +1,6 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
+import { motivoSemCredito } from '../regras.js';
 import { CANAL, STATUS_PEDIDO, PAGAMENTO, CAMPOS_SEMPRE_EDITAVEIS } from '../opcoes.js';
 
 const servico = (fn) => (ctx) => ctx.servicos.quero[fn](ctx.usuario, ctx.registro.id);
@@ -40,7 +41,11 @@ export const queroPedidos = definirRecurso({
   ],
   distribuicoes: [{ titulo: 'Pedidos por situação', campo: 'status' }, { titulo: 'Pedidos por canal', campo: 'canal' }],
   regras: {
-    antesDeGravar({ atual, valores, erros, definir }) {
+    antesDeGravar({ usuario, atual, valores, final, erros, definir, servicos }) {
+      if ((!atual || atual.status === 'RASCUNHO') && !definir?.status && final.modalidade_pagamento === 'CREDITO' && final.cliente_id && !erros.cliente_id) {
+        const motivo = motivoSemCredito(servicos.registros.filtrar(usuario, 'crm_condicoes_pagamento', { cliente_id: final.cliente_id, ativo: 'true' })[0]);
+        if (motivo) erros.modalidade_pagamento = motivo;
+      }
       if (!atual || definir?.status || atual.status === 'RASCUNHO') return;
       for (const k of Object.keys(valores)) if (!CAMPOS_SEMPRE_EDITAVEIS.includes(k)) erros[k] = 'Pedido já confirmado: este campo já não muda.';
     },
