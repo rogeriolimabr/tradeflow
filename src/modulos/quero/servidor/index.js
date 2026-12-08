@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
-import { excedeLimiteCredito, faltasParaConfirmar, motivoSemCredito, totalPedido } from '../regras.js';
+import { ESTADOS_CREDITO_ABERTO, excedeLimiteCredito, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido } from '../regras.js';
 
 const OPERACAO = 'quero.pedido.criar';
 const MAX_LINHAS = 200;
@@ -28,7 +28,7 @@ export function criarServidorQuero(nucleo) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
     return store.transacao(() => {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
-      if (pedido.status !== 'RASCUNHO') throw new ErroHttp(409, 'Só um rascunho pode ser confirmado.');
+      if (!['RASCUNHO', 'APROVADO'].includes(pedido.status)) throw new ErroHttp(409, 'Só um rascunho ou um pedido aprovado pode ser confirmado.');
       const itens = itensDo(pedido.id);
       const faltas = faltasParaConfirmar(itens);
       if (faltas.length) throw new ErroHttp(422, `Não é possível confirmar: ${faltas.join(' ')}`);
@@ -37,7 +37,7 @@ export function criarServidorQuero(nucleo) {
         const motivo = motivoSemCredito(condicao);
         if (motivo) throw new ErroHttp(409, motivo);
         const exposto = store.todos('quero_pedidos')
-          .filter((p) => p.id !== pedido.id && p.cliente_id === pedido.cliente_id && p.modalidade_pagamento === 'CREDITO' && ['CONFIRMADO', 'EM_ENTREGA', 'PARCIAL'].includes(p.status) && !p.arquivado)
+          .filter((p) => p.id !== pedido.id && p.cliente_id === pedido.cliente_id && p.modalidade_pagamento === 'CREDITO' && ESTADOS_CREDITO_ABERTO.includes(p.status) && !p.arquivado)
           .reduce((a, p) => a + (totalPedido(itensDo(p.id)) ?? 0), 0);
         if (excedeLimiteCredito(condicao.limite_credito, exposto, totalPedido(itens))) throw new ErroHttp(409, `Limite de crédito excedido (limite ${condicao.limite_credito} Kz, em aberto ${exposto} Kz).`);
       }
@@ -49,6 +49,55 @@ export function criarServidorQuero(nucleo) {
         resumo: `Pedido ${pedido.numero} (${itens.length} produto${itens.length === 1 ? '' : 's'})`, valorKz: totalPedido(itens),
       }, { requestId: rid });
       return { ...registros.obter(usuario, 'quero_pedidos', pedido.id), _entrega: { id: entrega.id, numero: entrega.numero } };
+    });
+  }
+
+  /** Verificações comuns a submeter e aprovar: produtos completos e, a crédito, condição e limite. */
+  function verificarPedido(pedido) {
+    const itens = itensDo(pedido.id);
+    const faltas = faltasParaConfirmar(itens);
+    if (faltas.length) throw new ErroHttp(422, faltas.join(' '));
+    if (pedido.modalidade_pagamento === 'CREDITO') {
+      const condicao = store.todos('crm_condicoes_pagamento').find((c) => c.cliente_id === pedido.cliente_id && c.ativo && !c.arquivado);
+      const motivo = motivoSemCredito(condicao);
+      if (motivo) throw new ErroHttp(409, motivo);
+      const exposto = store.todos('quero_pedidos')
+        .filter((p) => p.id !== pedido.id && p.cliente_id === pedido.cliente_id && p.modalidade_pagamento === 'CREDITO' && ESTADOS_CREDITO_ABERTO.includes(p.status) && !p.arquivado)
+        .reduce((a, p) => a + (totalPedido(itensDo(p.id)) ?? 0), 0);
+      if (excedeLimiteCredito(condicao.limite_credito, exposto, totalPedido(itens))) throw new ErroHttp(409, `Limite de crédito excedido (limite ${condicao.limite_credito} Kz, em aberto ${exposto} Kz).`);
+    }
+  }
+
+  function submeter(usuario, pedidoId) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    return store.transacao(() => {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      if (pedido.status !== 'RASCUNHO') throw new ErroHttp(409, 'Pedido não está em rascunho.');
+      verificarPedido(pedido);
+      return registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'ENVIADO' } });
+    });
+  }
+
+  function aprovar(usuario, pedidoId) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    if (!podeDecidirPedido(usuario)) throw new ErroHttp(403, 'Só a gestão aprova pedidos.');
+    return store.transacao(() => {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      if (pedido.status !== 'ENVIADO') throw new ErroHttp(409, 'Pedido não está em estado ENVIADO.');
+      verificarPedido(pedido);
+      return registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'APROVADO', aprovado_por: usuario.id, aprovado_em: new Date().toISOString() } });
+    });
+  }
+
+  function rejeitar(usuario, pedidoId) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    if (!podeDecidirPedido(usuario)) throw new ErroHttp(403, 'Só a gestão rejeita pedidos.');
+    return store.transacao(() => {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      if (!['ENVIADO', 'APROVADO'].includes(pedido.status)) throw new ErroHttp(409, 'Pedido não pode ser rejeitado.');
+      if (vazio(pedido.motivo_cancelamento)) throw new ErroHttp(422, 'Escreva o motivo da rejeição (no motivo) e grave antes.');
+      if (store.todos('kubuka_entregas').some((e) => e.pedido_id === pedido.id && !['CANCELADA', 'RECUSADA'].includes(e.status))) throw new ErroHttp(409, 'Pedido tem entrega activa; cancele a entrega primeiro.');
+      return registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'REJEITADO', cancelado_em: new Date().toISOString() } });
     });
   }
 
@@ -66,7 +115,7 @@ export function criarServidorQuero(nucleo) {
     return store.transacao(() => {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
       if (vazio(pedido.motivo_cancelamento)) throw new ErroHttp(422, 'Escreva o motivo do cancelamento e grave antes.');
-      if (!['RASCUNHO', 'CONFIRMADO'].includes(pedido.status)) throw new ErroHttp(409, 'Pedido já saiu para entrega: não se cancela.');
+      if (!['RASCUNHO', 'ENVIADO', 'APROVADO', 'CONFIRMADO'].includes(pedido.status)) throw new ErroHttp(409, 'Pedido já saiu para entrega: não se cancela.');
       for (const e of store.todos('kubuka_entregas').filter((x) => x.pedido_id === pedido.id && x.status === 'PLANEADA')) {
         if (vazio(e.motivo)) registros.atualizar(usuario, 'kubuka_entregas', e.id, { motivo: `Pedido cancelado: ${pedido.motivo_cancelamento}` }, { porServico: true });
         nucleo.kubuka.cancelar(usuario, e.id);
@@ -169,6 +218,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, novoRequestId: () => crypto.randomUUID() },
   };
 }
