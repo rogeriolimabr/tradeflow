@@ -42,6 +42,7 @@ export const checksDiarios = definirRecurso({
     { nome: 'loja_perfeita', rotulo: 'Selo Loja Perfeita', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
     { nome: 'foto_pendente_supervisor', rotulo: 'Foto pendente do supervisor', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true, ajuda: 'Fachada ou foto do depois marcada como PENDENTE_SUPERVISOR (sem telemóvel para fotografar).' },
+    { nome: 'loja_nao_listada_nome', rotulo: 'Loja não listada (pedido de cadastro)', tipo: 'texto', max: 120, ajuda: 'Se a loja não está na lista, escreva o nome: a equipa revê o cadastro. Só na criação; o registo não é bloqueado.' },
     { nome: 'escolha_manual', rotulo: 'Loja fora do histórico', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'A pessoa nunca visitou esta loja antes. Só o servidor decide; o registo não é bloqueado (vai para a fila de confirmação).' },
     { nome: 'app_versao', rotulo: 'Versão da aplicação', tipo: 'texto', max: 40, secao: 'Relógio', ajuda: 'Telemetria: só se grava na criação.' },
     { nome: 'score_visita', rotulo: 'Pontuação da visita', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, lista: true },
@@ -91,10 +92,14 @@ export const checksDiarios = definirRecurso({
         valores.diff_dispositivo_servidor_min = diff; final.diff_dispositivo_servidor_min = diff;
       }
       // Loja fora do histórico (escolha manual): decidida só na criação, pelas visitas anteriores da pessoa à loja.
-      if (atual) { valores.escolha_manual = atual.escolha_manual === true; final.escolha_manual = valores.escolha_manual; }
-      else if (!erros.visita_id) {
+      if (atual) {
+        valores.escolha_manual = atual.escolha_manual === true; final.escolha_manual = valores.escolha_manual;
+        valores.loja_nao_listada_nome = atual.loja_nao_listada_nome ?? null; final.loja_nao_listada_nome = valores.loja_nao_listada_nome;
+      } else if (!erros.visita_id) {
+        const nomeNovo = typeof final.loja_nao_listada_nome === 'string' ? final.loja_nao_listada_nome.trim() : '';
+        valores.loja_nao_listada_nome = nomeNovo || null; final.loja_nao_listada_nome = valores.loja_nao_listada_nome;
         const antes = servicos.registros.filtrar(usuario, 'visitas', { loja_id: String(final.loja_id ?? ''), colaborador_id: String(final.colaborador_id ?? '') });
-        const manual = !antes.some((v) => v.id !== final.visita_id);
+        const manual = nomeNovo !== '' || !antes.some((v) => v.id !== final.visita_id); // loja não listada é sempre manual
         valores.escolha_manual = manual; final.escolha_manual = manual;
       }
       // Telemetria da versão: só na criação, nunca sobrescrita.
@@ -122,9 +127,11 @@ export const checksDiarios = definirRecurso({
       if (ctx.acao !== 'criar' || ctx.registro.escolha_manual !== true) return;
       try {
         const loja = ctx.servicos.registros.obterNoEscopo(ctx.usuario, 'lojas', String(ctx.registro.loja_id));
-        ctx.servicos.registros.criar(ctx.usuario, 'atribuicoes_confirmar', { nota: 'Loja escolhida fora do histórico habitual. O registo não foi bloqueado.' }, {
+        const naoListada = typeof ctx.registro.loja_nao_listada_nome === 'string' && ctx.registro.loja_nao_listada_nome !== '';
+        const nota = naoListada ? 'Pedido de cadastro de loja não listada. O registo não foi bloqueado.' : 'Loja escolhida fora do histórico habitual. O registo não foi bloqueado.';
+        ctx.servicos.registros.criar(ctx.usuario, 'atribuicoes_confirmar', { nota }, {
           porServico: true,
-          definir: { colaborador_id: ctx.registro.colaborador_id, loja_id: ctx.registro.loja_id, loja_nome: loja.nome, modulo: 'CHECKIN', registro_id: ctx.registro.id, data: ctx.registro.data },
+          definir: { colaborador_id: ctx.registro.colaborador_id, loja_id: naoListada ? null : ctx.registro.loja_id, loja_nome: naoListada ? ctx.registro.loja_nao_listada_nome : loja.nome, loja_nao_listada: naoListada, modulo: 'CHECKIN', registro_id: ctx.registro.id, data: ctx.registro.data },
         });
       } catch { /* a fila é auxiliar: nunca impede o registo da visita */ }
     },
