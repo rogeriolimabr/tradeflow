@@ -22,10 +22,10 @@ Assim nunca mexem no mesmo módulo ao mesmo tempo:
 Ordem: de cima para baixo, onda a onda. Tarefas novas criadas pelo inventário entram na onda certa já com a faixa ([B] ou [C]).
 Branch de cada execução: `claude/<faixa>-<tarefa>` (ex.: `claude/c-T13`). A trava é por faixa.
 
-Merge: sempre sem squash (avanço rápido da branch para a main), para o PR fechar sozinho. Ninguém pede ao dono para
+Merge: sempre sem squash (avanço rápido da branch para a desenvolvimento), para o PR fechar sozinho. Ninguém pede ao dono para
 fechar PR, fazer merge ou apagar branch.
 
-Conflitos: ao fazer merge, se a main andou, rebase e tenta de novo (até 3 vezes). Conflito só em FILA.md, PASSAGEM.md ou
+Conflitos: ao fazer merge, se a desenvolvimento andou, rebase e tenta de novo (até 3 vezes). Conflito só em FILA.md, PASSAGEM.md ou
 em listas de registo (módulos, navegação, permissões) resolve-se mantendo as duas entradas. Qualquer outro conflito: NÃO
 forçar; pôr **[CONFLITO]** no título do PR e uma linha na PASSAGEM, e seguir para a próxima tarefa da faixa. A faixa A ou a
 sessão principal resolvem.
@@ -38,10 +38,10 @@ Limpeza (faixa A, uma vez por dia): apaga branches claude/* já entregues; arqui
 as 15 mais recentes) e da secção Feito em docs/agentes/arquivo/; tira do Git ficheiros que o .gitignore já exclui ou que
 entraram por engano (atalhos, caches, logs). Nunca apaga código, testes, docs de paridade, dados nem histórico do Git.
 
-Produção (pedido do dono, 2026-12-08: limite de 100 deploys/dia na Vercel, usar no máximo 10): os agentes continuam a
-juntar tudo na `main`, mas a Vercel só publica a branch `producao`. O GitHub Actions (`promover.yml`) passa a main para a
-`producao` a cada 3 horas (8 por dia), só com `verificar` verde. As branches `claude/*` e a `main` não geram deploy.
-Ninguém faz push direto para `producao`.
+Produção (pedido do dono, 2026-12-08: limite de 100 deploys/dia na Vercel, usar no máximo 10): a `main` é a produção.
+Os agentes criam as branches a partir da `desenvolvimento` e fazem o merge nela. O GitHub Actions (`promover.yml`) passa a
+`desenvolvimento` para a `main` a cada 3 horas (8 por dia), só com `verificar` verde. As branches `claude/*` e a
+`desenvolvimento` não geram deploy. Ninguém faz push direto para a `main` (só a promoção).
 
 ## Feito
 - [x] T3 (substituída: a réplica mantém o armazenamento síncrono; ver T4) Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.

@@ -2,8 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "producao": true,
-      "main": false,
+      "main": true,
+      "desenvolvimento": false,
+      "producao": false,
       "claude/**": false
     }
   }

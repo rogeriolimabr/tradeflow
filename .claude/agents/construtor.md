@@ -19,3 +19,5 @@ Base44 (referência do sistema antigo): SÓ LEITURA — read_file, list_director
 com limite pequeno. Nunca criar, editar, apagar, publicar ou correr comandos que alterem algo no Base44.
 Nunca peças ao dono para fechar PR, fazer merge ou apagar branch: isso é dos agentes.
 Não leias ficheiros que a tarefa não precisa.
+
+Cria sempre a branch da tarefa a partir da `desenvolvimento` (nunca da `main`) e o PR é para a `desenvolvimento`.

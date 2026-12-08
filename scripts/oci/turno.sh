@@ -12,7 +12,7 @@ curtas=0
 while true; do
   cd "$DIR" || exit 1
   [ -f "$LOG" ] && [ "$(stat -c %s "$LOG")" -gt 52428800 ] && mv -f "$LOG" "$LOG.1"
-  git fetch -q origin && git checkout -q main && git reset -q --hard origin/main && git clean -fdq
+  git fetch -q origin && git checkout -q -B desenvolvimento origin/desenvolvimento && git reset -q --hard origin/desenvolvimento && git clean -fdq
   if ! cmp -s package-lock.json .lock-instalado; then npm ci --no-audit --no-fund && cp package-lock.json .lock-instalado; fi
   echo "=== $(date -Iseconds) início" >> "$LOG"
   inicio=$(date +%s)
