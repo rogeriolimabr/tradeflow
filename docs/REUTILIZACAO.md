@@ -143,3 +143,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Falhas de stock e avisos de atenção (T28)
 - Réplica de FalhaGuardarStock e AvisoAtencao do Base44 (só leitura); mesmo padrão dos outros recursos do Campo; nada externo a reutilizar. **Decisão:** recursos próprios, sem dependência.
+
+## 08/12/2026 — Marketing: influenciadores, campanhas e publicações (T59b)
+- Regras de marketingOlive do Base44 (só leitura), já extraídas em src/modulos/crm/marketing.ts (T59a); nada externo a reutilizar. **Decisão:** construir sobre o núcleo (definirRecurso) e reusar as regras puras.
