@@ -16,6 +16,13 @@ export function escolherFinalistas(partes: { id: string; votos: number; status: 
   return partes.filter((p) => p.status !== 'DESCLASSIFICADA').sort((a, b) => b.votos - a.votos).slice(0, 3).map((p) => p.id);
 }
 
+/** definir_finalistas do Base44: só campanhas de vídeo; as 3 mais votadas (sem desclassificadas) ficam FINALISTA, as restantes não desclassificadas voltam a RECEBIDA. */
+export function planearFinalistas(tipo: string, partes: { id: string; votos: number; status: string }[]): { erro?: string; finalistas: string[]; recebidas: string[] } {
+  if (tipo !== 'VIDEO_DICA_OURO') return { erro: 'Finalistas só em campanhas de vídeo', finalistas: [], recebidas: [] };
+  const ativas = partes.filter((p) => p.status !== 'DESCLASSIFICADA').sort((a, b) => b.votos - a.votos);
+  return { finalistas: ativas.slice(0, 3).map((p) => p.id), recebidas: ativas.slice(3).map((p) => p.id) };
+}
+
 /** Votar exige check-in na semana: um check diário da pessoa nos últimos 7 dias (campanhasVotar do Base44). */
 // tipo-unknown: o carimbo vem de um registo genérico
 export function temCheckinNaSemana(checks: { criado_em?: unknown }[], agora: Date = new Date()): boolean {
