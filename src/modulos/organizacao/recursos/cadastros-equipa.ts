@@ -31,6 +31,7 @@ const sim = (v: unknown) => v === true || v === 1;
  */
 const ACOES_ACESSO: readonly { chave: AcaoAcesso; rotulo: string; icone: string; visivel: (r: CadastroParaAcesso) => boolean; confirmar?: DefAcao['confirmar'] }[] = [
   { chave: 'convidar', rotulo: 'Enviar convite', icone: 'enviar', visivel: (r) => r.estado_convite !== 'PENDENTE' && r.estado_convite !== 'ACEITE' },
+  { chave: 'aceitar', rotulo: 'Registar aceitação', icone: 'ok', visivel: (r) => r.estado_convite === 'PENDENTE' },
   { chave: 'cancelar_convite', rotulo: 'Cancelar convite', icone: 'alerta', visivel: (r) => r.estado_convite === 'PENDENTE' },
   { chave: 'expirar', rotulo: 'Marcar convite expirado', icone: 'alerta', visivel: (r) => r.estado_convite === 'PENDENTE' },
   { chave: 'desativar', rotulo: 'Desativar acesso', icone: 'alerta', visivel: (r) => r.estado_acesso === 'ATIVO', confirmar: { titulo: 'Desativar o acesso?', texto: 'A pessoa deixa de entrar na app até o acesso ser reativado.', rotulo: 'Desativar' } },
@@ -51,7 +52,16 @@ const acoesAcesso: readonly DefAcao[] = ACOES_ACESSO.map((a) => ({
     const admins = servicos.store.todos('cadastros_equipa').filter((c) => c.empresa_id === registro.empresa_id && !c.arquivado && c.funcao === 'ADMIN' && c.estado_acesso === 'ATIVO').length;
     const r = aplicarAcaoAcesso(paraAcesso(registro), a.chave, { ator_user_id: usuario.id, administradores_ativos: admins });
     if (!r.ok) throw Object.assign(new Error(r.erro), { status: r.estado });
-    return servicos.registros.atualizar(usuario, 'cadastros_equipa', String(registro.id), {}, { porServico: true, definir: { estado_convite: r.estado_convite, estado_acesso: r.estado_acesso } });
+    const definir: Record<string, string | null> = { estado_convite: r.estado_convite, estado_acesso: r.estado_acesso };
+    if (a.chave === 'aceitar') {
+      // Aceitar associa o cadastro ao utilizador real com o mesmo e-mail (um utilizador só serve um cadastro).
+      const email = String(registro.email ?? '').trim().toLowerCase();
+      const u = servicos.store.todos('usuarios').find((x) => !x.arquivado && String(x['email'] ?? '').trim().toLowerCase() === email);
+      if (!u) throw Object.assign(new Error('Ainda não existe utilizador com este e-mail: a pessoa tem de entrar na app primeiro.'), { status: 409 });
+      if (servicos.store.todos('cadastros_equipa').some((c) => c.id !== registro.id && !c.arquivado && c.user_id === u.id)) throw Object.assign(new Error('Este utilizador já está associado a outro cadastro.'), { status: 409 });
+      definir.user_id = String(u.id);
+    }
+    return servicos.registros.atualizar(usuario, 'cadastros_equipa', String(registro.id), {}, { porServico: true, definir });
   },
 }));
 
