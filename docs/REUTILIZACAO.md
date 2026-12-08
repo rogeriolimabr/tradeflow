@@ -76,3 +76,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
   `anthropics/claude-code-action` (exige chave de API, não a assinatura). Usado: o instalador oficial do Claude Code
   (`claude.ai/install.sh`), `claude setup-token` para a assinatura e `gh` oficial; o laço (`turno.sh`) é nosso e mínimo.
 - 2026-12-08 · T13e · SHA-256 em JS puro (checkitens.ts, ~20 linhas, testado contra node:crypto): o ficheiro é partilhado com o navegador (regra M3 proíbe node:crypto); não se acrescentou dependência.
+
+## 08/12/2026 — Ficha de cadastro e crachá (T23)
+- Um recurso novo no módulo Organização sobre o motor existente; estado, matrícula e dados do QR são regras próprias, nada externo a reutilizar. **Decisão:** sem dependência nova.
