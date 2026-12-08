@@ -67,3 +67,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Contratos (T20)
 - Dois recursos novos no módulo Organização sobre o motor existente; regra de negócio própria (totais, IVA, retenção), nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Ata diária de melhorias (T24)
+- Três recursos novos no módulo Organização (por empresa: o motor só mostra a não-admin o que é da sua empresa) sobre o motor existente; correção do quiz é regra própria, nada externo a reutilizar. **Decisão:** sem dependência nova.
