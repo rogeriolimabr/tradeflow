@@ -93,8 +93,8 @@ export const participacoesCampanha = definirRecurso({
       }
       // Votos: só o servidor os conta (a votação é um recurso à parte).
       if (!definir || !('votos' in definir)) fixar('votos', atual ? Number(atual.votos) || 0 : 0);
-      // Uma candidatura por colaborador e semana (se a semana vier) e por publicação.
-      if (!vazio(final.post_id)) fixar('chave_unica', `${final.campanha_id}|post|${final.post_id}`); else fixar('chave_unica', `${final.campanha_id}|${final.colaborador_id}|${final.semana ?? ''}|${atual?.id ?? Date.now()}`);
+      // Uma candidatura por publicação; sem publicação, uma por colaborador e semana.
+      fixar('chave_unica', vazio(final.post_id) ? `${final.campanha_id}|${final.colaborador_id}|${final.semana ?? ''}` : `${final.campanha_id}|post|${final.post_id}`);
       if (!atual) { fixar('status', 'RECEBIDA'); fixar('premio_entregue', false); fixar('vencedor_confirmado_por', null); fixar('vencedor_confirmado_em', null); return; }
       const de = String(atual.status); const para = String(final.status);
       if (de !== para && !TRANSICOES_PARTICIPACAO[de]?.includes(para)) erros.status = `Não se passa de ${de} a ${para}.`;
@@ -155,7 +155,8 @@ export const votosCampanha = definirRecurso({
     depois(ctx) {
       if (ctx.acao !== 'criar') return;
       const pid = String(ctx.registro.participacao_id ?? '');
-      const n = ctx.servicos.registros.filtrar(ctx.usuario, 'votos_campanha', { participacao_id: pid }).length;
+      // Contagem sem escopo do utilizador: o total é de todos os votos da participação.
+      const n = ctx.servicos.store.pagina('votos_campanha', { filtros: { participacao_id: pid, arquivado: 0 }, limite: 1 }).total;
       ctx.servicos.registros.atualizar(ctx.usuario, 'participacoes_campanha', pid, {}, { porServico: true, definir: { votos: n } });
     },
   },

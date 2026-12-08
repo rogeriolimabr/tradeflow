@@ -7,7 +7,12 @@ import { escolherFinalistas } from '../src/modulos/organizacao/recursos/campanha
 type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
 const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
-const cenario = () => { const t = ambiente(); return { ...t, r: t.registros }; };
+const cenario = () => {
+  const t = ambiente();
+  const supervisor1 = { id: 'u-s1', nome: 'Supervisor 1', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+  const promotor2 = { id: 'u-p2', nome: 'Promotor 2', papel: 'promotor', ativo: true, empresa_id: t.emp1.id };
+  return { ...t, r: t.registros, supervisor1, promotor2 };
+};
 const camp = (t: ReturnType<typeof cenario>, extra = {}) => t.r.criar(t.gestor1, 'campanhas_gamificacao', { nome: 'Dica de Ouro', tipo: 'VIDEO_DICA_OURO', cliente_id: t.emp1.id, data_inicio: '2026-12-01', data_fim: '2026-12-31', ...extra });
 const part = (t: ReturnType<typeof cenario>, c: { id: string }, n = 1) => t.r.criar(t.gestor1, 'participacoes_campanha', { campanha_id: c.id, colaborador_id: `u${n}`, colaborador_nome: `P${n}`, post_id: `post${n}` });
 
@@ -68,6 +73,10 @@ test('trava: um voto por conta e campanha; votante e data do servidor; soma nos 
     assert.equal(v.votante_id, t.promotor1.id); assert.ok(v.data);
     assert.ok(erroDe(() => t.r.criar(t.promotor1, 'votos_campanha', { campanha_id: c.id, participacao_id: b.id })).status >= 400);
     assert.equal(t.r.obter(t.gestor1, 'participacoes_campanha', a.id).votos, 1);
+    t.r.criar(t.supervisor1, 'votos_campanha', { campanha_id: c.id, participacao_id: a.id });
+    assert.equal(t.r.obter(t.gestor1, 'participacoes_campanha', a.id).votos, 2);
+    t.r.criar(t.promotor2, 'votos_campanha', { campanha_id: c.id, participacao_id: a.id });
+    assert.equal(t.r.obter(t.gestor1, 'participacoes_campanha', a.id).votos, 3);
     assert.ok(erroDe(() => t.r.atualizar(t.promotor1, 'votos_campanha', v.id, { participacao_id: b.id })).status >= 400);
   } finally { t.fechar(); }
 });
@@ -81,7 +90,12 @@ test('trava: não se vota em desclassificada, campanha inativa nem de outra empr
     const c2 = camp(t, { nome: 'Outra' }); const b = part(t, c2, 2);
     t.r.atualizar(t.gestor1, 'campanhas_gamificacao', c2.id, { ativa: false });
     assert.ok(erroDe(() => t.r.criar(t.promotor1, 'votos_campanha', { campanha_id: c2.id, participacao_id: b.id })).detalhes.erros.campanha_id);
+    const c3 = camp(t, { nome: 'Terceira' }); const d = part(t, c3, 3);
+    t.r.criar(t.gestor1, 'votos_campanha', { campanha_id: c3.id, participacao_id: d.id });
     assert.equal(t.r.listar(t.promotor1, 'votos_campanha', {}).itens.length, 0);
+    assert.equal(t.r.listar(t.gestor1, 'votos_campanha', {}).itens.length, 1);
+    // empresa alheia
+    assert.ok(erroDe(() => t.r.criar(t.gestor1, 'campanhas_gamificacao', { nome: 'x', tipo: 'MAIS_ATIVO', cliente_id: t.emp2.id, data_inicio: '2026-12-01', data_fim: '2026-12-02' })).status >= 400);
   } finally { t.fechar(); }
 });
 
