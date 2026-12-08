@@ -147,6 +147,7 @@ export function planearLiberacao(bruta: Obrigacao, funcao: string, autorizanteUs
     if (q > q0.liberavel) return falha(409, 'quantidade superior à conforme inspecionada por libertar');
   }
   const total = r2(quantidades.reduce((a, q) => a + q, 0));
+  if (total > q0.liberavel + 0.0001) return falha(409, 'quantidade superior à conforme inspecionada por libertar');
   const retida = r2(o.quantidade_retida_un - total);
   const disp = r2(o.quantidade_disponibilizada_un + total);
   return {

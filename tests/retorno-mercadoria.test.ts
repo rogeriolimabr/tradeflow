@@ -72,6 +72,7 @@ test('libertação: perfil autorizante, quantidades válidas e dentro do conform
   assert.equal(erro(planearLiberacao(inspecionada({ ambiente: 'real' }), 'GESTOR', 'g', [1])), 423);
   assert.equal(erro(planearLiberacao(inspecionada(), 'GESTOR', 'g', [5])), 409);
   assert.equal(erro(planearLiberacao(inspecionada(), 'GESTOR', 'g', [0])), 409);
+  assert.equal(erro(planearLiberacao(inspecionada(), 'GESTOR', 'g', [3, 3])), 409); // a soma também conta
   const r = planearLiberacao(inspecionada({ quantidade_disponibilizada_un: 5 }), 'GESTOR', 'g', [1, 2]);
   assert.ok(r.ok);
   if (r.ok) { assert.equal(r.valor.liberada, 3); assert.equal(r.valor.quantidade_retida_un, 2); assert.equal(r.valor.quantidade_disponibilizada_un, 8); assert.equal(r.valor.quantidade_liberada_un, 3); assert.equal(r.valor.condicao, 'MISTA'); }
