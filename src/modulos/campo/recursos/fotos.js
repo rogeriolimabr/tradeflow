@@ -1,6 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { TIPO_FOTO, ARQUIVO_TIPO, CLASSIFICACAO_EXPOSICAO, ESTADO_EXPOSICAO } from '../opcoes.js';
+import { expiraEm } from '../fotos-evidencia.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
 
 /** Fotos das visitas (fachada, antes/depois, ponto extra, concorrência, prova). */
@@ -26,6 +27,10 @@ export const fotosVisita = definirRecurso({
     { nome: 'classificacao_exposicao', rotulo: 'Classificação da exposição', tipo: 'enum', opcoes: CLASSIFICACAO_EXPOSICAO, secao: 'Avaliação do supervisor' },
     { nome: 'estado_exposicao', rotulo: 'Estado da exposição', tipo: 'enum', opcoes: ESTADO_EXPOSICAO, filtro: true, secao: 'Avaliação do supervisor' },
     { nome: 'descricao', rotulo: 'Descrição', tipo: 'textoLongo' },
+    { nome: 'expira_em', rotulo: 'Expira em', tipo: 'dataHora', somenteLeitura: true, ajuda: 'Só do servidor: 35 dias depois de tirada.' },
+    { nome: 'arquivado_motivo', rotulo: 'Motivo do arquivo', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'arquivado_em', rotulo: 'Arquivada em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'arquivado_por', rotulo: 'Arquivada por', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'client_id', rotulo: 'Identificador do envio', tipo: 'texto', max: 64, oculto: true },
   ],
   unicos: [['client_id']],
@@ -42,6 +47,11 @@ export const fotosVisita = definirRecurso({
       const semColaborador = fixarColaborador(ctx);
       if (semColaborador) erros.colaborador_id = semColaborador;
       if (!veEquipa(pode)) for (const k of ['classificacao_exposicao', 'estado_exposicao']) if (k in valores && atual) erros[k] = 'Só o supervisor avalia a exposição.';
+      if (atual?.arquivado) { erros.tipo = 'Foto arquivada como evidência: não se altera.'; return; }
+      for (const k of ['expira_em', 'arquivado_motivo', 'arquivado_em', 'arquivado_por']) {
+        valores[k] = atual?.[k] ?? null; final[k] = valores[k];
+      }
+      if (!atual) { valores.expira_em = expiraEm(new Date()); final.expira_em = valores.expira_em; }
       if (vazio(final.tirada_em) && !atual) { valores.tirada_em = new Date().toISOString(); final.tirada_em = valores.tirada_em; }
       if (vazio(final.visita_id) || erros.visita_id) return;
       let visita = null;
