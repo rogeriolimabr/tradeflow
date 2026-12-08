@@ -3,7 +3,7 @@ import { ehAdmin } from '../../../nucleo/papel.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { PAPEIS, papeisAtribuiveis, segredoSenha } from '../papeis.js';
 
-const CAMPOS_DE_ACESSO = ['papel', 'ativo', 'empresa_id'];
+const CAMPOS_DE_ACESSO = ['papel', 'ativo', 'empresa_id', 'conta_contratante_id'];
 
 /** Quem entra no sistema e com que papel. O administrador não pertence a nenhuma empresa. */
 export const usuarios = definirRecurso({
@@ -20,6 +20,7 @@ export const usuarios = definirRecurso({
     { nome: 'email', rotulo: 'E-mail de acesso', tipo: 'email', obrigatorio: true, lista: true, busca: true },
     { nome: 'papel', rotulo: 'Papel', tipo: 'enum', opcoes: PAPEIS, obrigatorio: true, padrao: 'promotor', lista: true, filtro: true, opcoesPermitidas: papeisAtribuiveis },
     { nome: 'colaborador_id', rotulo: 'Colaborador ligado', tipo: 'ref', ref: 'colaboradores', ajuda: 'Liga o acesso à ficha do colaborador.' },
+    { nome: 'conta_contratante_id', rotulo: 'Conta contratante (portal)', tipo: 'ref', ref: 'contas_contratantes', ajuda: 'Só para o papel cliente: a conta que ele vê no portal.' },
     { nome: 'ativo', rotulo: 'Acesso ativo', tipo: 'booleano', padrao: true, lista: true, filtro: true },
     { nome: 'ultimo_acesso', rotulo: 'Último acesso', tipo: 'dataHora', somenteLeitura: true, lista: true },
     { nome: 'deve_trocar_senha', rotulo: 'Deve trocar a senha', tipo: 'booleano', somenteLeitura: true, oculto: true },
@@ -30,6 +31,10 @@ export const usuarios = definirRecurso({
     semEmpresa: (final) => ehAdmin(final),
     antesDeGravar({ usuario, atual, valores, erros, falhar }) {
       if (atual && ehAdmin(atual) && !ehAdmin(usuario)) falhar(403, 'Sem permissão para esta ação.');
+      {
+        const papelFinal = valores.papel ?? atual?.papel;
+        if (!vazio(valores.conta_contratante_id) && papelFinal !== 'cliente') erros.conta_contratante_id = 'Só um utilizador com o papel cliente tem conta no portal.';
+      }
       if (valores.papel !== undefined && !papeisAtribuiveis(usuario).includes(valores.papel)) erros.papel = 'Não pode atribuir este papel.';
       if (atual && atual.id === usuario.id) {
         if (valores.papel !== undefined && valores.papel !== atual.papel) erros.papel = 'Não pode alterar o próprio papel.';
