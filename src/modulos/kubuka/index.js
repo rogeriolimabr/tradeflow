@@ -6,6 +6,7 @@ import { kubukaLocais } from './recursos/locais.js';
 import { kubukaMovimentos } from './recursos/movimentos.js';
 import { kubukaEntregas } from './recursos/entregas.js';
 import { kubukaEntregaItens } from './recursos/entrega-itens.js';
+import { kubukaAlertas } from './recursos/alertas.ts';
 
 const LIVRO = ['ler', 'criar'];
 
@@ -13,14 +14,14 @@ const LIVRO = ['ler', 'criar'];
 export const kubuka = definirModulo({
   nome: 'kubuka',
   rotulo: 'KUBUKA',
-  recursos: [kubukaEntregas, kubukaEntregaItens, kubukaMovimentos, kubukaLocais, kubukaViaturas, kubukaMotoristas],
+  recursos: [kubukaEntregas, kubukaEntregaItens, kubukaMovimentos, kubukaAlertas, kubukaLocais, kubukaViaturas, kubukaMotoristas],
   permissoes: {
     gestor: {
-      kubuka_entregas: ['ler', 'editar'], kubuka_entrega_itens: ['ler', 'editar'], kubuka_movimentos_stock: LIVRO,
+      kubuka_entregas: ['ler', 'editar'], kubuka_entrega_itens: ['ler', 'editar'], kubuka_movimentos_stock: LIVRO, kubuka_alertas: ['ler', 'criar', 'editar'],
       kubuka_locais_stock: ACOES_CRUD, kubuka_viaturas: ACOES_CRUD, kubuka_motoristas: ACOES_CRUD,
     },
     supervisor: {
-      kubuka_entregas: ['ler', 'editar'], kubuka_entrega_itens: ['ler', 'editar'], kubuka_movimentos_stock: SO_LEITURA,
+      kubuka_entregas: ['ler', 'editar'], kubuka_entrega_itens: ['ler', 'editar'], kubuka_movimentos_stock: SO_LEITURA, kubuka_alertas: ['ler', 'editar'],
       kubuka_locais_stock: SO_LEITURA, kubuka_viaturas: SO_LEITURA, kubuka_motoristas: SO_LEITURA,
     },
     cliente: { kubuka_entregas: SO_LEITURA, kubuka_movimentos_stock: SO_LEITURA, kubuka_locais_stock: SO_LEITURA },
