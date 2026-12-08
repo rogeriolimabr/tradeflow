@@ -16,6 +16,13 @@ export function escolherFinalistas(partes: { id: string; votos: number; status: 
   return partes.filter((p) => p.status !== 'DESCLASSIFICADA').sort((a, b) => b.votos - a.votos).slice(0, 3).map((p) => p.id);
 }
 
+/** Votar exige check-in na semana: um check diário da pessoa nos últimos 7 dias (campanhasVotar do Base44). */
+// tipo-unknown: o carimbo vem de um registo genérico
+export function temCheckinNaSemana(checks: { criado_em?: unknown }[], agora: Date = new Date()): boolean {
+  const limite = agora.getTime() - 7 * 24 * 3600 * 1000;
+  return checks.some((c) => { const t = Date.parse(String(c.criado_em ?? '')); return Number.isFinite(t) && t >= limite && t <= agora.getTime() + 3600 * 1000; });
+}
+
 /** Campanha de gamificação (CampanhaGamificacao): só a gestão cria e altera. */
 export const campanhasGamificacao = definirRecurso({
   nome: 'campanhas_gamificacao',
@@ -146,6 +153,11 @@ export const votosCampanha = definirRecurso({
       if (!ehAdmin(usuario) && camp.cliente_id !== usuario.empresa_id) erros.campanha_id = 'Só pode votar em campanhas da sua empresa.';
       if (!part || part.campanha_id !== camp.id) erros.participacao_id = 'Participação inválida.';
       else if (part.status === 'DESCLASSIFICADA') erros.participacao_id = 'Participação desclassificada.';
+      if (camp && !erros.campanha_id) {
+        // Só quem fez check-in esta semana vota; conta os checks da própria pessoa (sem escopo do utilizador).
+        const checks = servicos.store.pagina('checks_diarios', { filtros: { criado_por: usuario.id, arquivado: 0 }, ordem: '-criado_em', limite: 20 }).itens;
+        if (!temCheckinNaSemana(checks)) erros.campanha_id = 'Precisa de ter check-in esta semana para votar.';
+      }
       fixar('votante_id', usuario.id); fixar('votante_nome', usuario.nome ?? ''); fixar('cliente_id', String(camp.cliente_id));
       fixar('data', new Date().toISOString().slice(0, 10));
       // Um voto por conta e campanha.
