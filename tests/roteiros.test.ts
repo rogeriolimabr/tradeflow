@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro, planearLoteSupervisor, equipaDoLote } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -142,4 +142,21 @@ test('trava: pedir roteiro — só campo, precisa de empresa, notifica coordenad
   assert.deepEqual(pedirRoteiro({ ...q, funcao: 'cliente' }, us), { ok: false, status: 403, mensagem: 'Apenas utilizadores de campo podem pedir roteiro.' });
   assert.equal(pedirRoteiro({ ...q, empresa_id: '' }, us).ok, false);
   assert.deepEqual(pedirRoteiro(q, [{ id: 'c2', funcao: 'coordenador', empresa_id: 'e2' }]), { ok: false, status: 404, mensagem: 'Não foram encontrados coordenadores/admins para notificar.' });
+});
+
+test('lote por supervisor: equipa, domingo, criar só com lojas, atualizar mesmo vazio', () => {
+  const cs = [
+    { id: 's1', funcao: 'SUPERVISOR' }, { id: 'r1', funcao: 'REPOSITOR', supervisor_id: 's9' },
+    { id: 'p1', funcao: 'PROMOTOR' }, { id: 'p2', funcao: 'PROMOTOR' }, { id: 's2', funcao: 'SUPERVISOR' }, { id: 'g1', funcao: 'GESTOR' },
+  ];
+  assert.deepEqual(equipaDoLote('s1', cs).map((c) => c.id), ['s1', 'r1', 'p1', 'p2']);
+  assert.deepEqual(equipaDoLote('r1', cs), []);
+  assert.equal(planearLoteSupervisor('s1', 'DOM', cs, {}, []).ok, false);
+  assert.equal(planearLoteSupervisor('nao', 'SEG', cs, {}, []).ok, false);
+  const r = planearLoteSupervisor('s1', 'SEG', cs, { r1: ['a', 'b', 'a'], p1: [], s1: ['c'] }, [{ id: 'x1', colaborador_id: 'p1', dia_semana: 'SEG' }, { id: 'x2', colaborador_id: 'p2', dia_semana: 'TER' }]);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.deepEqual(r.operacoes.map((o) => `${o.tipo}:${o.colaborador_id}:${o.lojas_ids.length}`), ['criar:s1:1', 'criar:r1:2', 'atualizar:p1:0']);
+  const nova = r.operacoes[1];
+  assert.ok(nova && nova.tipo === 'criar' && nova.supervisor_id === 's9' && nova.status === 'PLANEADA' && nova.visitas_planeadas === 2);
 });
