@@ -44,17 +44,7 @@ Os agentes criam as branches a partir da `desenvolvimento` e fazem o merge nela.
 `desenvolvimento` não geram deploy. Ninguém faz push direto para a `main` (só a promoção).
 
 ## Feito
-- [x] T3 (substituída: a réplica mantém o armazenamento síncrono; ver T4) Interface assíncrona do armazenamento (`StoreAsync`) com adaptador `node:sqlite` — mesmo comportamento, testes iguais a passar.
-- [x] T4 (sessão principal) Adaptador Turso (`@tursodatabase/serverless`) com `TURSO_DB_URL`/`TURSO_DB_AUTH` (nomes já criados na Vercel, só em produção); filtros no SQL, sem cache de tabela inteira. Testes só com SQLite local.
-- [x] T1 (PR #1) Migrar `src/modulos/acesso/servidor/` para TypeScript estrito (sessoes, contas, senha, primeiro-acesso, usuario-publico). Zod em toda entrada.
-- [x] T2 (PR #3) Limitador de tentativas de login persistido na base (sai da memória; achado médio da auditoria).
-- [x] T5 (PR #2) Arquivos em Vercel Blob (adaptador ao lado do disco local).
-- [x] T6 (PR #4) Fuso horário configurável da operação (corrige `formatarDataHora`, que usa o fuso do aparelho). Valores em Kz.
-- [x] T9a (PR #6, inventário parcial: 40 de 284 entidades medidas; resto na T9a2) App TradeFlow, appId 6a8e1571ff7707553d5d1667 Resultado em docs/paridade/tradeflow.md.
-- [x] T9a2 (PR #7; funções e workflows ficam na T9a3) Completar docs/paridade/tradeflow.md (SÓ LEITURA no Base44, appId 6a8e1571ff7707553d5d1667): medir o uso das 244 entidades listadas no fim do ficheiro (query_entities, sort -updated_date, limit 1, fields ["updated_date"]), cruzar páginas e funções (base44/functions, 432) com as entidades usadas, e acrescentar tarefas de réplica para as páginas usadas que faltem.
-- [x] T10 (PR #8) Réplica TradeFlow: Vendas diárias (a página grava em VendaCampo via registrarVendaCampoSeguro). Base44: src/pages/VendasDiario.jsx. Recurso `vendas` no módulo Campo; travas e testes em tests/vendas.test.ts. Fora desta tarefa (ficam por fazer): ServicoAtivo/contrato por empresa, escolha de loja atribuída, ação derivada, pontos XP, metas e painel SalesDailyPanel (interface).
-- [x] T11 (PR #9; faltam fotos do produto/validade e o painel Vencimentos.jsx) Réplica TradeFlow: Vencimentos (entidade Vencimento, usada hoje). Base44: src/pages/Vencimentos.jsx e RegistroVencimentos.jsx. Recurso `vencimentos` no módulo Campo; testes em tests/vencimentos.test.ts.
-- [x] T12 (PR #10) Réplica TradeFlow: Reabastecimento (entidade Reabastecimento, usada hoje). Base44: não tem página própria; vive em src/components/campo/ReabastecimentoPanel.jsx (dentro do CheckDiario). Recurso `reabastecimentos` no módulo Campo; testes em tests/reabastecimentos.test.ts. Fora desta tarefa: pedido de aprovação da conquista ao supervisor (função criarPedidoConquistaEspaco, ApprovalRequest, 150/75 pontos), cadastro de produto faltante, rascunho local e fila offline, ecrã (interface).
+(As entradas antigas de Feito (T3–T12) estão em docs/agentes/arquivo/2026-12.md.)
 
 ## Fila
 ### Onda 1 — o dia a dia do campo e da gestão (entidades usadas hoje)
