@@ -173,3 +173,11 @@ test('arquivar rota: fica ARQUIVADA e inativa; arquivar de novo é recusado; his
   ]);
   assert.deepEqual(h.map((r) => r.id), ['3', '1']);
 });
+
+test('histórico de rotas: devolve no máximo as 100 mais recentes', () => {
+  const rotas = Array.from({ length: 120 }, (_, i) => ({ id: String(i), ativo: false, status: 'ARQUIVADA', criado_em: `2026-01-${String(1 + (i % 28)).padStart(2, '0')}T${String(i % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:00.${String(i).padStart(3, '0')}` }));
+  const h = historicoDeRotas(rotas);
+  assert.equal(h.length, 100);
+  const ordenado = [...rotas].sort((a, b) => b.criado_em.localeCompare(a.criado_em)).slice(0, 100).map((r) => r.id);
+  assert.deepEqual(h.map((r) => r.id), ordenado);
+});
