@@ -28,3 +28,9 @@ export function totaisDespesas(despesas: ReadonlyArray<Readonly<Record<string, u
     custo_real_total: despesas.reduce((s, d) => s + n(d['valor_realizado']), 0),
   };
 }
+
+/** Custo previsto de um membro da equipa (réplica de TabEquipa): custo/dia × dias (fim − início, no mínimo 1; sem as duas datas, 1 dia). */
+export function custoPrevistoMembro(custoDia: number, inicio: string, fim: string): number {
+  const dias = inicio && fim ? Math.max(1, Math.round((Date.parse(fim) - Date.parse(inicio)) / 86_400_000)) : 1;
+  return (Number.isFinite(custoDia) ? custoDia : 0) * dias;
+}

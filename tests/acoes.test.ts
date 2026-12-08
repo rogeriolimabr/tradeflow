@@ -128,3 +128,18 @@ test('trava: loja inativa ou de outra empresa é recusada na ação; entre duas 
     assert.equal(v.acao_id, nova.id);
   } finally { t.fechar(); }
 });
+
+test('trava: custo previsto do membro = custo/dia × dias (mín. 1), só do servidor; fim não antes do início', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal' });
+    const c = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const m = t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: a.id, colaborador_id: c.id, custo_dia: 5000, data_inicio: '2026-12-01', data_fim: '2026-12-04', custo_total_previsto: 1 });
+    assert.equal(m.funcao, 'PROMOTOR');
+    assert.equal(m.custo_total_previsto, 15000);
+    assert.equal(t.registros.atualizar(t.gestor1, 'equipa_acao', m.id, { data_fim: '2026-12-01' }).custo_total_previsto, 5000);
+    assert.equal(t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: a.id, colaborador_id: c.id, custo_dia: 700 }).custo_total_previsto, 700);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: a.id, colaborador_id: c.id, data_inicio: '2026-12-05', data_fim: '2026-12-01' })).detalhes.erros.data_fim);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: a.id, colaborador_id: c.id, custo_dia: 1.5 })).detalhes.erros.custo_dia);
+  } finally { t.fechar(); }
+});
