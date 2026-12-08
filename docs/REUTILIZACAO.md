@@ -100,3 +100,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Avaliações de supervisores e semanais (T36)
 - Dois recursos novos no módulo Organização sobre o motor existente; nota ponderada, semana fechada em Luanda e critérios por função são regras próprias copiadas das funções do Base44, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Evidência e validação de ocorrências (T13i)
+- Extensão do recurso `ocorrencias` sobre o motor existente; evidência por tipo e carimbo de validação são regras copiadas de Ocorrencias.jsx do Base44, nada externo a reutilizar. **Decisão:** sem dependência nova.

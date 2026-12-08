@@ -323,3 +323,32 @@ test('T13h: SLA configurável e responsável automático (supervisor da loja, se
     assert.ok(Math.abs(Date.parse(o2.prazo) - antes - 120 * 3600000) < 60000, 'regra inativa: SLA padrão da prioridade');
   } finally { t.fechar(); }
 });
+
+test('T13i: evidência exigida por tipo e validação do supervisor carimbada pelo servidor', async () => {
+  const { evidenciaExigida, evidenciaEmFalta } = await import('../src/modulos/campo/prazos.ts');
+  assert.deepEqual(evidenciaExigida('ATRASO'), ['DESCRICAO_ACAO']);
+  assert.deepEqual(evidenciaExigida('QUALQUER'), ['FOTO', 'DESCRICAO_ACAO'], 'tipo desconhecido: foto e descrição');
+  assert.deepEqual(Object.keys(evidenciaEmFalta('RUPTURA', {})), ['FOTO', 'DESCRICAO_ACAO', 'STOCK_ATUALIZADO', 'QUANTIDADE']);
+  assert.deepEqual(evidenciaEmFalta('RUPTURA', { foto: 'x', descricao: 'y', stock: 0, quantidade: 0 }), {}, 'zero conta como preenchido');
+  const t = cenario();
+  try {
+    const ruptura = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Ruptura', tipo: 'RUPTURA' });
+    // Sem os 4 itens da ruptura a evidência é recusada.
+    assert.throws(() => t.r.atualizar(t.promotor1, 'ocorrencias', ruptura.id, { status: 'EVIDENCIA_ENVIADA', evidencia_descricao: 'Repus' }));
+    assert.throws(() => t.r.atualizar(t.promotor1, 'ocorrencias', ruptura.id, { status: 'EVIDENCIA_ENVIADA', evidencia: "https://exemplo.ao/foto.jpg", evidencia_descricao: 'Repus', evidencia_stock: 10 }), 'falta a quantidade');
+    const ok = t.r.atualizar(t.promotor1, 'ocorrencias', ruptura.id, { status: 'EVIDENCIA_ENVIADA', evidencia: "https://exemplo.ao/foto.jpg", evidencia_descricao: 'Repus', evidencia_stock: 10, evidencia_quantidade: 24 });
+    assert.equal(ok.status, 'EVIDENCIA_ENVIADA');
+    // Atraso só pede a descrição.
+    const atraso = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Atraso', tipo: 'ATRASO' });
+    assert.equal(t.r.atualizar(t.promotor1, 'ocorrencias', atraso.id, { status: 'EVIDENCIA_ENVIADA', evidencia_descricao: 'Trânsito' }).status, 'EVIDENCIA_ENVIADA');
+    // O promotor não valida; pedir correção exige o comentário do supervisor.
+    assert.throws(() => t.r.atualizar(t.promotor1, 'ocorrencias', ruptura.id, { status: 'ENCERRADA' }));
+    assert.throws(() => t.r.atualizar(t.supervisor, 'ocorrencias', ruptura.id, { status: 'CORRECAO_SOLICITADA' }));
+    const c = t.r.atualizar(t.supervisor, 'ocorrencias', ruptura.id, { status: 'CORRECAO_SOLICITADA', comentario_gestor: 'Foto desfocada' });
+    assert.equal(c.validada_por ?? null, null, 'pedir correção não valida');
+    // Encerrar carimba quem e quando, a partir da sessão (valores enviados são ignorados).
+    const e = t.r.atualizar(t.supervisor, 'ocorrencias', atraso.id, { status: 'ENCERRADA', validada_por: 'outro', validada_em: '2020-01-01T00:00:00Z' });
+    assert.equal(e.validada_por, t.supervisor.id);
+    assert.ok(e.validada_em && e.validada_em > '2026');
+  } finally { t.fechar(); }
+});

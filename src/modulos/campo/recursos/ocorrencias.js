@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { TIPO_OCORRENCIA, PRIORIDADE, STATUS_OCORRENCIA, STATUS_DO_PROMOTOR, STATUS_FECHADOS } from '../opcoes.js';
 import { veEquipa } from '../regras.js';
-import { slaConfigurado, statusPrazo, responsavelAutomatico } from '../prazos.ts';
+import { slaConfigurado, statusPrazo, responsavelAutomatico, evidenciaEmFalta } from '../prazos.ts';
 
 /** Problemas encontrados nas lojas, com responsável, prazo, evidência e validação do supervisor. */
 export const ocorrencias = definirRecurso({
@@ -35,8 +35,12 @@ export const ocorrencias = definirRecurso({
     { nome: 'origem', rotulo: 'Origem', tipo: 'enum', opcoes: [{ valor: 'CAMPO', rotulo: 'Campo', cor: 'azul' }, { valor: 'SISTEMA', rotulo: 'Automática', cor: 'cinza' }], somenteLeitura: true, filtro: true, secao: 'Origem' },
     { nome: 'evidencia', rotulo: 'Evidência da resolução', tipo: 'imagem', secao: 'Resolução' },
     { nome: 'evidencia_descricao', rotulo: 'O que foi feito', tipo: 'textoLongo', secao: 'Resolução' },
+    { nome: 'evidencia_stock', rotulo: 'Stock atualizado', tipo: 'inteiro', min: 0, secao: 'Resolução' },
+    { nome: 'evidencia_quantidade', rotulo: 'Quantidade tratada', tipo: 'inteiro', min: 0, secao: 'Resolução' },
     { nome: 'comentario_gestor', rotulo: 'Comentário do supervisor', tipo: 'textoLongo', secao: 'Resolução' },
     { nome: 'concluida_em', rotulo: 'Encerrada em', tipo: 'dataHora', somenteLeitura: true, secao: 'Resolução' },
+    { nome: 'validada_por', rotulo: 'Validada por', tipo: 'texto', max: 64, somenteLeitura: true, secao: 'Resolução' },
+    { nome: 'validada_em', rotulo: 'Validada em', tipo: 'dataHora', somenteLeitura: true, secao: 'Resolução' },
     { nome: 'duplicado_de', rotulo: 'Duplicada de', tipo: 'ref', ref: 'ocorrencias', somenteLeitura: true, secao: 'Resolução' },
     { nome: 'client_id', rotulo: 'Identificador do envio', tipo: 'texto', max: 64, oculto: true },
   ],
@@ -44,7 +48,15 @@ export const ocorrencias = definirRecurso({
   // O promotor vê o que reportou e o que lhe foi atribuído; supervisor, gestor e cliente veem tudo.
   escopo: (r, { usuario, pode }) => veEquipa(pode) || (!!usuario.colaborador_id && [r.colaborador_id, r.responsavel_id].includes(usuario.colaborador_id)),
   validar(r) {
-    if (r.status === 'EVIDENCIA_ENVIADA' && vazio(r.evidencia) && vazio(r.evidencia_descricao)) return { evidencia: 'Junte a foto ou descreva o que foi feito.' };
+    if (['EVIDENCIA_ENVIADA', 'EM_VALIDACAO'].includes(String(r.status))) {
+      // Evidência exigida pelo tipo (foto, descrição, stock atualizado, quantidade), como no Base44.
+      const falta = evidenciaEmFalta(r.tipo, { foto: r.evidencia, descricao: r.evidencia_descricao, stock: r.evidencia_stock, quantidade: r.evidencia_quantidade });
+      const campos = { FOTO: 'evidencia', DESCRICAO_ACAO: 'evidencia_descricao', STOCK_ATUALIZADO: 'evidencia_stock', QUANTIDADE: 'evidencia_quantidade' };
+      const erros = {};
+      for (const [item, msg] of Object.entries(falta)) erros[campos[item]] = msg;
+      if (Object.keys(erros).length) return erros;
+    }
+    if (r.status === 'CORRECAO_SOLICITADA' && vazio(r.comentario_gestor)) return { comentario_gestor: 'Diga que correção é necessária.' };
     if (r.status === 'ATRIBUIDA' && vazio(r.responsavel_id)) return { responsavel_id: 'Escolha o responsável.' };
     return {};
   },
@@ -64,6 +76,8 @@ export const ocorrencias = definirRecurso({
         if (!veEquipa(pode) || vazio(final.status)) { valores.status = 'ABERTA'; final.status = 'ABERTA'; }
       }
       // Prazo e responsável: o promotor não os escolhe nem os muda; sem prazo, o servidor aplica o SLA da prioridade.
+      // Validação: quem validou e quando vêm da sessão; ninguém os escolhe.
+      if (!atual || !('status' in valores) || valores.status !== 'ENCERRADA') { delete valores.validada_por; delete valores.validada_em; }
       if (!veEquipa(pode)) {
         if (atual && 'prazo' in valores && valores.prazo !== atual.prazo) erros.prazo = 'Só o supervisor muda o prazo.';
         if (atual && 'responsavel_id' in valores && valores.responsavel_id !== atual.responsavel_id) erros.responsavel_id = 'Só o supervisor atribui o responsável.';
@@ -89,7 +103,7 @@ export const ocorrencias = definirRecurso({
       if (atual && 'status' in valores && atual.status !== valores.status) {
         if (!veEquipa(pode) && !STATUS_DO_PROMOTOR.includes(valores.status)) erros.status = 'Só o supervisor atribui, valida ou encerra.';
         if (atual && STATUS_FECHADOS.includes(atual.status) && !veEquipa(pode)) erros.status = 'Ocorrência fechada.';
-        if (valores.status === 'ENCERRADA') valores.concluida_em = new Date().toISOString();
+        if (valores.status === 'ENCERRADA') { valores.concluida_em = new Date().toISOString(); valores.validada_por = usuario.id; valores.validada_em = valores.concluida_em; }
         if (valores.status === 'DUPLICADA') erros.status = 'Duplicadas são marcadas pelo sistema.';
       }
       if (valores.status === 'ATRIBUIDA' || (!atual && !vazio(final.responsavel_id) && (final.status ?? 'ABERTA') === 'ABERTA')) {

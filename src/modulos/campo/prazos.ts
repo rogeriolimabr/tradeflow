@@ -81,3 +81,31 @@ export function responsavelAutomatico(
   };
   return ativo(loja?.supervisor_id) ?? ativo(reportou?.supervisor_id);
 }
+
+/** Evidência exigida para enviar a resolução, por tipo de ocorrência (regra EVIDENCIA_POR_TIPO do Base44, Ocorrencias.jsx). */
+export type ItemEvidencia = 'FOTO' | 'DESCRICAO_ACAO' | 'STOCK_ATUALIZADO' | 'QUANTIDADE';
+const EVIDENCIA_POR_TIPO: Record<string, ItemEvidencia[]> = {
+  RUPTURA: ['FOTO', 'DESCRICAO_ACAO', 'STOCK_ATUALIZADO', 'QUANTIDADE'],
+  STOCK: ['FOTO', 'STOCK_ATUALIZADO', 'DESCRICAO_ACAO'],
+  VALIDADE: ['FOTO', 'QUANTIDADE', 'DESCRICAO_ACAO'],
+  PRECO: ['FOTO', 'DESCRICAO_ACAO'],
+  MATERIAL_POP: ['FOTO', 'DESCRICAO_ACAO'],
+  PROBLEMA_LOJA: ['FOTO', 'DESCRICAO_ACAO'],
+  ATRASO: ['DESCRICAO_ACAO'],
+  OUTRO: ['DESCRICAO_ACAO'],
+};
+export function evidenciaExigida(tipo: unknown): ItemEvidencia[] { // tipo-unknown: tipo vindo do registo gravado, validado a seguir
+  return EVIDENCIA_POR_TIPO[String(tipo)] ?? ['FOTO', 'DESCRICAO_ACAO'];
+}
+/** Itens de evidência que ainda faltam (texto vazio, ou número em falta). Mensagens como no Base44. */
+export function evidenciaEmFalta(tipo: unknown, ev: { foto?: unknown; descricao?: unknown; stock?: unknown; quantidade?: unknown }): Partial<Record<ItemEvidencia, string>> { // tipo-unknown: valor de formulário, só se testa se está vazio
+  const falta: Partial<Record<ItemEvidencia, string>> = {};
+  const vazio = (v: unknown) => v === null || v === undefined || String(v).trim() === ''; // tipo-unknown: valor de formulário, só se testa se está vazio
+  for (const item of evidenciaExigida(tipo)) {
+    if (item === 'FOTO' && vazio(ev.foto)) falta.FOTO = 'Foto obrigatória';
+    if (item === 'DESCRICAO_ACAO' && vazio(ev.descricao)) falta.DESCRICAO_ACAO = 'Descreva a ação realizada';
+    if (item === 'STOCK_ATUALIZADO' && vazio(ev.stock)) falta.STOCK_ATUALIZADO = 'Stock atualizado obrigatório';
+    if (item === 'QUANTIDADE' && vazio(ev.quantidade)) falta.QUANTIDADE = 'Quantidade obrigatória';
+  }
+  return falta;
+}
