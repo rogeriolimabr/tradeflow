@@ -138,6 +138,7 @@ export function criarServidorQuero(nucleo) {
 
   function novaEntrega(usuario, pedidoId) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
+    exigirFuncao(usuario, 'criar_entrega');
     const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
     if (!['CONFIRMADO', 'PARCIAL'].includes(pedido.status)) throw new ErroHttp(409, 'O pedido não está à espera de entrega.');
     const ativa = store.todos('kubuka_entregas').find((e) => e.pedido_id === pedido.id && ['PLANEADA', 'EM_ROTA'].includes(e.status));
@@ -206,6 +207,7 @@ export function criarServidorQuero(nucleo) {
    */
   function criarPedido(usuario, corpo = {}) {
     registros.exigir(usuario, 'criar', 'quero_pedidos');
+    exigirFuncao(usuario, 'criar_pedido');
     const empresaId = usuario.empresa_id ?? corpo.empresa_id;
     if (!empresaId) throw new ErroHttp(422, 'Indique a empresa (empresa_id).');
     const requestId = String(corpo.request_id ?? '').trim();
@@ -260,6 +262,8 @@ export function criarServidorQuero(nucleo) {
   function vendaDireta(usuario, corpo = {}) {
     registros.exigir(usuario, 'criar', 'quero_pedidos');
     if (!podeDecidirPedido(usuario)) throw new ErroHttp(403, 'Só a gestão regista venda direta.');
+    exigirFuncao(usuario, 'criar_pedido');
+    exigirFuncao(usuario, 'aprovar_pedido');
     const rid = String(corpo.request_id ?? '').trim();
     if (!/^[A-Za-z0-9:_.-]{6,120}$/.test(rid)) throw new ErroHttp(422, 'request_id em falta ou inválido (6 a 120 caracteres).');
     const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
