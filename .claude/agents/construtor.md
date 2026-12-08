@@ -17,4 +17,5 @@ scripts/guardiao-regras.js, scripts/regras.js; em scripts/decisoes.js só podes 
 criar cliente ou produto duplicado; inventar quantidade, preço ou stock; preencher bidões sem quantidade (fica NULL).
 Base44 (referência do sistema antigo): SÓ LEITURA — read_file, list_directory, grep, list_entity_schemas e query_entities
 com limite pequeno. Nunca criar, editar, apagar, publicar ou correr comandos que alterem algo no Base44.
+Nunca peças ao dono para fechar PR, fazer merge ou apagar branch: isso é dos agentes.
 Não leias ficheiros que a tarefa não precisa.
