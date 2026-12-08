@@ -119,3 +119,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Roteiro diário como recurso (T14d)
 - Regras copiadas de RoteiroDiario/gerarRoteirosDiariosFixos do Base44; nada externo a reutilizar. **Decisão:** construir sobre o núcleo (definirRecurso).
+
+## 08/12/2026 — Candidatura por vídeo/tag (T40d)
+- Regras copiadas de campanhasCandidatarVideo do Base44 (só leitura); nada externo a reutilizar (semana ISO é função pura de 6 linhas). **Decisão:** função pura testada, sem dependência.
