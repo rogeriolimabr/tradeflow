@@ -37,4 +37,4 @@ jobs:
           # desenvolvimento durante o verificar, por isso devolvê-lo à desenvolvimento é opcional: só é preciso
           # quando houve merge de uma correção feita direto na main, e se ela andou entretanto fica para a próxima.
           git push origin HEAD:refs/heads/main
-          git push origin HEAD:refs/heads/desenvolvimento || echo "desenvolvimento andou durante o verificar; o merge da main entra na próxima promoção
+          git push origin HEAD:refs/heads/desenvolvimento || echo "desenvolvimento andou durante o verificar; o merge da main entra na próxima promoção"
