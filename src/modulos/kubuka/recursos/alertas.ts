@@ -31,7 +31,7 @@ export const kubukaAlertas = definirRecurso({
   distribuicoes: [{ titulo: 'Alertas por estado', campo: 'status' }],
   pendencias: [{ chave: 'abertos', rotulo: 'Alertas abertos', teste: (r) => ABERTOS.includes(String(r.status)) }],
   regras: {
-    antesDeGravar({ atual, final, valores, erros, servicos }) {
+    antesDeGravar({ atual, final, valores, erros, servicos, usuario }) {
       if (atual) {
         for (const k of ['tipo', 'entidade', 'entidade_id'] as const) {
           if (k in valores && (valores[k] ?? null) !== (atual[k] ?? null)) erros[k] = 'O alerta não muda de tipo nem de entidade.';
@@ -40,7 +40,8 @@ export const kubukaAlertas = definirRecurso({
       }
       valores.status = 'NOVO'; final.status = 'NOVO';
       for (const k of ['tratado_por', 'tratado_em']) { valores[k] = null; final[k] = null; }
-      if (final.entidade_id && servicos.store.todos('kubuka_alertas').some((a) => !a.arquivado && a.tipo === final.tipo && a.entidade_id === final.entidade_id && ABERTOS.includes(String(a.status)))) {
+      const empresa = final.empresa_id ?? usuario.empresa_id ?? null;
+      if (final.entidade_id && servicos.store.todos('kubuka_alertas').some((a) => a.empresa_id === empresa && !a.arquivado && a.tipo === final.tipo && a.entidade_id === final.entidade_id && ABERTOS.includes(String(a.status)))) {
         erros.entidade_id = 'Já existe um alerta aberto deste tipo para esta entidade.';
       }
     },

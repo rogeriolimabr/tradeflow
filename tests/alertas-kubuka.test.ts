@@ -32,3 +32,12 @@ test('trava: ler, tratar e resolver carimbam quem tratou; tipo e entidade não m
     assert.equal(erroDe(() => t.registros.arquivar(t.admin, 'kubuka_alertas', a.id)).status, 422);
   } finally { t.fechar(); }
 });
+
+test('trava: o alerta aberto de outra empresa não bloqueia nem se revela', () => {
+  const t = ambiente();
+  try {
+    t.registros.criar(t.gestor1, 'kubuka_alertas', dados);
+    const gestor2 = { id: 'u-g2', nome: 'Gestor 2', papel: 'gestor', ativo: true, empresa_id: t.emp2.id };
+    assert.equal(t.registros.criar(gestor2, 'kubuka_alertas', dados).status, 'NOVO');
+  } finally { t.fechar(); }
+});
