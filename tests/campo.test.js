@@ -280,3 +280,46 @@ test('T13g: prazo da ocorrência pelo SLA da prioridade, estado do prazo só do 
     assert.equal(f.status_prazo, null);
   } finally { t.fechar(); }
 });
+
+test('T13h: SLA configurável e responsável automático (supervisor da loja, senão o do promotor)', async () => {
+  const { slaConfigurado, responsavelAutomatico } = await import('../src/modulos/campo/prazos.ts');
+  const cfg = [
+    { entidade: 'OCORRENCIA', categoria: 'VALIDADE', sla_horas: 10, ativo: 1, empresa_id: 'E' },
+    { entidade: 'OCORRENCIA', prioridade: 'MEDIA', sla_horas: 30, ativo: 1, empresa_id: 'E' },
+    { entidade: 'OCORRENCIA', prioridade: 'CRITICA', sla_horas: 99, ativo: 1, empresa_id: 'E' },
+    { entidade: 'OCORRENCIA', prioridade: 'BAIXA', sla_horas: 5, ativo: 0, empresa_id: 'E' },
+    { entidade: 'OCORRENCIA', prioridade: 'ALTA', sla_horas: 7, ativo: 1, empresa_id: 'OUTRA' },
+  ];
+  const q = (tipo, prioridade) => slaConfigurado(cfg, { entidade: 'OCORRENCIA', empresaId: 'E', tipo, prioridade });
+  assert.equal(q('VALIDADE', 'MEDIA'), 10, 'regra por tipo vale mais do que por prioridade');
+  assert.equal(q('RUPTURA', 'MEDIA'), 30, 'sem regra do tipo, vale a da prioridade');
+  assert.equal(q('RUPTURA', 'CRITICA'), 4, 'crítica nunca passa de 4 h');
+  assert.equal(q('RUPTURA', 'BAIXA'), 168, 'regra inativa é ignorada');
+  assert.equal(q('RUPTURA', 'ALTA'), 48, 'regra de outra empresa é ignorada');
+  const col = [{ id: 'S1', status: 'ATIVO' }, { id: 'S2', status: 'INATIVO' }, { id: 'S3', status: 'ATIVO', arquivado: 1 }, { id: 'S4', status: 'ATIVO' }];
+  assert.equal(responsavelAutomatico({ supervisor_id: 'S1' }, { supervisor_id: 'S4' }, col), 'S1');
+  assert.equal(responsavelAutomatico({ supervisor_id: 'S2' }, { supervisor_id: 'S4' }, col), 'S4', 'supervisor inativo passa à frente');
+  assert.equal(responsavelAutomatico({ supervisor_id: 'S3' }, null, col), null, 'arquivado nunca é responsável');
+  assert.equal(responsavelAutomatico(null, null, col), null);
+
+  const t = cenario();
+  try {
+    const sup = t.r.criar(t.gestor1, 'colaboradores', { nome: 'Sofia Supervisora', funcao: 'SUPERVISOR' });
+    const lojaS = t.r.criar(t.gestor1, 'lojas', { nome: 'Kero Viana', supervisor_id: sup.id });
+    const regra = t.r.criar(t.gestor1, 'sla_config', { entidade: 'OCORRENCIA', categoria: 'RUPTURA', sla_horas: 2 });
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'sla_config', { entidade: 'OCORRENCIA', categoria: 'RUPTURA', sla_horas: 3 })).status, 422, 'regra repetida');
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'sla_config', { entidade: 'OCORRENCIA', sla_horas: 3 })).status, 422, 'sem tipo nem prioridade');
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'sla_config', { entidade: 'OCORRENCIA', prioridade: 'ALTA', sla_horas: 0 })).status, 422, 'horas ≥ 1');
+    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'sla_config', { entidade: 'OCORRENCIA', prioridade: 'ALTA', sla_horas: 5 })).status >= 400, 'promotor não configura SLA');
+    const antes = Date.now();
+    const o = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Ruptura', tipo: 'RUPTURA', prioridade: 'MEDIA', loja_id: lojaS.id, responsavel_id: t.p2.id });
+    assert.equal(o.responsavel_id, sup.id, 'o promotor não escolhe o responsável: vem do supervisor da loja');
+    assert.equal(o.status, 'ATRIBUIDA');
+    assert.ok(Math.abs(Date.parse(o.prazo) - antes - 2 * 3600000) < 60000, 'prazo pela regra de 2 h do tipo');
+    t.r.atualizar(t.gestor1, 'sla_config', regra.id, { ativo: false });
+    const o2 = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Ruptura 2', tipo: 'RUPTURA', prioridade: 'MEDIA', loja_id: t.loja.id });
+    assert.ok(!o2.responsavel_id, 'loja sem supervisor e promotor sem chefe: fica por atribuir');
+    assert.equal(o2.status, 'ABERTA');
+    assert.ok(Math.abs(Date.parse(o2.prazo) - antes - 120 * 3600000) < 60000, 'regra inativa: SLA padrão da prioridade');
+  } finally { t.fechar(); }
+});

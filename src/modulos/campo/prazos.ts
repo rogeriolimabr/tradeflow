@@ -36,3 +36,48 @@ export function statusPrazo(prazoIso: string | null | undefined, agora: Date): S
   if (p < agora.getTime()) return 'VENCIDO';
   return p <= agora.getTime() + 24 * HORA_MS ? 'PROXIMO_VENCIMENTO' : 'NO_PRAZO';
 }
+
+/** Linha da tabela de SLA configurável (SlaConfig do Base44). `categoria` = tipo da ocorrência. */
+export interface SlaConfigLinha {
+  entidade?: string | null;
+  categoria?: string | null;
+  prioridade?: string | null;
+  sla_horas?: number | null;
+  ativo?: boolean | number | null;
+  arquivado?: boolean | number | null;
+  empresa_id?: string | null;
+}
+
+/**
+ * SLA em horas: configuração ativa da empresa (por tipo, senão por prioridade) > padrão da prioridade.
+ * Crítica nunca passa de 4 h (regra aprovada a 14/10/2026). Nota: o Base44 tinha um defeito (24 h por omissão
+ * fazia `alta || 48` nunca valer 48); aqui, sem configuração, valem os padrões da prioridade.
+ */
+export function slaConfigurado(
+  configs: readonly SlaConfigLinha[],
+  { entidade, empresaId, tipo, prioridade }: { entidade: string; empresaId?: string | null; tipo?: string | null; prioridade?: string | null },
+): number {
+  const ativas = configs.filter((c) => c.entidade === entidade && c.ativo && !c.arquivado && (!empresaId || c.empresa_id === empresaId) && Number(c.sla_horas) > 0);
+  const cfg = ativas.find((c) => c.categoria && c.categoria === tipo) ?? ativas.find((c) => !c.categoria && c.prioridade && c.prioridade === prioridade);
+  const horas = cfg ? Number(cfg.sla_horas) : slaHoras(prioridade);
+  return prioridade === 'CRITICA' ? Math.min(horas, 4) : horas;
+}
+
+export interface PessoaLinha { id: string; status?: string | null; supervisor_id?: string | null; arquivado?: boolean | number | null }
+
+/**
+ * Responsável automático (Base44: atribuirResponsavelPrazo): supervisor da loja; senão o supervisor direto de
+ * quem reportou. Só conta colaborador ativo e não arquivado; sem ninguém → null (fica por atribuir).
+ */
+export function responsavelAutomatico(
+  loja: { supervisor_id?: string | null } | null | undefined,
+  reportou: { supervisor_id?: string | null } | null | undefined,
+  colaboradores: readonly PessoaLinha[],
+): string | null {
+  const ativo = (id: string | null | undefined): string | null => {
+    if (!id) return null;
+    const c = colaboradores.find((x) => x.id === id);
+    return c && !c.arquivado && (c.status ?? 'ATIVO') === 'ATIVO' ? c.id : null;
+  };
+  return ativo(loja?.supervisor_id) ?? ativo(reportou?.supervisor_id);
+}
