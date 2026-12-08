@@ -449,3 +449,21 @@ test('loja não listada: pedido de cadastro entra na fila sem loja e não se atr
     assert.equal(t.r.atualizar(t.supervisor, 'atribuicoes_confirmar', a.id, { acao_tomada: 'MANTER_SEM_ATRIBUICAO' }).status, 'CONFIRMADA');
   } finally { t.fechar(); }
 });
+
+test('roteiros diários: só a gestão grava; total e estado calculados no servidor', () => {
+  const t = cenario();
+  try {
+    const l2 = t.r.criar(t.gestor1, 'lojas', { nome: 'Kero Viana' });
+    const base = { colaborador_id: t.p1.id, data: '2026-12-09', lojas_ids: JSON.stringify([t.loja.id, l2.id, t.loja.id]) };
+    const rd = t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, total_lojas: 99, status: 'concluido' });
+    assert.equal(rd.total_lojas, 2, 'sem repetir; total do servidor');
+    assert.equal(rd.status, 'pendente');
+    assert.equal(t.r.atualizar(t.gestor1, 'roteiros_diarios', rd.id, { lojas_visitadas: 1 }).status, 'em_andamento');
+    assert.equal(t.r.atualizar(t.gestor1, 'roteiros_diarios', rd.id, { lojas_visitadas: 5 }).status, 'concluido');
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', base)).status, 422, 'um por colaborador e dia');
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, data: '2026-12-10', lojas_ids: 'lixo' })).status, 422);
+    assert.equal(t.r.listar(t.promotor1, 'roteiros_diarios', {}).itens.length, 1);
+    assert.equal(t.r.listar(t.promotor2, 'roteiros_diarios', {}).itens.length, 0, 'só o seu');
+    assert.equal(erroDe(() => t.r.criar(t.promotor1, 'roteiros_diarios', { ...base, data: '2026-12-11' })).status, 403);
+  } finally { t.fechar(); }
+});
