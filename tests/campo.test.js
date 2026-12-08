@@ -386,3 +386,49 @@ test('check diário: escolha_manual só do servidor (loja nunca visitada antes)'
     assert.equal(t.r.criar(t.promotor2, 'checks_diarios', { visita_id: v3.id }).escolha_manual, true, 'outra pessoa: histórico é por pessoa');
   } finally { t.fechar(); }
 });
+
+test('atribuições a confirmar: nasce da ficha fora do histórico e a equipa decide uma só vez', () => {
+  const t = cenario();
+  try {
+    const v1 = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const c1 = t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v1.id });
+    const fila = t.r.listar(t.supervisor, 'atribuicoes_confirmar', {}).itens;
+    assert.equal(fila.length, 1, 'ficha fora do histórico entra na fila');
+    const a = fila[0];
+    assert.equal(a.status, 'PENDENTE');
+    assert.equal(a.registro_id, c1.id);
+    assert.equal(a.loja_nome, 'Kero Talatona');
+    assert.equal(a.colaborador_id, t.p1.id);
+    // Promotor lê a sua mas não decide nem cria; outro promotor não a vê.
+    assert.equal(t.r.listar(t.promotor1, 'atribuicoes_confirmar', {}).itens.length, 1);
+    assert.equal(t.r.listar(t.promotor2, 'atribuicoes_confirmar', {}).itens.length, 0);
+    assert.equal(erroDe(() => t.r.atualizar(t.promotor1, 'atribuicoes_confirmar', a.id, { acao_tomada: 'ATRIBUIR_LOJA_PESSOA' })).status, 403);
+    assert.equal(erroDe(() => t.r.criar(t.promotor1, 'atribuicoes_confirmar', { colaborador_id: t.p1.id, registro_id: 'x' })).status, 403);
+    // Segunda visita (já há histórico): não entra na fila.
+    t.r.atualizar(t.promotor1, 'visitas', v1.id, { checkout_em: new Date(Date.now() + 30 * 60000).toISOString() });
+    const v2 = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v2.id });
+    assert.equal(t.r.listar(t.supervisor, 'atribuicoes_confirmar', {}).itens.length, 1);
+    // Decisão: estado, quem e quando só do servidor; os campos de origem não mudam.
+    const d = t.r.atualizar(t.supervisor, 'atribuicoes_confirmar', a.id, { acao_tomada: 'ATRIBUIR_LOJA_PESSOA', status: 'PENDENTE', confirmado_por: 'outro', loja_nome: 'Outra' });
+    assert.equal(d.status, 'CONFIRMADA');
+    assert.equal(d.confirmado_por, t.supervisor.id);
+    assert.ok(d.confirmado_em);
+    assert.equal(d.loja_nome, 'Kero Talatona');
+    assert.equal(t.r.obter(t.gestor1, 'lojas', t.loja.id).promotor_id, t.p1.id, 'atribuir liga a loja à pessoa');
+    // Decisão única.
+    assert.equal(erroDe(() => t.r.atualizar(t.supervisor, 'atribuicoes_confirmar', a.id, { acao_tomada: 'CORRIGIR_REGISTO' })).status, 422);
+  } finally { t.fechar(); }
+});
+
+test('atribuições a confirmar: corrigir marca CORRIGIDA e não mexe na loja', () => {
+  const t = cenario();
+  try {
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v.id });
+    const a = t.r.listar(t.supervisor, 'atribuicoes_confirmar', {}).itens[0];
+    const d = t.r.atualizar(t.supervisor, 'atribuicoes_confirmar', a.id, { acao_tomada: 'CORRIGIR_REGISTO', nota: 'Loja errada' });
+    assert.equal(d.status, 'CORRIGIDA');
+    assert.equal(t.r.obter(t.gestor1, 'lojas', t.loja.id).promotor_id ?? null, null);
+  } finally { t.fechar(); }
+});
