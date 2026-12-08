@@ -1,7 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { lerLojasDoDia } from './roteiros-diarios.ts';
-import { calcularRoi, totaisDespesas, validarAcao } from '../acoes.ts';
+import { calcularRoi, lerKpis, totaisDespesas, validarAcao } from '../acoes.ts';
 
 /**
  * Ações de campo (réplica de Acao do Base44): campanha com período, estado, orçamento e ROI.
@@ -24,6 +24,7 @@ export const acoes = definirRecurso({
     { nome: 'data_fim', rotulo: 'Fim', tipo: 'data', lista: true },
     { nome: 'responsavel_id', rotulo: 'Responsável', tipo: 'ref', ref: 'colaboradores', filtro: true },
     { nome: 'lojas_ids', rotulo: 'Lojas da ação', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de lojas ativas da empresa abrangidas pela ação.' },
+    { nome: 'kpis', rotulo: 'KPIs', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de indicadores: nome, meta, atual e unidade (até 30).' },
     { nome: 'objetivo', rotulo: 'Objetivo', tipo: 'texto', max: 1000 },
     { nome: 'resultados_esperados', rotulo: 'Resultados esperados', tipo: 'texto', max: 1000 },
     { nome: 'orcamento_total', rotulo: 'Orçamento (Kz)', tipo: 'inteiro', min: 0, padrao: 0, lista: true, somenteLeitura: true, ajuda: 'Calculado: soma do valor planeado das despesas.' },
@@ -50,6 +51,12 @@ export const acoes = definirRecurso({
           }
           valores.lojas_ids = JSON.stringify(lojas); final.lojas_ids = valores.lojas_ids;
         }
+      }
+      // KPIs: lista validada (nome obrigatório, meta e atual ≥ 0), guardada normalizada.
+      if (!atual || 'kpis' in valores) {
+        const r = lerKpis(final.kpis);
+        if ('erro' in r) erros.kpis = r.erro;
+        else { valores.kpis = JSON.stringify(r.kpis); final.kpis = valores.kpis; }
       }
       // Orçamento e custo real vêm só das despesas (o Base44 não os aceita do formulário).
       const t = atual ? totaisDespesas(servicos.store.todos('despesas_acao').filter((d) => d.acao_id === atual.id && !d.arquivado)) : { orcamento_total: 0, custo_real_total: 0 };

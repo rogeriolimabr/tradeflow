@@ -1,3 +1,4 @@
+import { z } from 'zod';
 // Ações de campo (réplica de Acao do Base44): regras puras.
 export const STATUS_ACAO = ['rascunho', 'planeamento', 'ativa', 'concluida', 'cancelada'] as const;
 
@@ -40,4 +41,24 @@ export function custoTotalMaterial(qtdNecessaria: number, custoUnitario: number)
   const q = Number.isFinite(qtdNecessaria) ? qtdNecessaria : 0;
   const c = Number.isFinite(custoUnitario) ? custoUnitario : 0;
   return q * c;
+}
+
+const numeroKpi = z.coerce.number({ message: 'Meta e atual do KPI têm de ser números ≥ 0.' }).finite('Meta e atual do KPI têm de ser números ≥ 0.').min(0, 'Meta e atual do KPI têm de ser números ≥ 0.');
+const esquemaKpi = z.object({
+  nome: z.string({ message: 'Cada KPI precisa de nome.' }).trim().min(1, 'Cada KPI precisa de nome.').max(100, 'Nome de KPI demasiado longo (máx. 100).'),
+  meta: numeroKpi.default(0),
+  atual: numeroKpi.default(0),
+  unidade: z.string().trim().max(20, 'Unidade de KPI demasiado longa (máx. 20).').default('').transform((u) => u || 'unid.'),
+});
+const esquemaKpis = z.array(esquemaKpi, { message: 'Lista de KPIs inválida.' }).max(30, 'No máximo 30 KPIs por ação.');
+
+export type KpiAcao = z.infer<typeof esquemaKpi>;
+
+/** KPIs da ação (réplica de Acao.kpis / aba KPIs): até 30; nome obrigatório (≤ 100), meta e atual números ≥ 0, unidade ≤ 20 (omissão «unid.»). Zod (D14). */
+// tipo-unknown: texto JSON vindo do pedido, validado com Zod
+export function lerKpis(texto: unknown): { kpis: KpiAcao[] } | { erro: string } {
+  let bruto: unknown; // tipo-unknown: JSON ainda não validado
+  try { bruto = JSON.parse(String(texto ?? '[]')); } catch { return { erro: 'Lista de KPIs inválida.' }; }
+  const r = esquemaKpis.safeParse(bruto);
+  return r.success ? { kpis: r.data } : { erro: r.error.issues[0]?.message ?? 'Lista de KPIs inválida.' };
 }
