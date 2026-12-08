@@ -81,9 +81,21 @@ export const autorizacoesCheckin = definirRecurso({
       executar: ({ registro, usuario, servicos, pode, falhar }) => {
         if (!veEquipa(pode)) falhar(403, 'Sem permissão para autorizar check-in.');
         if (registro.status !== 'PENDENTE') falhar(409, 'Este pedido já foi decidido.');
-        return servicos.registros.atualizar(usuario, 'autorizacoes_checkin', String(registro.id), {}, { porServico: true, definir: {
-          status: 'APROVADO', decidido_por_id: usuario.id, decidido_por_nome: usuario.nome, decidido_em: new Date().toISOString(), motivo_decisao: null,
+        const agora = new Date().toISOString();
+        const r = servicos.registros.atualizar(usuario, 'autorizacoes_checkin', String(registro.id), {}, { porServico: true, definir: {
+          status: 'APROVADO', decidido_por_id: usuario.id, decidido_por_nome: usuario.nome, decidido_em: agora, motivo_decisao: null,
         } });
+        // Saída antecipada aprovada: fecha a presença em causa (presencaAcao do Base44), se ainda estiver aberta e for da mesma pessoa.
+        if (registro.tipo === 'SAIDA_ANTECIPADA' && !vazio(registro.visita_id)) {
+          const v = servicos.store.todos('presencas_acao').find((p) => !p.arquivado && p.empresa_id === usuario.empresa_id && p.id === registro.visita_id);
+          if (v && v.status === 'CHECKIN' && v.colaborador_id === registro.colaborador_id) {
+            servicos.registros.atualizar(usuario, 'presencas_acao', String(v.id), {}, { porServico: true, definir: {
+              status: 'SAIDA_ANTECIPADA', saida_antecipada: true, checkout_em: agora, motivo_saida: registro.motivo ?? null,
+              autorizado_por_id: usuario.id, autorizado_por_nome: usuario.nome, autorizado_em: agora,
+            } });
+          }
+        }
+        return r;
       } },
     { chave: 'recusar', rotulo: 'Recusar', icone: 'acao', permissao: 'editar', tom: 'perigo', visivel: (r) => r.status === 'PENDENTE',
       executar: ({ registro, usuario, servicos, pode, falhar }) => {

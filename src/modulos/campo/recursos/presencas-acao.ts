@@ -1,0 +1,136 @@
+import type { DefAcao, Valor } from '../../../nucleo/tipos.ts';
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
+import { erroForcarFecho, erroHoraCheckout, erroMotivoSaida, estadoCheckout } from '../presenca-acao.ts';
+
+const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído', 'verde'), op('SAIU_SEM_CONCLUIR', 'Saiu sem concluir', 'amarelo'), op('INCOMPLETO', 'Incompleto', 'vermelho'), op('SAIDA_ANTECIPADA', 'Saída antecipada', 'roxo')];
+// Só o servidor mexe nestes campos.
+const SO_SERVIDOR = ['acao_nome', 'colaborador_nome', 'status', 'checkin_em', 'checkout_em', 'checkout_com_pendencias', 'saida_antecipada',
+  'autorizado_por_id', 'autorizado_por_nome', 'autorizado_em', 'forcado_por_id', 'forcado_por_nome', 'forcado_em'];
+// Depois do check-in só estes campos se escrevem (para as ações usarem), e só enquanto a visita está aberta.
+const EDITAVEIS = ['motivo_saida', 'pendencias_checkout', 'justificativa_fecho', 'checkout_lat', 'checkout_lng', 'request_id_checkout'];
+
+/** Check-out normal ou «sair mesmo assim» (com pendências): nunca bloqueado por hora, passos ou foto (decisão do dono, 27/11 e 03/12/2026). */
+function fecharVisita(chave: string, rotulo: string, comPendencias: boolean): DefAcao {
+  return {
+    chave, rotulo, icone: 'acao', permissao: 'editar', visivel: (r) => r.status === 'CHECKIN',
+    executar: ({ registro, usuario, servicos, falhar }) => {
+      if (registro.status !== 'CHECKIN') falhar(409, 'A visita já está fechada.');
+      const agora = new Date().toISOString();
+      const erro = erroHoraCheckout(String(registro.checkin_em ?? ''), agora);
+      if (erro) falhar(409, erro);
+      return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
+        status: estadoCheckout({ forcar: false, comPendencias }), checkout_em: agora, checkout_com_pendencias: comPendencias,
+      } });
+    },
+  };
+}
+
+/**
+ * Presença por ação (réplica de RegistroPresencaAcao / presencaAcao do Base44): uma por ação, pessoa e dia; só quem tem vínculo ATIVO
+ * à ação faz check-in; hora, estado e nomes vêm do servidor. O check-out nunca é bloqueado: concluído, «sair mesmo assim» com
+ * pendências (SAIU_SEM_CONCLUIR) ou sair sem concluir com motivo; só a supervisão força o fecho (INCOMPLETO, com justificação).
+ */
+export const presencasAcao = definirRecurso({
+  nome: 'presencas_acao',
+  rotulo: 'Presenças nas ações',
+  singular: 'Presença na ação',
+  icone: 'relogio',
+  campoTitulo: 'colaborador_nome',
+  ordemPadrao: '-criado_em',
+  descricao: 'Check-in e check-out de cada pessoa em cada ação, com GPS. A saída antecipada fecha-se ao ser autorizada.',
+  campos: [
+    { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', obrigatorio: true, lista: true, filtro: true },
+    { nome: 'acao_nome', rotulo: 'Nome da ação', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'colaborador_id', rotulo: 'Pessoa', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
+    { nome: 'colaborador_nome', rotulo: 'Nome da pessoa', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'ponto', rotulo: 'Ponto', tipo: 'texto', max: 200 },
+    { nome: 'data', rotulo: 'Dia', tipo: 'data', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'CHECKIN', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'checkin_em', rotulo: 'Check-in', tipo: 'dataHora', somenteLeitura: true, lista: true },
+    { nome: 'checkin_lat', rotulo: 'Latitude do check-in', tipo: 'coordenada', min: -90, max: 90 },
+    { nome: 'checkin_lng', rotulo: 'Longitude do check-in', tipo: 'coordenada', min: -180, max: 180 },
+    { nome: 'request_id_checkin', rotulo: 'Pedido do check-in', tipo: 'texto', max: 120 },
+    { nome: 'checkout_em', rotulo: 'Check-out', tipo: 'dataHora', somenteLeitura: true, lista: true },
+    { nome: 'checkout_lat', rotulo: 'Latitude do check-out', tipo: 'coordenada', min: -90, max: 90 },
+    { nome: 'checkout_lng', rotulo: 'Longitude do check-out', tipo: 'coordenada', min: -180, max: 180 },
+    { nome: 'request_id_checkout', rotulo: 'Pedido do check-out', tipo: 'texto', max: 120 },
+    { nome: 'checkout_com_pendencias', rotulo: 'Check-out com pendências', tipo: 'booleano', somenteLeitura: true, filtro: true },
+    { nome: 'pendencias_checkout', rotulo: 'Pendências no check-out', tipo: 'texto', max: 1000, ajuda: 'O que faltava ao sair (passos obrigatórios, foto de evidência).' },
+    { nome: 'motivo_saida', rotulo: 'Motivo da saída', tipo: 'texto', max: 1000 },
+    { nome: 'saida_antecipada', rotulo: 'Saída antecipada', tipo: 'booleano', somenteLeitura: true },
+    { nome: 'autorizado_por_id', rotulo: 'Autorizada por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'autorizado_em', rotulo: 'Autorizada em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'autorizado_por_nome', rotulo: 'Autorizada por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'forcado_por_id', rotulo: 'Fecho forçado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'forcado_em', rotulo: 'Fecho forçado em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'forcado_por_nome', rotulo: 'Fecho forçado por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'justificativa_fecho', rotulo: 'Justificação do fecho', tipo: 'texto', max: 1000 },
+  ],
+  unicos: [['acao_id', 'colaborador_id', 'data']],
+  escopo: escopoDoColaborador,
+  distribuicoes: [{ titulo: 'Presenças por estado', campo: 'status' }],
+  pendencias: [{ chave: 'com_pendencias', rotulo: 'Check-outs com pendências', teste: (r) => r.checkout_com_pendencias === true || r.checkout_com_pendencias === 1 }],
+  regras: {
+    antesDeGravar(ctx) {
+      const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
+      const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
+      if (atual) { // depois do check-in só os campos de apoio mudam, e só com a visita aberta
+        for (const k of Object.keys(valores)) {
+          if (EDITAVEIS.includes(k) && atual.status === 'CHECKIN' && (k !== 'justificativa_fecho' || veEquipa(pode))) continue;
+          fixar(k, atual[k] ?? null);
+        }
+        return;
+      }
+      const e = fixarColaborador(ctx);
+      if (e) { erros.colaborador_id = e; return; }
+      let acao;
+      try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
+      let pessoa = null;
+      try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { pessoa = null; }
+      if (!pessoa) { erros.colaborador_id = 'Pessoa inexistente.'; return; }
+      const hoje = dataDeLuanda();
+      const vinculo = servicos.store.todos('alocacoes_acao').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id
+        && r.pessoa_id === final.colaborador_id && r.status === 'ATIVA' && !r.substituido_por_alocacao_id
+        && (vazio(r.data_inicio) || String(r.data_inicio) <= hoje) && (vazio(r.data_fim) || String(r.data_fim) >= hoje));
+      if (!vinculo) { erros.colaborador_id = 'Esta pessoa não está alocada a esta ação hoje.'; return; }
+      for (const k of SO_SERVIDOR) fixar(k, null);
+      fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? ''));
+      fixar('data', hoje); fixar('status', 'CHECKIN'); fixar('checkin_em', new Date().toISOString());
+      fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false);
+      for (const k of ['checkout_lat', 'checkout_lng', 'request_id_checkout', 'motivo_saida', 'pendencias_checkout', 'justificativa_fecho']) fixar(k, null);
+      // Repetir o mesmo pedido (rede instável) não cria outra presença: a unicidade por ação, pessoa e dia trata o resto.
+      if (!vazio(final.request_id_checkin) && servicos.store.todos('presencas_acao').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.request_id_checkin === final.request_id_checkin)) {
+        erros.request_id_checkin = 'Este check-in já foi registado.';
+      }
+    },
+    antesDeArquivar({ falhar }) { falhar(422, 'Uma presença não se arquiva.'); },
+  },
+  acoes: [
+    fecharVisita('checkout', 'Check-out', false),
+    fecharVisita('sair_com_pendencias', 'Sair mesmo assim', true),
+    { chave: 'sair_sem_concluir', rotulo: 'Sair sem concluir', icone: 'acao', permissao: 'editar', visivel: (r) => r.status === 'CHECKIN',
+      executar: ({ registro, usuario, servicos, falhar }) => {
+        if (registro.status !== 'CHECKIN') falhar(409, 'A visita já está fechada.');
+        const e = erroMotivoSaida(vazio(registro.motivo_saida) ? '' : String(registro.motivo_saida));
+        if (e) falhar(422, e);
+        return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
+          status: 'SAIU_SEM_CONCLUIR', checkout_em: new Date().toISOString(), checkout_com_pendencias: false,
+        } });
+      } },
+    { chave: 'forcar_fecho', rotulo: 'Forçar fecho', icone: 'acao', permissao: 'editar', tom: 'perigo', visivel: (r) => r.status === 'CHECKIN',
+      confirmar: { titulo: 'Fechar a visita incompleta?', texto: 'Fica registado quem forçou e a justificação.', rotulo: 'Forçar fecho' },
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        const e = erroForcarFecho(veEquipa(pode), vazio(registro.justificativa_fecho) ? '' : String(registro.justificativa_fecho));
+        if (e) falhar(veEquipa(pode) ? 422 : 403, e);
+        if (registro.status !== 'CHECKIN') falhar(409, 'A visita já está fechada.');
+        const agora = new Date().toISOString();
+        return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
+          status: estadoCheckout({ forcar: true, comPendencias: false }), checkout_em: agora, checkout_com_pendencias: false,
+          forcado_por_id: usuario.id, forcado_por_nome: usuario.nome, forcado_em: agora,
+        } });
+      } },
+  ],
+});
