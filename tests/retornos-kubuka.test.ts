@@ -1,0 +1,79 @@
+// T57b — recurso kubuka_retornos (réplica de RetornoMercadoria/entregaOlive): uma trava, um teste.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+
+type ErroApi = { status: number; message?: string; detalhes?: { erros: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
+
+function cenario() {
+  const t = ambiente();
+  const r = t.registros;
+  const produto = r.criar(t.gestor1, 'produtos', { nome: 'Óleo Fula 1L', sku: 'FULA1L', ean: '5601234567894', preco_kz: 1500 });
+  const armazem = r.criar(t.gestor1, 'kubuka_locais_stock', { nome: 'Armazém Viana', tipo: 'ARMAZEM', principal: true });
+  r.criar(t.gestor1, 'kubuka_movimentos_stock', { produto_id: produto.id, local_id: armazem.id, tipo: 'SALDO_ABERTURA', quantidade: 10 });
+  // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+  (t as unknown as { quero: { criarPedido(u: unknown, d: unknown): unknown } }).quero.criarPedido(t.gestor1, { request_id: 'req-retorno', canal: 'WHATSAPP', cliente: { nome: 'Salão Bermar', telefone: '923 000 111' }, itens: [{ codigo: 'FULA1L', quantidade: 3 }] });
+  const entrega = r.listar(t.gestor1, 'kubuka_entregas').itens[0] as { id: string };
+  const retorno = (extra = {}) => r.criar(t.gestor1, 'kubuka_retornos', { entrega_id: entrega.id, quantidade: 10, ...extra });
+  const receber = (id: string, quantidade: number, condicao: string, usuario = t.gestor1) => {
+    r.atualizar(usuario, 'kubuka_retornos', id, { rececao_quantidade: quantidade, rececao_condicao: condicao });
+    return r.executarAcao(usuario, 'kubuka_retornos', id, 'receber');
+  };
+  const estado = (id: string) => t.store.obter('kubuka_retornos', id);
+  return { ...t, r, retorno, receber, estado };
+}
+
+test('trava: o retorno nasce PENDENTE com tudo a zero (o cliente não escolhe estado nem quantidades) e exige entrega existente', () => {
+  const t = cenario();
+  try {
+    const g = t.retorno({ status: 'RECEBIDA', quantidade_recebida: 10, quantidade_retida_un: 5 });
+    assert.equal(g.status, 'PENDENTE'); assert.equal(Number(g.quantidade_recebida), 0); assert.equal(Number(g.quantidade_retida_un), 0);
+    assert.ok(erroDe(() => t.r.criar(t.gestor1, 'kubuka_retornos', { entrega_id: 'inexistente', quantidade: 1 })).status >= 400);
+    assert.ok(erroDe(() => t.retorno({ quantidade: 0 })).status >= 400);
+    assert.equal(erroDe(() => t.r.arquivar(t.admin, 'kubuka_retornos', g.id)).status, 422);
+  } finally { t.fechar(); }
+});
+
+test('trava: receber conforme disponibiliza; danificada fica retida com alerta de quarentena; condição é obrigatória', () => {
+  const t = cenario();
+  try {
+    const a = t.retorno();
+    assert.ok(erroDe(() => t.receber(a.id, 4, '')).status >= 400);
+    t.receber(a.id, 4, 'CONFORME');
+    assert.equal(t.estado(a.id)?.status, 'RECEBIDA_PARCIAL'); assert.equal(Number(t.estado(a.id)?.quantidade_disponibilizada_un), 4);
+    t.receber(a.id, 6, 'DANIFICADA');
+    const e = t.estado(a.id);
+    assert.equal(e?.status, 'RECEBIDA'); assert.equal(Number(e?.quantidade_retida_un), 6); assert.equal(e?.condicao, 'MISTA');
+    const alertas = t.r.listar(t.gestor1, 'kubuka_alertas', { tipo: 'QUARENTENA_PENDENTE' }).itens;
+    assert.equal(alertas.length, 1); assert.equal(alertas[0]?.entidade_id, a.id);
+  } finally { t.fechar(); }
+});
+
+test('trava: não há dupla receção nem receção acima do que falta; a quantidade a devolver não muda depois', () => {
+  const t = cenario();
+  try {
+    const a = t.retorno();
+    assert.equal(erroDe(() => t.receber(a.id, 11, 'CONFORME')).status, 409);
+    t.receber(a.id, 10, 'CONFORME');
+    assert.equal(erroDe(() => t.receber(a.id, 1, 'CONFORME')).status, 403, 'já recebida: a ação deixa de existir');
+    assert.ok(erroDe(() => t.r.atualizar(t.gestor1, 'kubuka_retornos', a.id, { quantidade: 20 })).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: inspeção só com mercadoria retida, por gestão/supervisão; o conforme não passa da retida', () => {
+  const t = cenario();
+  try {
+    const a = t.retorno();
+    t.receber(a.id, 10, 'CONFORME');
+    t.r.atualizar(t.gestor1, 'kubuka_retornos', a.id, { inspecao_condicao: 'CONFORME', inspecao_conforme: 3 });
+    assert.equal(erroDe(() => t.r.executarAcao(t.gestor1, 'kubuka_retornos', a.id, 'inspecionar')).status, 403, 'sem retida não há inspeção');
+    const b = t.retorno();
+    t.receber(b.id, 10, 'NAO_CONFERIDA');
+    t.r.atualizar(t.gestor1, 'kubuka_retornos', b.id, { inspecao_condicao: 'MISTA', inspecao_conforme: 50 });
+    t.r.executarAcao(t.gestor1, 'kubuka_retornos', b.id, 'inspecionar');
+    const e = t.estado(b.id);
+    assert.equal(Number(e?.quantidade_conforme_inspecionada), 10); assert.equal(e?.inspetor_user_id, 'u-g1'); assert.ok(e?.inspecionada_em);
+  } finally { t.fechar(); }
+});
