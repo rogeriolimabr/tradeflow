@@ -109,3 +109,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Travas de crédito do pedido (T52)
 - Regras puras novas em quero/regras.js copiadas de pedidoOlive/condicaoPagamentoOlive do Base44; nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Fila de atribuições a confirmar (T13m)
+- Regras copiadas de AtribuicaoConfirmar/gerirAtribuicoesLojas do Base44; nada externo a reutilizar. **Decisão:** construir sobre o núcleo (definirRecurso).

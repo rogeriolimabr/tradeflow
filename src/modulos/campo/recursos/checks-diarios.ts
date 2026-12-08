@@ -117,5 +117,16 @@ export const checksDiarios = definirRecurso({
       const motivo = motivoNaoSelo(final, calc);
       valores.motivo_nao_selo = motivo; final.motivo_nao_selo = motivo;
     },
+    // Loja fora do histórico: entra na fila de confirmação (o registo da ficha nunca é bloqueado por isto).
+    depois(ctx) {
+      if (ctx.acao !== 'criar' || ctx.registro.escolha_manual !== true) return;
+      try {
+        const loja = ctx.servicos.registros.obterNoEscopo(ctx.usuario, 'lojas', String(ctx.registro.loja_id));
+        ctx.servicos.registros.criar(ctx.usuario, 'atribuicoes_confirmar', { nota: 'Loja escolhida fora do histórico habitual. O registo não foi bloqueado.' }, {
+          porServico: true,
+          definir: { colaborador_id: ctx.registro.colaborador_id, loja_id: ctx.registro.loja_id, loja_nome: loja.nome, modulo: 'CHECKIN', registro_id: ctx.registro.id, data: ctx.registro.data },
+        });
+      } catch { /* a fila é auxiliar: nunca impede o registo da visita */ }
+    },
   },
 });
