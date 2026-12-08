@@ -69,10 +69,16 @@ test('trava: validação carimbada pelo servidor; correção exige texto e permi
 test('trava: promotor só vê missões do seu público ou atribuídas a ele e não mexe nas de outro', () => {
   const t = ambiente();
   try {
-    const p = { ...t.promotor1, colaborador_id: 'col-p1' };
+    const cOutro = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Outro', funcao: 'PROMOTOR' });
+    const cMeu = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Meu', funcao: 'PROMOTOR' });
+    const p = { ...t.promotor1, colaborador_id: cMeu.id };
     t.registros.criar(t.gestor1, 'missoes_diarias', { titulo: 'Para todos' });
     t.registros.criar(t.gestor1, 'missoes_diarias', { titulo: 'Só supervisores', publico: 'SUPERVISOR' });
     assert.deepEqual(t.registros.listar(p, 'missoes_diarias').itens.map((x) => String(x.titulo)), ['Para todos']);
     assert.equal(t.registros.listar(t.gestor1, 'missoes_diarias').itens.length, 2);
+    const outro = t.registros.criar(t.gestor1, 'missoes_diarias', { titulo: 'Do outro', promotor_id: cOutro.id });
+    assert.ok(erroDe(() => t.registros.atualizar(p, 'missoes_diarias', outro.id, { status: 'EM_EXECUCAO' })).detalhes.erros.status);
+    const minha = t.registros.criar(t.gestor1, 'missoes_diarias', { titulo: 'Minha', promotor_id: cMeu.id });
+    assert.equal(t.registros.atualizar(p, 'missoes_diarias', minha.id, { status: 'EM_EXECUCAO', titulo: 'Mudado' }).titulo, 'Minha');
   } finally { t.fechar(); }
 });
