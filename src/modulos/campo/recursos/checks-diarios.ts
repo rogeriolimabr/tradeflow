@@ -42,6 +42,7 @@ export const checksDiarios = definirRecurso({
     { nome: 'loja_perfeita', rotulo: 'Selo Loja Perfeita', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
     { nome: 'foto_pendente_supervisor', rotulo: 'Foto pendente do supervisor', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true, ajuda: 'Fachada ou foto do depois marcada como PENDENTE_SUPERVISOR (sem telemóvel para fotografar).' },
+    { nome: 'escolha_manual', rotulo: 'Loja fora do histórico', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'A pessoa nunca visitou esta loja antes. Só o servidor decide; o registo não é bloqueado (vai para a fila de confirmação).' },
     { nome: 'app_versao', rotulo: 'Versão da aplicação', tipo: 'texto', max: 40, secao: 'Relógio', ajuda: 'Telemetria: só se grava na criação.' },
     { nome: 'score_visita', rotulo: 'Pontuação da visita', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, lista: true },
     { nome: 'rupturas', rotulo: 'Itens em ruptura ou a vencer', tipo: 'inteiro', min: 0, somenteLeitura: true },
@@ -88,6 +89,13 @@ export const checksDiarios = definirRecurso({
       } else {
         const diff = diferencaRelogioMin(final.timestamp_dispositivo as string | null, new Date().toISOString());
         valores.diff_dispositivo_servidor_min = diff; final.diff_dispositivo_servidor_min = diff;
+      }
+      // Loja fora do histórico (escolha manual): decidida só na criação, pelas visitas anteriores da pessoa à loja.
+      if (atual) { valores.escolha_manual = atual.escolha_manual === true; final.escolha_manual = valores.escolha_manual; }
+      else if (!erros.visita_id) {
+        const antes = servicos.registros.filtrar(usuario, 'visitas', { loja_id: String(final.loja_id ?? ''), colaborador_id: String(final.colaborador_id ?? '') });
+        const manual = !antes.some((v) => v.id !== final.visita_id);
+        valores.escolha_manual = manual; final.escolha_manual = manual;
       }
       // Telemetria da versão: só na criação, nunca sobrescrita.
       if (atual) { valores.app_versao = atual.app_versao ?? null; final.app_versao = valores.app_versao; }

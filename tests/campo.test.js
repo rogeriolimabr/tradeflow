@@ -370,3 +370,19 @@ test('ocorrências: histórico de ações só do servidor', async () => {
     assert.equal(JSON.parse(e2.historico).length, 2, 'sem mudança de estado não acrescenta');
   } finally { t.fechar(); }
 });
+
+test('check diário: escolha_manual só do servidor (loja nunca visitada antes)', async () => {
+  const t = cenario();
+  try {
+    const v1 = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const c1 = t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v1.id, escolha_manual: false });
+    assert.equal(c1.escolha_manual, true, 'primeira vez na loja: manual, valor do cliente ignorado');
+    t.r.atualizar(t.promotor1, 'visitas', v1.id, { checkout_em: new Date(Date.now() + 30 * 60000).toISOString() });
+    const v2 = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const c2 = t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v2.id, escolha_manual: true });
+    assert.equal(c2.escolha_manual, false, 'já visitou antes: não é manual');
+    assert.equal(t.r.atualizar(t.promotor1, 'checks_diarios', c1.id, { escolha_manual: false }).escolha_manual, true, 'não se altera depois');
+    const v3 = t.r.criar(t.promotor2, 'visitas', { loja_id: t.loja.id });
+    assert.equal(t.r.criar(t.promotor2, 'checks_diarios', { visita_id: v3.id }).escolha_manual, true, 'outra pessoa: histórico é por pessoa');
+  } finally { t.fechar(); }
+});
