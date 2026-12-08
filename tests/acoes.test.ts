@@ -40,5 +40,12 @@ test('trava: promotor e cliente só leem; a supervisão grava', () => {
     assert.equal(erroDe(() => t.registros.criar(t.promotor1, 'acoes_campo', { nome: 'X' })).status, 403);
     assert.equal(t.registros.listar(t.promotor1, 'acoes_campo').itens.length, 1);
     assert.equal(erroDe(() => t.registros.atualizar(t.promotor1, 'acoes_campo', a.id, { nome: 'Y' })).status, 403);
+    const cliente = { id: 'u-c', nome: 'Cliente', papel: 'cliente', ativo: true, empresa_id: t.emp1.id };
+    assert.equal(t.registros.listar(cliente, 'acoes_campo').itens.length, 1);
+    assert.equal(erroDe(() => t.registros.criar(cliente, 'acoes_campo', { nome: 'X' })).status, 403);
+    assert.equal(erroDe(() => t.registros.atualizar(cliente, 'acoes_campo', a.id, { nome: 'Y' })).status, 403);
+    const supervisor = { id: 'u-s1', nome: 'Supervisor 1', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    const b = t.registros.criar(supervisor, 'acoes_campo', { nome: 'Sazonal' });
+    assert.equal(t.registros.atualizar(supervisor, 'acoes_campo', b.id, { nome: 'Sazonal 2' }).nome, 'Sazonal 2');
   } finally { t.fechar(); }
 });
