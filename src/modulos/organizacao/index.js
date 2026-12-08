@@ -7,6 +7,7 @@ import { cobrancasPendencias } from './recursos/cobrancas-pendencias.ts';
 import { metasMensais } from './recursos/metas-mensais.ts';
 import { contratos, contratoItens } from './recursos/contratos.ts';
 import { treinamentos, respostasQuiz, certificadosCurso } from './recursos/formacao.ts';
+import { pedidosSuporte, dificuldadesUsuario } from './recursos/suporte.ts';
 import { fichasCadastro } from './recursos/fichas-cadastro.ts';
 import { atasMelhorias, ataPerguntas, ataAssinaturas } from './recursos/atas-melhorias.ts';
 
@@ -14,11 +15,11 @@ import { atasMelhorias, ataPerguntas, ataAssinaturas } from './recursos/atas-mel
 export const organizacao = definirModulo({
   nome: 'organizacao',
   rotulo: 'Organização',
-  recursos: [empresas, equipes, colaboradores, cobrancasPendencias, metasMensais, contratos, contratoItens, atasMelhorias, ataPerguntas, ataAssinaturas, fichasCadastro, treinamentos, respostasQuiz, certificadosCurso],
+  recursos: [empresas, equipes, colaboradores, cobrancasPendencias, metasMensais, contratos, contratoItens, atasMelhorias, ataPerguntas, ataAssinaturas, fichasCadastro, treinamentos, respostasQuiz, certificadosCurso, pedidosSuporte, dificuldadesUsuario],
   permissoes: {
-    gestor: { empresas: ['ler', 'editar'], equipes: ACOES_CRUD, colaboradores: ACOES_CRUD, cobrancas_pendencias: ACOES_CRUD, metas_mensais: ACOES_CRUD, atas_melhorias: SO_LEITURA, ata_assinaturas: ACOES_CRUD, fichas_cadastro: ACOES_CRUD, treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'editar'], certificados_curso: ['ler', 'editar'] },
-    supervisor: { empresas: SO_LEITURA, equipes: SO_LEITURA, colaboradores: ['ler', 'editar'], cobrancas_pendencias: ['ler', 'criar', 'editar'], atas_melhorias: SO_LEITURA, ata_assinaturas: ['ler', 'criar', 'editar'], fichas_cadastro: ['ler', 'criar', 'editar'], treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'criar', 'editar'], certificados_curso: ['ler', 'editar'] },
-    promotor: { empresas: SO_LEITURA, equipes: SO_LEITURA, cobrancas_pendencias: ['ler', 'editar'], atas_melhorias: SO_LEITURA, ata_assinaturas: ['ler', 'criar', 'editar'], fichas_cadastro: ['ler', 'criar', 'editar'], treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'criar'], certificados_curso: SO_LEITURA },
-    cliente: { empresas: SO_LEITURA, equipes: SO_LEITURA, colaboradores: SO_LEITURA },
+    gestor: { empresas: ['ler', 'editar'], equipes: ACOES_CRUD, colaboradores: ACOES_CRUD, cobrancas_pendencias: ACOES_CRUD, metas_mensais: ACOES_CRUD, atas_melhorias: SO_LEITURA, ata_assinaturas: ACOES_CRUD, fichas_cadastro: ACOES_CRUD, treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'editar'], certificados_curso: ['ler', 'editar'], pedidos_suporte: ['ler', 'criar', 'editar', 'arquivar'], dificuldades_usuario: ['ler', 'criar', 'editar', 'arquivar'] },
+    supervisor: { empresas: SO_LEITURA, equipes: SO_LEITURA, colaboradores: ['ler', 'editar'], cobrancas_pendencias: ['ler', 'criar', 'editar'], atas_melhorias: SO_LEITURA, ata_assinaturas: ['ler', 'criar', 'editar'], fichas_cadastro: ['ler', 'criar', 'editar'], treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'criar', 'editar'], certificados_curso: ['ler', 'editar'], pedidos_suporte: ['ler', 'criar'], dificuldades_usuario: ['ler', 'criar'] },
+    promotor: { empresas: SO_LEITURA, equipes: SO_LEITURA, cobrancas_pendencias: ['ler', 'editar'], atas_melhorias: SO_LEITURA, ata_assinaturas: ['ler', 'criar', 'editar'], fichas_cadastro: ['ler', 'criar', 'editar'], treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'criar'], certificados_curso: SO_LEITURA, pedidos_suporte: ['ler', 'criar'], dificuldades_usuario: ['ler', 'criar'] },
+    cliente: { empresas: SO_LEITURA, equipes: SO_LEITURA, colaboradores: SO_LEITURA, pedidos_suporte: ['ler', 'criar'], dificuldades_usuario: ['ler', 'criar'] },
   },
 });
