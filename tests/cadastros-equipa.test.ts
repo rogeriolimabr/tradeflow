@@ -13,7 +13,9 @@ test('trava: só a administração (gestor, supervisor, promotor e cliente sem a
   const t = ambiente();
   try {
     t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'ana@x.ao', empresa_id: t.emp1.id });
-    for (const u of [t.gestor1, t.promotor1]) assert.equal(erroDe(() => t.registros.listar(u, R, {})).status, 403);
+    const supervisor = { id: 'u-s1', nome: 'Sup', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    const cliente = { id: 'u-c1', nome: 'Cli', papel: 'cliente', ativo: true, empresa_id: t.emp1.id };
+    for (const u of [t.gestor1, supervisor, t.promotor1, cliente]) assert.equal(erroDe(() => t.registros.listar(u, R, {})).status, 403);
   } finally { t.fechar(); }
 });
 
@@ -52,6 +54,9 @@ test('trava: supervisor previsto tem de existir, estar ativo e ter função de c
     const promotor = t.registros.criar(t.admin, 'colaboradores', { nome: 'Pedro Promotor', funcao: 'PROMOTOR', empresa_id: t.emp1.id });
     const sup = t.registros.criar(t.admin, 'colaboradores', { nome: 'Sara Supervisora', funcao: 'SUPERVISOR', empresa_id: t.emp1.id });
     assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', supervisor_id: promotor.id, empresa_id: t.emp1.id })).detalhes.erros.supervisor_id);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', supervisor_id: 'nao-existe', empresa_id: t.emp1.id })).status >= 400);
+    const inativo = t.registros.criar(t.admin, 'colaboradores', { nome: 'Ivo Inativo', funcao: 'SUPERVISOR', status: 'INATIVO', empresa_id: t.emp1.id });
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', supervisor_id: inativo.id, empresa_id: t.emp1.id })).detalhes.erros.supervisor_id);
     assert.equal(t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', supervisor_id: sup.id, empresa_id: t.emp1.id }).supervisor_id, sup.id);
   } finally { t.fechar(); }
 });
@@ -66,6 +71,15 @@ test('trava: matrícula USR-NNNNNN gerada e única na empresa; arquivado liberta
     assert.ok(erroDe(() => t.registros.atualizar(t.admin, R, b.id, { matricula: 'USR-000001' })).detalhes.erros.matricula);
     t.registros.arquivar(t.admin, R, a.id);
     assert.equal(t.registros.criar(t.admin, R, { nome: 'Ana Nova', email: 'a@x.ao', empresa_id: t.emp1.id }).email, 'a@x.ao');
+  } finally { t.fechar(); }
+});
+
+test('trava: cadastro arquivado não se edita', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'a@x.ao', empresa_id: t.emp1.id });
+    t.registros.arquivar(t.admin, R, a.id);
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, R, a.id, { nome: 'Ana Maria' })).status >= 400);
   } finally { t.fechar(); }
 });
 
