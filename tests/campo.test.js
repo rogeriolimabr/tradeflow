@@ -352,3 +352,17 @@ test('T13i: evidência exigida por tipo e validação do supervisor carimbada pe
     assert.ok(e.validada_em && e.validada_em > '2026');
   } finally { t.fechar(); }
 });
+
+test('ocorrências: histórico de ações só do servidor', async () => {
+  const t = cenario();
+  try {
+    const o = t.r.criar(t.promotor1, 'ocorrencias', { titulo: 'Ruptura', tipo: 'ATRASO', historico: '[{"acao":"falso"}]' });
+    const h1 = JSON.parse(o.historico);
+    assert.equal(h1.length, 1); assert.equal(h1[0].acao, 'CRIADA'); assert.equal(h1[0].por, t.promotor1.id);
+    const e = t.r.atualizar(t.supervisor, 'ocorrencias', o.id, { status: 'ENCERRADA', historico: '[]' });
+    const h2 = JSON.parse(e.historico);
+    assert.equal(h2.length, 2); assert.equal(h2[1].por, t.supervisor.id); assert.match(h2[1].detalhe, /→ ENCERRADA/);
+    const e2 = t.r.atualizar(t.supervisor, 'ocorrencias', o.id, { comentario_gestor: 'ok' });
+    assert.equal(JSON.parse(e2.historico).length, 2, 'sem mudança de estado não acrescenta');
+  } finally { t.fechar(); }
+});
