@@ -109,3 +109,18 @@ export function gerarRoteirosDiarios(
   }
   return { criar, ja_existiam: jaExistiam, folga };
 }
+
+export interface ProgressoRoteiro { lojas_visitadas: number; total_lojas: number; status: 'pendente' | 'em_andamento' | 'concluido' }
+/**
+ * Progresso do roteiro do dia (atualizarProgressoRoteiro do Base44): conta as lojas DO ROTEIRO que têm ficha do dia
+ * concluída (cada loja conta uma vez; fichas de lojas fora do roteiro não contam). 0 = pendente, todas = concluído,
+ * entre as duas = em andamento (no Base44 "em_curso"). Roteiro sem lojas fica pendente.
+ */
+export function progressoDoRoteiro(lojasDoRoteiro: readonly string[], lojasComFichaConcluida: readonly string[]): ProgressoRoteiro {
+  const norm = (s: string): string => s.trim().toLowerCase();
+  const previstas = new Set(lojasDoRoteiro.map(norm).filter((s) => s !== ''));
+  const feitas = new Set(lojasComFichaConcluida.map(norm).filter((s) => previstas.has(s)));
+  const total = previstas.size;
+  const status = feitas.size === 0 ? 'pendente' : feitas.size >= total ? 'concluido' : 'em_andamento';
+  return { lojas_visitadas: feitas.size, total_lojas: total, status };
+}

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, progressoDoRoteiro } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -116,4 +116,12 @@ test('trava: gerar roteiro diário — um por colaborador, sem duplicar, sem fol
   assert.deepEqual(s.criar[0]?.lojas_ids, ['l1', 'l2']);
   assert.equal(s.criar[0]?.total_lojas, 2);
   assert.equal(s.folga, 1);
+});
+
+test('trava: progresso do roteiro — só lojas do roteiro com ficha concluída, cada uma uma vez', () => {
+  const p = (a: string[], b: string[]) => progressoDoRoteiro(a, b);
+  assert.deepEqual(p(['l1', 'l2'], []), { lojas_visitadas: 0, total_lojas: 2, status: 'pendente' });
+  assert.deepEqual(p(['l1', 'l2'], ['L1 ', 'l1', 'l9']), { lojas_visitadas: 1, total_lojas: 2, status: 'em_andamento' });
+  assert.deepEqual(p(['l1', 'l2'], ['l2', 'l1']), { lojas_visitadas: 2, total_lojas: 2, status: 'concluido' });
+  assert.deepEqual(p([], ['l1']), { lojas_visitadas: 0, total_lojas: 0, status: 'pendente' });
 });
