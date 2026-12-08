@@ -155,3 +155,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Cancelamento em lote de vendas (T55e)
 - Regras de cancelarVendasLoteOlive do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regra pura própria e reuso do serviço quero.anularPedido, sem dependência.
+
+## 08/12/2026 — Tarefas de prospeção (T62c)
+- Regras de TarefasProspeccao/classificarVisitaOlive do Base44 (só leitura); nada externo a reutilizar (a chamada à IA fica para o ecrã). **Decisão:** regras puras próprias, zod já existente.
