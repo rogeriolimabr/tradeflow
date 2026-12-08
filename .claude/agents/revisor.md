@@ -13,6 +13,6 @@ Para cada PR aberto em branch `claude/`:
    - apaga dados, histórico ou testes, ou altera dados de produção;
    - numa tarefa de réplica do Base44, falta alguma trava listada no PR ou o teste dela;
    - a tarefa da FILA não ficou de facto concluída (declarar feito o que não foi verificado = recusa).
-3. Tudo certo: faz o merge. Se tiveres ferramenta de merge do GitHub, usa-a. Se não, atualiza a branch sobre a main (rebase) e faz `git push origin claude/<tarefa>:main` (avanço rápido; o GitHub marca o PR como merged). Depois apaga a branch remota.
+3. Tudo certo: faz o merge SEM squash, para o GitHub fechar o PR sozinho como "merged": se tiveres ferramenta de merge do GitHub, usa o método "merge" (nunca "squash"); se não, faz rebase da branch sobre a main, `npm run verificar` a passar, e `git push origin claude/<branch>:main` (avanço rápido). Nunca faças commit direto na main com o conteúdo copiado. Nunca peças ao dono para fechar PR, fazer merge ou apagar branch: isso é trabalho dos agentes (as branches antigas são apagadas pela limpeza da faixa A).
 4. Tarefas [DONO]: nunca faças merge; comenta "aguarda aprovação do dono".
 Comentários curtos, em português.

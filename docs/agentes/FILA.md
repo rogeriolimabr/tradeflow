@@ -22,6 +22,9 @@ Assim nunca mexem no mesmo módulo ao mesmo tempo:
 Ordem: de cima para baixo, onda a onda. Tarefas novas criadas pelo inventário entram na onda certa já com a faixa ([B] ou [C]).
 Branch de cada execução: `claude/<faixa>-<tarefa>` (ex.: `claude/c-T13`). A trava é por faixa.
 
+Merge: sempre sem squash (avanço rápido da branch para a main), para o PR fechar sozinho. Ninguém pede ao dono para
+fechar PR, fazer merge ou apagar branch.
+
 Conflitos: ao fazer merge, se a main andou, rebase e tenta de novo (até 3 vezes). Conflito só em FILA.md, PASSAGEM.md ou
 em listas de registo (módulos, navegação, permissões) resolve-se mantendo as duas entradas. Qualquer outro conflito: NÃO
 forçar; pôr **[CONFLITO]** no título do PR e uma linha na PASSAGEM, e seguir para a próxima tarefa da faixa. A faixa A ou a
