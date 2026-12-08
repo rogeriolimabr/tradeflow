@@ -198,11 +198,17 @@ export class Replica {
       db.exec('PRAGMA foreign_keys = OFF');
       db.exec('BEGIN IMMEDIATE');
       try {
+        const soAcrescentar = this.tabelasSoAcrescentar();
         for (const [t, linhas] of inteiras) {
+          // Tabelas imutáveis (auditoria, histórico): nunca se apaga; só entram as linhas que faltam.
+          if (soAcrescentar.has(t)) { this.inserirLinhas(t, linhas, true); continue; }
           db.prepare(`DELETE FROM ${t}`).run(); // sql-seguro: tabela do sqlite_master local
           this.inserirLinhas(t, linhas);
         }
         for (const [t, { ids, linhas }] of porId) {
+          // A instância que gravou a linha também a recebe de volta pelo tf_alteracoes: numa tabela imutável
+          // apagar e reinserir dispara o gatilho de imutabilidade. Como essas linhas nunca mudam, basta ignorar as que já existem.
+          if (soAcrescentar.has(t)) { this.inserirLinhas(t, linhas, true); continue; }
           for (let i = 0; i < ids.length; i += POR_CONSULTA) {
             const parte = ids.slice(i, i + POR_CONSULTA);
             db.prepare(`DELETE FROM ${t} WHERE id IN (${parte.map(() => '?').join(', ')})`).run(...parte); // sql-seguro: idem; ids em parâmetros
@@ -220,7 +226,19 @@ export class Replica {
     this.store.recarregarColecoes([...inteiras.keys(), ...porId.keys()]);
   }
 
-  private inserirLinhas(tabela: string, linhas: readonly LinhaRemota[]): void {
+  /** Tabelas com gatilho que impede apagar (ex.: auditoria, histórico): na réplica só recebem linhas novas. */
+  private tabelasSoAcrescentar(): Set<string> {
+    const gatilhos = this.store.db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL").all();
+    const tabelas = new Set<string>();
+    for (const g of gatilhos) {
+      const sql = String(g.sql);
+      const m = /BEFORE\s+DELETE\s+ON\s+([a-z_][a-z0-9_]*)/i.exec(sql); // nosemgrep: regex_dos — regex linear sobre o esquema local
+      if (m?.[1] && /RAISE\s*\(\s*ABORT/i.test(sql)) tabelas.add(m[1]); // nosemgrep: regex_dos — idem
+    }
+    return tabelas;
+  }
+
+  private inserirLinhas(tabela: string, linhas: readonly LinhaRemota[], ignorarExistentes = false): void {
     if (!linhas.length) return;
     if (!/^[a-z_][a-z0-9_]*$/.test(tabela)) throw new Error(`Nome de tabela inválido: ${tabela}`); // nosemgrep: regex_dos — regex fixa e linear de identificador de tabela
     // Só colunas normais (as geradas são calculadas pela própria base).
@@ -229,7 +247,7 @@ export class Replica {
     for (const linha of linhas) {
       const cols = Object.keys(linha).filter((c) => normais.has(c));
       // sql-seguro: colunas conferidas contra o PRAGMA local; valores em parâmetros
-      this.store.db.prepare(`INSERT INTO ${tabela} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => linha[c] ?? null));
+      this.store.db.prepare(`INSERT ${ignorarExistentes ? 'OR IGNORE ' : ''}INTO ${tabela} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => linha[c] ?? null));
     }
   }
 }

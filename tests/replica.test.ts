@@ -179,3 +179,18 @@ test('serviços completos: criar pelo núcleo (registo + auditoria + histórico)
   assert.equal(b.store.contar('auditoria'), a.store.contar('auditoria'));
   assert.equal(b.store.todos('usuarios').length, 1);
 });
+
+test('a instância que gravou na auditoria (imutável) recebe as próprias linhas de volta sem erro', async () => {
+  const { montarServicos } = await import('../src/nucleo/servidor/contexto.ts');
+  const remoto = remotoEmMemoria();
+  const a = await instancia(remoto);
+  const cfg = { ...config, adminEmail: 'admin@teste.ao', versao: 'teste', cookieSeguro: false, blobToken: '', adminSenhaInicial: '' };
+  const sa = montarServicos({ config: cfg, store: a.store });
+  await a.replica.empurrar([]);
+  const admin = { id: 'u-admin', nome: 'Admin', papel: 'admin', ativo: true, empresa_id: null };
+  await pedido(a, () => { sa.registros.criar(admin, 'empresas', { nome: 'Kero' }); });
+  const antes = a.store.contar('auditoria');
+  assert.ok(antes > 0);
+  await a.replica.puxar(); // antes da correção: "A auditoria é imutável." (apagar + reinserir a própria linha)
+  assert.equal(a.store.contar('auditoria'), antes);
+});
