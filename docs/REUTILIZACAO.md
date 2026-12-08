@@ -97,3 +97,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Promotoras (T35)
 - Dois recursos novos no módulo Organização sobre o motor existente; token com `node:crypto`, trocas de estado e anti-duplicação são regras próprias, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Avaliações de supervisores e semanais (T36)
+- Dois recursos novos no módulo Organização sobre o motor existente; nota ponderada, semana fechada em Luanda e critérios por função são regras próprias copiadas das funções do Base44, nada externo a reutilizar. **Decisão:** sem dependência nova.
