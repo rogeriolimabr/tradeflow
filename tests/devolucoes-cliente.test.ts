@@ -65,3 +65,24 @@ test('abate à venda: devolução recebida cria evento DEVOLUCAO_RECEBIDA ao pre
     assert.equal(Number(venda().valor_liquido), 0);
   } finally { t.fechar(); }
 });
+
+test('várias linhas: serviço quero.devolucaoCliente é tudo-ou-nada e o reenvio não repete', () => {
+  const t = cenario();
+  try {
+    if (!t.temRecebedor) t.store.db.prepare("INSERT INTO usuarios (id, empresa_id, nome, email, papel, ativo, criado_em, atualizado_em) VALUES ('u-g1', ?, 'Gestor 1', 'g1@teste.ao', 'gestor', 1, '2026-01-01', '2026-01-01')").run(t.emp1.id);
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+    const quero = (t as unknown as { quero: { devolucaoCliente(u: unknown, d: unknown): { devolucoes: unknown[]; _repetido: boolean } } }).quero;
+    const recebedor = t.store.todos('usuarios')[0]?.id ?? 'u-g1';
+    const base = { request_id: 'req-multi-01', pedido_id: t.store.todos('quero_pedidos')[0]?.id, motivo: 'Cliente devolveu', recebedor_user_id: recebedor };
+    // uma linha acima do entregue (4) falha a transação toda: nada fica e o stock não muda
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.gestor1, { ...base, itens: [{ produto_id: t.produto.id, quantidade: 5 }] })).status, 409);
+    assert.equal(t.store.todos('quero_devolucoes_cliente').length, 0);
+    assert.equal(t.saldo(), 6);
+    const r = quero.devolucaoCliente(t.gestor1, { ...base, itens: [{ produto_id: t.produto.id, quantidade: 2 }] });
+    assert.equal(r.devolucoes.length, 1); assert.equal(t.saldo(), 8);
+    const repetido = quero.devolucaoCliente(t.gestor1, { ...base, itens: [{ produto_id: t.produto.id, quantidade: 2 }] });
+    assert.equal(repetido._repetido, true); assert.equal(t.saldo(), 8);
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.gestor1, { ...base, request_id: 'req-multi-02', itens: [{ produto_id: t.produto.id, quantidade: 1 }, { produto_id: t.produto.id, quantidade: 1 }] })).status, 422);
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.promotor1, { ...base, request_id: 'req-multi-03', itens: [{ produto_id: t.produto.id, quantidade: 1 }] })).status, 403);
+  } finally { t.fechar(); }
+});
