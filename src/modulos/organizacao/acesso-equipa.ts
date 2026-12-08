@@ -1,0 +1,57 @@
+// Ciclo de convite e acesso do cadastro da equipa (réplica de fichaCadastralOlive/validacaoAcessoOlive do Base44): regras puras.
+// A gravação, o envio do convite e a associação ao utilizador ficam para o servidor e para o ecrã.
+
+export type EstadoConvite = 'POR_CONVIDAR' | 'PENDENTE' | 'ACEITE' | 'EXPIRADO' | 'CANCELADO';
+export type EstadoAcesso = 'A_CONFIGURAR' | 'ATIVO' | 'INATIVO';
+export type AcaoAcesso = 'convidar' | 'aceitar' | 'expirar' | 'cancelar_convite' | 'desativar' | 'reativar';
+
+export type CadastroParaAcesso = {
+  arquivado?: boolean; email?: string; user_id?: string | null;
+  estado_convite: EstadoConvite; estado_acesso: EstadoAcesso; funcao: string;
+};
+export type ContextoAcesso = {
+  /** O utilizador que executa a ação (nunca pode desativar o próprio acesso). */
+  ator_user_id?: string;
+  /** Quantos administradores ativos existem na empresa (não se desativa o último). */
+  administradores_ativos: number;
+};
+export type ResultadoAcesso =
+  | { ok: true; estado_convite: EstadoConvite; estado_acesso: EstadoAcesso }
+  | { ok: false; erro: string; estado: 400 | 403 | 409 };
+
+const recusa = (erro: string, estado: 400 | 403 | 409 = 409): ResultadoAcesso => ({ ok: false, erro, estado });
+
+/**
+ * Aplica uma ação ao cadastro e devolve os novos estados, ou a recusa.
+ * Convidar: só cadastro não arquivado, com e-mail, ainda por convidar (ou convite expirado/cancelado: reenvio).
+ * Aceitar e expirar: só convite pendente. Cancelar: só convite pendente. Aceitar ativa o acesso.
+ * Desativar: só acesso ativo, nunca o próprio e nunca o último administrador. Reativar: só acesso inativo.
+ */
+export function aplicarAcaoAcesso(c: CadastroParaAcesso, acao: AcaoAcesso, ctx: ContextoAcesso): ResultadoAcesso {
+  if (c.arquivado) return recusa('Cadastro arquivado: prepare um cadastro novo para esta pessoa.');
+  const mantem = { estado_convite: c.estado_convite, estado_acesso: c.estado_acesso };
+  switch (acao) {
+    case 'convidar':
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(c.email ?? '').trim())) return recusa('Sem e-mail válido não há convite.', 400);
+      if (c.estado_convite === 'PENDENTE') return recusa('Já existe um convite pendente.');
+      if (c.estado_convite === 'ACEITE') return recusa('O convite já foi aceite.');
+      return { ok: true, ...mantem, estado_convite: 'PENDENTE' };
+    case 'aceitar':
+      if (c.estado_convite !== 'PENDENTE') return recusa('Só um convite pendente pode ser aceite.');
+      return { ok: true, estado_convite: 'ACEITE', estado_acesso: 'ATIVO' };
+    case 'expirar':
+      if (c.estado_convite !== 'PENDENTE') return recusa('Só um convite pendente expira.');
+      return { ok: true, ...mantem, estado_convite: 'EXPIRADO' };
+    case 'cancelar_convite':
+      if (c.estado_convite !== 'PENDENTE') return recusa('Só um convite pendente se cancela.');
+      return { ok: true, ...mantem, estado_convite: 'CANCELADO' };
+    case 'desativar':
+      if (c.estado_acesso !== 'ATIVO') return recusa('Só um acesso ativo se desativa.');
+      if (ctx.ator_user_id && c.user_id && ctx.ator_user_id === c.user_id) return recusa('Não pode desativar o seu próprio acesso.', 403);
+      if (c.funcao === 'ADMIN' && ctx.administradores_ativos <= 1) return recusa('Não se desativa o último administrador.', 403);
+      return { ok: true, ...mantem, estado_acesso: 'INATIVO' };
+    case 'reativar':
+      if (c.estado_acesso !== 'INATIVO') return recusa('Só um acesso inativo se reativa.');
+      return { ok: true, ...mantem, estado_acesso: 'ATIVO' };
+  }
+}

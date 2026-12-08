@@ -125,3 +125,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Distribuição de roteiros (T14h)
 - Regras copiadas de distribuirRoteiros do Base44 (só leitura); haversine + vizinho mais próximo + 2-opt são funções puras curtas, sem dependência. **Decisão:** função pura testada.
+
+## 08/12/2026 — Ciclo de convite e acesso da equipa (T53b)
+- Regras copiadas de fichaCadastralOlive/validacaoAcessoOlive do Base44 (só leitura); nada externo a reutilizar. **Decisão:** função pura testada, sem dependência.
