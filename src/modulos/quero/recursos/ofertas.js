@@ -1,5 +1,6 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { STATUS_OFERTA } from '../opcoes.js';
+import { verificarAcessoOferta, lerConvidados, ErroNegociacao } from '../negociacao.ts';
 
 /** Resposta de um vendedor a uma demanda: produto do seu catálogo e preço (uma oferta sem preço não existe). */
 export const queroOfertas = definirRecurso({
@@ -20,6 +21,21 @@ export const queroOfertas = definirRecurso({
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
   ],
   regras: {
+    // Travas de createOffer (Base44): demanda aberta e dentro do prazo, nunca o dono da demanda, convidados só por convite.
+    antesDeGravar({ atual, final, usuario, servicos }) {
+      if (atual) return;
+      const d = servicos.store.obter('quero_demandas', String(final.demanda_id ?? ''));
+      if (!d) return;
+      try {
+        verificarAcessoOferta(usuario.id, {
+          dono_id: String(d.criado_por ?? ''), estado: d.status, visibilidade: d.visibilidade === 'CONVIDADOS' ? 'CONVIDADOS' : 'PUBLICA',
+          convidados: lerConvidados(d.convidados), prazo_final: d.expira_em || undefined,
+        }, new Date().toISOString());
+      } catch (e) {
+        if (e instanceof ErroNegociacao) throw Object.assign(new Error(e.message), { status: e.status });
+        throw e;
+      }
+    },
     aoCriar({ registro }) { registro.status ??= 'ENVIADA'; },
   },
   acoes: [

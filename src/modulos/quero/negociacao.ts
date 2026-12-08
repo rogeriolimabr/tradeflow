@@ -30,17 +30,29 @@ const textoOferta = z.object({
   fotos: z.array(z.string()).default([]).transform((f) => f.slice(0, 8)),
 });
 
-/** Quem pode ofertar e com que dados: demanda aberta e dentro do prazo, nunca o dono, convidados só por convite. */
-// tipo-unknown: entrada bruta, validada com Zod
-export function validarOferta(vendedorId: string, demanda: DemandaNegociacao, bruto: unknown, agora: string) {
-  const r = textoOferta.safeParse(bruto);
-  if (!r.success) throw new ErroNegociacao(r.error.issues[0]?.message ?? 'Oferta inválida', 400);
+/** Trava de acesso à demanda: aberta e dentro do prazo, nunca o dono, convidados só por convite. */
+export function verificarAcessoOferta(vendedorId: string, demanda: DemandaNegociacao, agora: string): void {
   if (demanda.estado !== 'ABERTA' && demanda.estado !== 'EM_NEGOCIACAO') throw new ErroNegociacao('Demanda encerrada', 400);
   if (demanda.dono_id === vendedorId) throw new ErroNegociacao('Não pode ofertar na sua própria demanda', 400);
   if (demanda.prazo_final && Date.parse(agora) > Date.parse(demanda.prazo_final)) throw new ErroNegociacao('Prazo final da demanda já passou', 400);
   if (demanda.visibilidade === 'CONVIDADOS' && !(demanda.convidados ?? []).includes(vendedorId)) {
     throw new ErroNegociacao('Demanda só para vendedores convidados', 403);
   }
+}
+
+/** Lista de convidados guardada como texto (ids separados por vírgula, ponto e vírgula ou linha). */
+// tipo-unknown: valor guardado na base, verificado dentro da função
+export function lerConvidados(texto: unknown): string[] {
+  if (typeof texto !== 'string') return [];
+  return [...new Set(texto.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))];
+}
+
+/** Quem pode ofertar e com que dados: demanda aberta e dentro do prazo, nunca o dono, convidados só por convite. */
+// tipo-unknown: entrada bruta, validada com Zod
+export function validarOferta(vendedorId: string, demanda: DemandaNegociacao, bruto: unknown, agora: string) {
+  const r = textoOferta.safeParse(bruto);
+  if (!r.success) throw new ErroNegociacao(r.error.issues[0]?.message ?? 'Oferta inválida', 400);
+  verificarAcessoOferta(vendedorId, demanda, agora);
   return { ...r.data, estado: 'ENVIADA' as const };
 }
 
