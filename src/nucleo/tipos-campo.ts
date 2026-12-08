@@ -120,8 +120,9 @@ registrarTipoCampo('ean', {
 // Imagem: endereço de um ficheiro guardado pelo TradeFlow ("arq:<empresa>/<nome>") ou de outro sistema (https://…).
 export const PREFIXO_ARQUIVO = 'arq:';
 registrarTipoCampo('imagem', {
-  normalizar(_c, bruto) {
+  normalizar(c, bruto) {
     const s = texto(bruto).trim();
+    if (c.marcador && s === c.marcador) return { valor: s };
     if (s.startsWith(PREFIXO_ARQUIVO) && /^arq:[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}\.(jpg|png|webp)$/.test(s)) return { valor: s };
     if (/^https:\/\/[^\s"'<>]{4,600}$/.test(s)) return { valor: s };
     return { erro: 'Imagem inválida.' };

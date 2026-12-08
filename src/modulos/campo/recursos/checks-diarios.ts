@@ -34,13 +34,15 @@ export const checksDiarios = definirRecurso({
     { nome: 'checkout_gerente_alt', rotulo: 'Como o gerente confirmou', tipo: 'enum', opcoes: [op('ASSINATURA', 'Assinatura', 'verde'), op('FOTO_REPOSITOR', 'Foto do repositor na loja', 'azul'), op('JUSTIFICATIVA', 'Justificativa', 'amarelo')], secao: 'Gerente' },
     { nome: 'assinatura_gerente', rotulo: 'Assinatura (texto)', tipo: 'texto', max: 200, secao: 'Gerente' },
     { nome: 'foto_prova', rotulo: 'Foto-prova', tipo: 'imagem', secao: 'Fotos' },
-    { nome: 'foto_fachada', rotulo: 'Foto da fachada', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_fachada', marcador: 'PENDENTE_SUPERVISOR', rotulo: 'Foto da fachada', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'foto_antes', rotulo: 'Foto antes da gôndola', tipo: 'imagem', secao: 'Fotos' },
-    { nome: 'foto_depois', rotulo: 'Foto depois da gôndola', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'foto_depois', marcador: 'PENDENTE_SUPERVISOR', rotulo: 'Foto depois da gôndola', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'foto_ponto_extra', rotulo: 'Foto do ponto extra', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'foto_concorrente', rotulo: 'Foto da concorrência', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'loja_perfeita', rotulo: 'Selo Loja Perfeita', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
+    { nome: 'foto_pendente_supervisor', rotulo: 'Foto pendente do supervisor', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true, ajuda: 'Fachada ou foto do depois marcada como PENDENTE_SUPERVISOR (sem telemóvel para fotografar).' },
+    { nome: 'app_versao', rotulo: 'Versão da aplicação', tipo: 'texto', max: 40, secao: 'Relógio', ajuda: 'Telemetria: só se grava na criação.' },
     { nome: 'score_visita', rotulo: 'Pontuação da visita', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, lista: true },
     { nome: 'rupturas', rotulo: 'Itens em ruptura ou a vencer', tipo: 'inteiro', min: 0, somenteLeitura: true },
     { nome: 'duracao_minutos', rotulo: 'Duração (min)', tipo: 'inteiro', min: 0, somenteLeitura: true },
@@ -57,6 +59,7 @@ export const checksDiarios = definirRecurso({
   validar: (r) => validarCheckDiario(r),
   pendencias: [
     { chave: 'relogio_suspeito', rotulo: 'Hora do telemóvel diferente do servidor', teste: (r) => relogioSuspeito(r.diff_dispositivo_servidor_min as number | null) },
+    { chave: 'foto_pendente', rotulo: 'Fotos à espera do supervisor', teste: (r) => r.foto_pendente_supervisor === true },
     { chave: 'transcrito', rotulo: 'Transcritos por validar', teste: (r) => r.status_geral === 'TRANSCRITO' },
   ],
   distribuicoes: [{ titulo: 'Check diário por estado', campo: 'status_geral' }],
@@ -86,6 +89,11 @@ export const checksDiarios = definirRecurso({
         const diff = diferencaRelogioMin(final.timestamp_dispositivo as string | null, new Date().toISOString());
         valores.diff_dispositivo_servidor_min = diff; final.diff_dispositivo_servidor_min = diff;
       }
+      // Telemetria da versão: só na criação, nunca sobrescrita.
+      if (atual) { valores.app_versao = atual.app_versao ?? null; final.app_versao = valores.app_versao; }
+      // Foto pendente do supervisor (fachada ou depois): só o servidor decide.
+      const pendente = final.foto_fachada === 'PENDENTE_SUPERVISOR' || final.foto_depois === 'PENDENTE_SUPERVISOR';
+      valores.foto_pendente_supervisor = pendente; final.foto_pendente_supervisor = pendente;
       // Score, rupturas e duração: sempre calculados aqui a partir dos itens da ficha (nunca vêm do cliente).
       const itens = atual ? servicos.registros.filtrar(usuario, 'check_itens', { check_diario_id: atual.id }) : [];
       const sc = scoreDaFicha(final, gpsOk, itens);
