@@ -140,3 +140,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Recurso contas contratantes (T58b)
 - Liga ao servidor as regras do portal (portal-cliente.ts, T58a); réplica de ContaContratante do Base44 (só leitura); mesmo padrão dos outros recursos; nada externo a reutilizar. **Decisão:** recurso próprio, sem dependência.
+
+## 08/12/2026 — Falhas de stock e avisos de atenção (T28)
+- Réplica de FalhaGuardarStock e AvisoAtencao do Base44 (só leitura); mesmo padrão dos outros recursos do Campo; nada externo a reutilizar. **Decisão:** recursos próprios, sem dependência.
