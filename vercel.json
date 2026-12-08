@@ -4,8 +4,7 @@
     "deploymentEnabled": {
       "producao": true,
       "main": false,
-      "claude/**": false,
-      "**": false
+      "claude/**": false
     }
   }
 }
