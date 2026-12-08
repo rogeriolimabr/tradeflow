@@ -154,3 +154,15 @@ test('trava: selo Loja Perfeita só com itens sem ruptura, score 100 e fotos ant
     assert.match(String(mau.motivo_nao_selo), /1 ruptura\(s\) detectada\(s\); score 95/);
   } finally { t.fechar(); }
 });
+
+test('trava: foto pendente do supervisor só do servidor; app_versao só na criação', () => {
+  const t = cenario();
+  try {
+    const c = t.r.criar(t.promotor1, 'checks_diarios', { ...t.base, foto_fachada: 'PENDENTE_SUPERVISOR', foto_pendente_supervisor: false, app_versao: '1.0.0' });
+    assert.equal(c.foto_pendente_supervisor, true);
+    assert.equal(c.app_versao, '1.0.0');
+    const u = t.r.atualizar(t.promotor1, 'checks_diarios', c.id, { foto_fachada: FOTO, foto_pendente_supervisor: true, app_versao: '9.9.9' });
+    assert.equal(u.foto_pendente_supervisor, false);
+    assert.equal(u.app_versao, '1.0.0');
+  } finally { t.fechar(); }
+});

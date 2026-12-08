@@ -62,6 +62,8 @@ export interface DefCampo {
   readonly filtro?: boolean;
   readonly secao?: string;
   readonly ajuda?: string;
+  /** Só para `imagem`: valor fixo aceite no lugar do endereço (ex.: marcador de foto pendente do supervisor). */
+  readonly marcador?: string;
   readonly opcoes?: readonly Opcao[];
   /** Cadastro de destino (tipo "ref"). */
   readonly ref?: string;
