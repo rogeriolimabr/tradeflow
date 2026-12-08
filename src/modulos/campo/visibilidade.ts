@@ -101,3 +101,23 @@ export function erroLevantamento(e: { nome: unknown; exposicao: unknown }): { ca
   if (e.exposicao !== undefined && e.exposicao !== null && e.exposicao !== '' && !(EXPOSICOES_VIS as readonly unknown[]).includes(e.exposicao)) return { campo: 'exposicao', mensagem: 'Exposição inválida. Use: OTIMA, BOA, REGULAR ou MA.' }; // tipo-unknown: valores vindos do telemóvel, validados aqui
   return null;
 }
+
+export const TIPOS_APLICACAO_VIS = ['GONDOLA', 'PONTO_EXTRA', 'DISPLAY', 'CARTAZ', 'BANDEIRA', 'OUTRO'] as const;
+/** Prazo (horas) após o check-out em que ainda se aceitam evidências pendentes de sincronização (visSalvarAplicacao). */
+export const PRAZO_EVIDENCIA_HORAS = 72;
+
+/** Validação da aplicação de material (visSalvarAplicacao): tipo da lista, quantidade inteira 1–10000 (omissão 1) e fotografia obrigatória. */
+export function erroAplicacao(e: { tipo: unknown; quantidade: unknown; temFoto: boolean }): { campo: string; mensagem: string } | null { // tipo-unknown: valores vindos do telemóvel, validados aqui
+  if (!(TIPOS_APLICACAO_VIS as readonly unknown[]).includes(e.tipo)) return { campo: 'tipo', mensagem: 'Tipo de material inválido.' };
+  const q = e.quantidade === undefined || e.quantidade === null || e.quantidade === '' ? 1 : Number(e.quantidade);
+  if (!Number.isInteger(q) || q < 1 || q > 10000) return { campo: 'quantidade', mensagem: 'Quantidade inválida (1 a 10000).' };
+  if (!e.temFoto) return { campo: 'foto_depois', mensagem: 'Fotografia obrigatória.' };
+  return null;
+}
+
+/** Fora do prazo de sincronização: check-out há mais de 72 h. */
+export function evidenciaForaDoPrazo(checkoutEm: unknown, agora: number = Date.now()): boolean { // tipo-unknown: campo de data lido do armazenamento
+  if (typeof checkoutEm !== 'string' || checkoutEm === '') return false;
+  const t = new Date(checkoutEm).getTime();
+  return Number.isFinite(t) && agora - t > PRAZO_EVIDENCIA_HORAS * 3_600_000;
+}
