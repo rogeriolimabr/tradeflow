@@ -36,3 +36,58 @@ export function emFolga(data: string, folgaSemanal: readonly number[], folgaCole
   const dia = new Date(`${data}T12:00:00Z`).getUTCDay();
   return folgaColetiva.includes(dia) || folgaSemanal.includes(dia);
 }
+
+// ---- Recolha: dos registos do período para a atividade de cada colaborador (calcularRankingPeriodo) ----
+export type FichaCheck = {
+  data: string; status_geral?: string | null; hora_chegada?: string | null;
+  autores: readonly (string | null | undefined)[]; // created_by_id, repositor_id, preenchido_por_id
+  fotos?: readonly (string | null | undefined)[];
+};
+export type EntradaRanking = {
+  /** Só quem está na lista conta (colaboradores ativos + campo da empresa); admin/misto ficam de fora. */
+  elegiveis: readonly string[];
+  folgaSemanal?: Readonly<Record<string, readonly number[]>>;
+  folgaColetiva?: readonly number[];
+  checks?: readonly FichaCheck[];
+  vendas?: readonly { user_id?: string | null; valor_total?: number | null }[];
+  presencas?: readonly { user_id?: string | null; data: string }[];
+  ocorrencias?: readonly { user_id?: string | null; foto_url?: string | null }[];
+  posts?: readonly { autor_id?: string | null; moderacao_status?: string | null }[];
+  erros?: readonly { user_id?: string | null }[];
+  /** Pontos extra concluídos por pessoa já resolvidos pelas lojas dela (cada loja do ponto extra conta 1). */
+  pontos_extra?: Readonly<Record<string, number>>;
+};
+
+/**
+ * Regras do Base44: visita = ficha CONCLUIDO; check-in = tem hora de chegada; fotos reais (não "offline:");
+ * atividade em folga (semanal ou coletiva) não conta; vendas, ocorrências, posts e erros não olham para folga;
+ * assiduidade = dias distintos de presença fora de folga; só posts APROVADO; só ocorrência com foto.
+ * Só entra no resultado quem tem alguma atividade.
+ */
+export function atividadePorColaborador(e: EntradaRanking): AtividadeColaborador[] {
+  const ok = new Set(e.elegiveis);
+  const colet = e.folgaColetiva ?? [];
+  const folga = (uid: string, data: string) => emFolga(data, e.folgaSemanal?.[uid] ?? [], colet);
+  const mapa = new Map<string, AtividadeColaborador & { dias: Set<string> }>();
+  const eu = (uid: string) => {
+    let a = mapa.get(uid);
+    if (!a) { a = { user_id: uid, visitas: 0, checkins: 0, fotos: 0, ponto_extra: 0, ocorrencias_foto: 0, vendas_kz: 0, dias_ponto: 0, posts: 0, erros: 0, dias: new Set() }; mapa.set(uid, a); }
+    return a;
+  };
+  for (const c of e.checks ?? []) {
+    for (const uid of c.autores) {
+      if (!uid || !ok.has(uid) || folga(uid, c.data)) continue;
+      const a = eu(uid);
+      if (c.status_geral === 'CONCLUIDO') a.visitas += 1;
+      if (c.hora_chegada) a.checkins += 1;
+      a.fotos += (c.fotos ?? []).filter((f) => f && !String(f).startsWith('offline:')).length;
+    }
+  }
+  for (const v of e.vendas ?? []) if (v.user_id && ok.has(v.user_id)) eu(v.user_id).vendas_kz += POS(Number(v.valor_total ?? 0));
+  for (const p of e.presencas ?? []) if (p.user_id && ok.has(p.user_id) && !folga(p.user_id, p.data)) eu(p.user_id).dias.add(p.data);
+  for (const o of e.ocorrencias ?? []) if (o.user_id && ok.has(o.user_id) && o.foto_url) eu(o.user_id).ocorrencias_foto += 1;
+  for (const p of e.posts ?? []) if (p.autor_id && ok.has(p.autor_id) && p.moderacao_status === 'APROVADO') eu(p.autor_id).posts += 1;
+  for (const r of e.erros ?? []) if (r.user_id && ok.has(r.user_id)) eu(r.user_id).erros += 1;
+  for (const [uid, n] of Object.entries(e.pontos_extra ?? {})) if (ok.has(uid) && POS(n) > 0) eu(uid).ponto_extra += POS(n);
+  return [...mapa.values()].map(({ dias, ...a }) => ({ ...a, dias_ponto: dias.size }));
+}
