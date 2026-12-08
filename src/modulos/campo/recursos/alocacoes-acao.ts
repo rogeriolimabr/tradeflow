@@ -64,6 +64,7 @@ export const alocacoesAcao = definirRecurso({
       try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.pessoa_id)); } catch { erros.pessoa_id = 'Pessoa inexistente.'; return; }
       if (!atual && pessoa.status !== 'ATIVO') { erros.pessoa_id = 'A pessoa alocada precisa de estar ativa.'; return; }
       pondo('pessoa_nome', String(pessoa.nome ?? ''));
+      if (!atual && final.substitui_alocacao_id) pondo('status', 'ATIVA');
       const todos = servicos.store.todos('alocacoes_acao').filter((r) => !r.arquivado && r.empresa_id === (atual?.empresa_id ?? usuario.empresa_id));
       if (jaAtivaNaAcao(todos, { acao_id: final.acao_id, pessoa_tipo: final.pessoa_tipo, pessoa_id: final.pessoa_id, status: final.status }, atual?.id)) { erros.pessoa_id = 'Esta pessoa já está ativa na ação.'; return; }
       if (!atual && final.substitui_alocacao_id) {
@@ -74,7 +75,6 @@ export const alocacoesAcao = definirRecurso({
           if (!final[k] && antigo[k]) pondo(k, antigo[k] as Valor);
         }
         if (antigo && final.principal !== true) pondo('principal', antigo.principal === true);
-        pondo('status', 'ATIVA');
       } else if (!atual) { pondo('motivo_substituicao', null); }
     },
     depois({ acao, registro, servicos, usuario }) {

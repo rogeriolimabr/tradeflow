@@ -105,7 +105,11 @@ test('trava: substituição recusada sem motivo, sem vínculo ativo, com a mesma
     assert.ok(erroDe(() => t.aloc(t.bia, { substitui_alocacao_id: velha.id })).detalhes.erros.motivo_substituicao);
     assert.ok(erroDe(() => t.aloc(t.ana, { substitui_alocacao_id: velha.id, motivo_substituicao: 'x', status: 'RESERVA' })).detalhes.erros.pessoa_id);
     assert.ok(erroDe(() => t.r.criar(t.gestor1, 'alocacoes_acao', { acao_id: t.acao.id, pessoa_tipo: 'SUPERVISOR', pessoa_id: t.bia.id, substitui_alocacao_id: velha.id, motivo_substituicao: 'x' })).detalhes.erros.pessoa_tipo);
-    t.aloc(t.bia, { substitui_alocacao_id: velha.id, motivo_substituicao: 'x' });
+    t.aloc(t.bia);
+    // a Bia já está ativa na ação: pedir a substituição com outro estado não contorna a trava
+    assert.ok(erroDe(() => t.aloc(t.bia, { substitui_alocacao_id: velha.id, motivo_substituicao: 'x', status: 'RESERVA' })).detalhes.erros.pessoa_id);
+    const dan = t.r.criar(t.gestor1, 'colaboradores', { nome: 'Dan', funcao: 'PROMOTOR' });
+    t.aloc(dan, { substitui_alocacao_id: velha.id, motivo_substituicao: 'x' });
     const cat = t.r.criar(t.gestor1, 'colaboradores', { nome: 'Cat', funcao: 'PROMOTOR' });
     assert.ok(erroDe(() => t.aloc(cat, { substitui_alocacao_id: velha.id, motivo_substituicao: 'y' })).detalhes.erros.substitui_alocacao_id);
   } finally { t.fechar(); }
