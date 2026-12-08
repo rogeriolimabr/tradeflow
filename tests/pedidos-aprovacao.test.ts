@@ -123,3 +123,19 @@ test('trava (T53h): quem tem cadastro de equipa ativo fica limitado à matriz da
     assert.equal(t.estado(p.id), 'ENVIADO');
   } finally { t.fechar(); }
 });
+
+test('trava (T53j): criar pedido, venda direta e entrega consultam a matriz da função', () => {
+  const t = cenario();
+  try {
+    // tipo-unknown: o serviço quero não está tipado no ambiente de teste
+    const quero = (t as unknown as { quero: { criarPedido(u: unknown, d: unknown): unknown; vendaDireta(u: unknown, d: unknown): unknown; novaEntrega(u: unknown, id: string): unknown } }).quero;
+    const agora = new Date().toISOString();
+    const ligar = (funcao: string) => t.store.inserir('cadastros_equipa', { empresa_id: t.gestor1.empresa_id, nome: 'Pessoa', email: 'p@x.ao', funcao, matricula: `M-${funcao}`, user_id: t.gestor1.id, estado_convite: 'ACEITE', estado_acesso: 'ATIVO', criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 });
+    const p = t.pedido();
+    ligar('ARMAZEM');
+    assert.equal(erroDe(() => quero.criarPedido(t.gestor1, { request_id: 'req-matriz-1', itens: [] })).status, 403);
+    assert.equal(erroDe(() => quero.vendaDireta(t.gestor1, { request_id: 'req-matriz-2', itens: [] })).status, 403);
+    // ARMAZEM pode criar entregas: passa a matriz e só falha por o pedido não estar à espera de entrega (409)
+    assert.equal(erroDe(() => quero.novaEntrega(t.gestor1, p.id)).status, 409);
+  } finally { t.fechar(); }
+});
