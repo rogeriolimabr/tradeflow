@@ -108,3 +108,35 @@ test('trava: log de acessos — anónimo por omissão, tipo e resultado válidos
     assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'log_acessos_link', { tipo: 'CAMPO' })).status >= 400);
   } finally { t.fechar(); }
 });
+
+type Validar = (p: { token: string; tipo: string; identificador?: string; ip?: string }, hoje: string) => { httpCode: number; motivo: string | null; acao: { nome: string } | null };
+// tipo-unknown: o ambiente de teste vem de JS sem tipos, o serviço do módulo é lido pelo nome
+const validar = (t: object): Validar => (t as unknown as { campo: { validarLinkAcao: Validar } }).campo.validarLinkAcao;
+
+test('validação pública: 200 abre e conta, 401/410 recusam, tipo errado é inválido, tudo fica no log', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero', status: 'ativa' });
+    const campo = t.registros.criar(t.gestor1, 'links_acao', { acao_id: acao.id, tipo: 'CAMPO' });
+    const token = String(campo.token);
+    const ok = validar(t)({ token, tipo: 'CAMPO', identificador: 'ana@x.ao', ip: '1.2.3.4' }, '2026-12-08');
+    assert.equal(ok.httpCode, 200);
+    assert.equal(ok.acao?.nome, 'Natal Kero');
+    const dep = t.store.todos('links_acao').find((r) => r.id === campo.id);
+    assert.equal(dep?.acessos, 1);
+    assert.equal(dep?.ultimo_usuario_email, 'ana@x.ao');
+    assert.equal(validar(t)({ token, tipo: 'CLIENTE' }, '2026-12-08').httpCode, 401);
+    assert.equal(validar(t)({ token: 'nada', tipo: 'CAMPO' }, '2026-12-08').httpCode, 401);
+    const logs = t.store.todos('log_acessos_link');
+    assert.deepEqual(logs.map((l) => l.resultado).sort(), ['ACESSO_INVALIDO', 'SESSAO_ABERTA']); // o token desconhecido não grava
+    assert.equal(logs.find((l) => l.resultado === 'SESSAO_ABERTA')?.empresa_id, t.emp1.id);
+    t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { status: 'concluida' });
+    const fim = validar(t)({ token, tipo: 'CAMPO' }, '2026-12-08');
+    assert.equal(fim.httpCode, 410);
+    assert.equal(fim.acao, null);
+    assert.equal(t.store.todos('links_acao').find((r) => r.id === campo.id)?.acessos, 1); // recusa não conta
+    t.registros.atualizar(t.gestor1, 'links_acao', String(campo.id), { ativo: false });
+    assert.equal(validar(t)({ token, tipo: 'CAMPO' }, '2026-12-08').motivo, 'link_revogado');
+    assert.ok(t.store.todos('log_acessos_link').some((l) => l.resultado === 'LINK_REVOGADO'));
+  } finally { t.fechar(); }
+});
