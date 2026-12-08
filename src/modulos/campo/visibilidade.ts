@@ -66,3 +66,29 @@ export const PAPEIS_EXECUTORES_VIS = ['EXECUTOR', 'MERCHANDISER', 'SUPERVISOR'] 
 export function podeFazerCheckinVis(m: VinculoVis): boolean {
   return vinculoVisAtivo(m) && (PAPEIS_EXECUTORES_VIS as readonly string[]).includes(String(m?.papel));
 }
+
+/**
+ * Acesso ao módulo (checkModuleActive + checkMembro dos visHelpers): uma só configuração ativa na empresa e um único vínculo ativo
+ * com papel executor. Devolve 'modulo' (módulo desligado), 'permissao' (sem vínculo executor) ou null (pode).
+ */
+export function falhaAcessoVis(configs: readonly Readonly<Record<string, unknown>>[], membros: readonly Readonly<Record<string, unknown>>[]): 'modulo' | 'permissao' | null { // tipo-unknown: valores vindos do telemóvel, validados aqui
+  if (configs.length !== 1 || configs[0]?.ativo !== true) return 'modulo';
+  if (membros.length !== 1 || !podeFazerCheckinVis(membros[0])) return 'permissao';
+  return null;
+}
+
+export const ESTADOS_CONCLUSAO_ORDEM = ['FEITA', 'NAO_FEITA'] as const;
+export const DECLARACAO_ORDEM = 'Declaro que conferi as informações da tarefa antes de a terminar.';
+
+/**
+ * Validação da conclusão de uma ordem (visConcluirOrdem): estado FEITA ou NAO_FEITA; NAO_FEITA exige motivo; confirmação explícita
+ * obrigatória; FEITA exige descrição da execução ou foto de evidência. Devolve o campo e a mensagem do 1.º erro, ou null.
+ */
+export function erroConclusaoOrdem(e: { estado: unknown; motivo: unknown; observacao: unknown; confirmado: unknown; temFoto: boolean }): { campo: string; mensagem: string } | null { // tipo-unknown: valores vindos do telemóvel, validados aqui
+  const texto = (v: unknown) => typeof v === 'string' && v.trim().length > 0; // tipo-unknown: valores vindos do telemóvel, validados aqui
+  if (!(ESTADOS_CONCLUSAO_ORDEM as readonly unknown[]).includes(e.estado)) return { campo: 'estado', mensagem: 'Estado inválido. Use: FEITA ou NAO_FEITA.' };
+  if (e.estado === 'NAO_FEITA' && !texto(e.motivo)) return { campo: 'motivo', mensagem: 'Motivo obrigatório quando a ordem não é feita.' };
+  if (e.confirmado !== true) return { campo: 'confirmado_conclusao', mensagem: 'Confirmação explícita das informações obrigatória.' };
+  if (e.estado === 'FEITA' && !texto(e.observacao) && !e.temFoto) return { campo: 'observacao_conclusao', mensagem: 'Descreve a execução ou junta evidência fotográfica para concluir.' };
+  return null;
+}

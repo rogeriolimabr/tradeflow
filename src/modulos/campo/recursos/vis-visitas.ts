@@ -3,7 +3,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, dataDeLuanda } from '../regras.js';
-import { avaliarGpsVis, diferencaRelogioMin, podeFazerCheckinVis, RAIO_VIS_M } from '../visibilidade.ts';
+import { avaliarGpsVis, diferencaRelogioMin, falhaAcessoVis, RAIO_VIS_M } from '../visibilidade.ts';
 
 const ESTADOS = [op('CHECKIN_FEITO', 'Check-in feito', 'azul'), op('CHECKOUT_FEITO', 'Check-out feito', 'verde'), op('SEM_REFERENCIA_GPS', 'Sem referência GPS', 'amarelo'), op('FORA_DO_RAIO', 'Fora do raio', 'vermelho'), op('CANCELADA', 'Cancelada', 'cinza')];
 const SO_SERVIDOR = ['data', 'checkin_em', 'checkout_em', 'distancia_loja_m', 'distancia_checkout_m', 'status', 'loja_sem_referencia', 'motivo_sem_referencia', 'fora_do_raio', 'raio_configurado_m', 'diff_dispositivo_servidor_min'];
@@ -60,10 +60,12 @@ export const visVisitas = definirRecurso({
       if (!atual) {
         // Acesso (visCheckInOut): módulo ativo na empresa e um único vínculo ativo EXECUTOR/MERCHANDISER/SUPERVISOR.
         const empresa = String(usuario.empresa_id ?? '');
-        const configs = servicos.store.todos('vis_config_empresa').filter((r) => !r.arquivado && r.empresa_id === empresa);
-        if (configs[0]?.ativo !== true || configs.length !== 1) { erros.loja_id = 'Módulo de Visibilidade PDV não ativo para esta empresa.'; return; }
-        const membros = servicos.store.todos('vis_membros').filter((r) => !r.arquivado && r.empresa_id === empresa && r.usuario_id === usuario.id && r.ativo === true);
-        if (membros.length !== 1 || !podeFazerCheckinVis({ ativo: membros[0]?.ativo, papel: membros[0]?.papel })) { erros.loja_id = 'Sem permissão. Apenas MERCHANDISER, EXECUTOR ou SUPERVISOR podem fazer check-in.'; return; }
+        const falha = falhaAcessoVis(
+          servicos.store.todos('vis_config_empresa').filter((r) => !r.arquivado && r.empresa_id === empresa),
+          servicos.store.todos('vis_membros').filter((r) => !r.arquivado && r.empresa_id === empresa && r.usuario_id === usuario.id && r.ativo === true),
+        );
+        if (falha === 'modulo') { erros.loja_id = 'Módulo de Visibilidade PDV não ativo para esta empresa.'; return; }
+        if (falha === 'permissao') { erros.loja_id = 'Sem permissão. Apenas MERCHANDISER, EXECUTOR ou SUPERVISOR podem fazer check-in.'; return; }
         const semColaborador = fixarColaborador(ctx);
         if (semColaborador) erros.colaborador_id = semColaborador;
         const hoje = dataDeLuanda(agora);
