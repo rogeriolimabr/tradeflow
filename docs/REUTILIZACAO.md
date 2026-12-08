@@ -82,3 +82,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Formação (T25)
 - Três recursos novos no módulo Organização sobre o motor existente; ID do YouTube, score e código do certificado são regras próprias (código com `crypto.getRandomValues`, sem dependência). **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Suporte e dificuldades (T27)
+- Dois recursos novos no módulo Organização sobre o motor existente; carimbos de resolução e escopo por solicitante são regras próprias, nada externo a reutilizar. **Decisão:** sem dependência nova.
