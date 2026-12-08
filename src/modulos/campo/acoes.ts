@@ -1,3 +1,4 @@
+import { z } from 'zod';
 // Ações de campo (réplica de Acao do Base44): regras puras.
 export const STATUS_ACAO = ['rascunho', 'planeamento', 'ativa', 'concluida', 'cancelada'] as const;
 
@@ -42,28 +43,22 @@ export function custoTotalMaterial(qtdNecessaria: number, custoUnitario: number)
   return q * c;
 }
 
-export type KpiAcao = { nome: string; meta: number; atual: number; unidade: string };
+const numeroKpi = z.coerce.number({ message: 'Meta e atual do KPI têm de ser números ≥ 0.' }).finite('Meta e atual do KPI têm de ser números ≥ 0.').min(0, 'Meta e atual do KPI têm de ser números ≥ 0.');
+const esquemaKpi = z.object({
+  nome: z.string({ message: 'Cada KPI precisa de nome.' }).trim().min(1, 'Cada KPI precisa de nome.').max(100, 'Nome de KPI demasiado longo (máx. 100).'),
+  meta: numeroKpi.default(0),
+  atual: numeroKpi.default(0),
+  unidade: z.string().trim().max(20, 'Unidade de KPI demasiado longa (máx. 20).').default('').transform((u) => u || 'unid.'),
+});
+const esquemaKpis = z.array(esquemaKpi, { message: 'Lista de KPIs inválida.' }).max(30, 'No máximo 30 KPIs por ação.');
 
-/** KPIs da ação (réplica de Acao.kpis / aba KPIs): até 30; nome obrigatório (≤ 100), meta e atual números ≥ 0, unidade ≤ 20 (omissão «unid.»). */
-// tipo-unknown: texto JSON vindo do pedido, validado item a item
+export type KpiAcao = z.infer<typeof esquemaKpi>;
+
+/** KPIs da ação (réplica de Acao.kpis / aba KPIs): até 30; nome obrigatório (≤ 100), meta e atual números ≥ 0, unidade ≤ 20 (omissão «unid.»). Zod (D14). */
+// tipo-unknown: texto JSON vindo do pedido, validado com Zod
 export function lerKpis(texto: unknown): { kpis: KpiAcao[] } | { erro: string } {
   let bruto: unknown; // tipo-unknown: JSON ainda não validado
   try { bruto = JSON.parse(String(texto ?? '[]')); } catch { return { erro: 'Lista de KPIs inválida.' }; }
-  if (!Array.isArray(bruto)) return { erro: 'Lista de KPIs inválida.' };
-  if (bruto.length > 30) return { erro: 'No máximo 30 KPIs por ação.' };
-  const kpis: KpiAcao[] = [];
-  for (const item of bruto as unknown[]) { // tipo-unknown: item do JSON
-    if (typeof item !== 'object' || item === null) return { erro: 'Lista de KPIs inválida.' };
-    const k = item as Record<string, unknown>; // tipo-unknown: campos do item
-    const nome = String(k['nome'] ?? '').trim();
-    if (nome === '') return { erro: 'Cada KPI precisa de nome.' };
-    if (nome.length > 100) return { erro: 'Nome de KPI demasiado longo (máx. 100).' };
-    const meta = Number(k['meta'] ?? 0);
-    const atual = Number(k['atual'] ?? 0);
-    if (!Number.isFinite(meta) || meta < 0 || !Number.isFinite(atual) || atual < 0) return { erro: 'Meta e atual do KPI têm de ser números ≥ 0.' };
-    const unidade = String(k['unidade'] ?? '').trim() || 'unid.';
-    if (unidade.length > 20) return { erro: 'Unidade de KPI demasiado longa (máx. 20).' };
-    kpis.push({ nome, meta, atual, unidade });
-  }
-  return { kpis };
+  const r = esquemaKpis.safeParse(bruto);
+  return r.success ? { kpis: r.data } : { erro: r.error.issues[0]?.message ?? 'Lista de KPIs inválida.' };
 }
