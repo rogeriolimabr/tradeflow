@@ -107,3 +107,19 @@ test('trava: o limite de crédito conta os aprovados e volta a ser verificado ao
     assert.equal(t.estado(b.id), 'ENVIADO');
   } finally { t.fechar(); }
 });
+
+test('trava (T53h): quem tem cadastro de equipa ativo fica limitado à matriz da sua função', () => {
+  const t = cenario();
+  try {
+    const ligar = (u: { id: string; empresa_id: string | null }, funcao: string) => {
+      const agora = new Date().toISOString();
+      t.store.inserir('cadastros_equipa', { empresa_id: u.empresa_id, nome: `Pessoa ${u.id}`, email: `${u.id}@x.ao`, funcao, matricula: `M-${u.id}`, user_id: u.id, estado_convite: 'ACEITE', estado_acesso: 'ATIVO', criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 });
+    };
+    const p = t.pedido();
+    t.r.executarAcao(t.gestor1, 'quero_pedidos', p.id, 'submeter');
+    ligar(t.gestor1, 'VENDEDOR');
+    const e = erroDe(() => t.r.executarAcao(t.gestor1, 'quero_pedidos', p.id, 'aprovar'));
+    assert.equal(e.status, 403);
+    assert.equal(t.estado(p.id), 'ENVIADO');
+  } finally { t.fechar(); }
+});
