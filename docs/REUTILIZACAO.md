@@ -70,3 +70,8 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Ata diária de melhorias (T24)
 - Três recursos novos no módulo Organização (por empresa: o motor só mostra a não-admin o que é da sua empresa) sobre o motor existente; correção do quiz é regra própria, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 07/12/2026 — Máquina OCI para os turnos B e C (scripts/oci/)
+- Avaliado: Vercel Sandbox (45 min por sessão e 5 h de CPU/mês no plano grátis — curto), GitHub Actions com
+  `anthropics/claude-code-action` (exige chave de API, não a assinatura). Usado: o instalador oficial do Claude Code
+  (`claude.ai/install.sh`), `claude setup-token` para a assinatura e `gh` oficial; o laço (`turno.sh`) é nosso e mínimo.
