@@ -49,3 +49,19 @@ test('trava: danificada recusada (422), motivo curto 400, promotor 403', () => {
     assert.equal(t.saldo(), 6);
   } finally { t.fechar(); }
 });
+
+test('abate à venda: devolução recebida cria evento DEVOLUCAO_RECEBIDA ao preço da linha e reduz o valor líquido', () => {
+  const t = cenario();
+  try {
+    if (!t.temRecebedor) t.store.db.prepare("INSERT INTO usuarios (id, empresa_id, nome, email, papel, ativo, criado_em, atualizado_em) VALUES ('u-g1', ?, 'Gestor 1', 'g1@teste.ao', 'gestor', 1, '2026-01-01', '2026-01-01')").run(t.emp1.id);
+    const venda = () => t.store.todos('quero_vendas')[0] ?? { valor_liquido: -1 };
+    assert.equal(Number(venda().valor_liquido), 6000);
+    const d = t.devolver();
+    assert.equal(Number(d.valor_abatido), 1500);
+    const eventos = t.store.todos('quero_eventos_venda').filter((e) => e.tipo === 'DEVOLUCAO_RECEBIDA');
+    assert.equal(eventos.length, 1); assert.equal(Number(eventos[0]?.valor), -1500);
+    assert.equal(Number(venda().valor_liquido), 4500);
+    t.devolver({ request_id: 'req-dev-0002', quantidade: 3 });
+    assert.equal(Number(venda().valor_liquido), 0);
+  } finally { t.fechar(); }
+});

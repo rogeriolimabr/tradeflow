@@ -1,6 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
-import { planearDevolucaoCliente, entreguePorProduto, type DevolucaoCliente } from '../devolucao-cliente.ts';
+import { planearDevolucaoCliente, entreguePorProduto, abaterDevolucaoNaVenda, type DevolucaoCliente } from '../devolucao-cliente.ts';
+import { saldoEventos, mesLuanda } from './vendas.ts';
 
 // tipo-unknown: valor de campo, de qualquer tipo
 const num = (v: unknown): number => Number(v) || 0;
@@ -28,6 +29,8 @@ export const queroDevolucoesCliente = definirRecurso({
     { nome: 'recebedor_user_id', rotulo: 'Recebido por', tipo: 'texto', obrigatorio: true, max: 80 },
     { nome: 'local_id', rotulo: 'Local de reposição', tipo: 'texto', somenteLeitura: true, max: 80, oculto: true },
     { nome: 'efeito_financeiro', rotulo: 'Efeito financeiro', tipo: 'booleano', somenteLeitura: true, padrao: true },
+    { nome: 'valor_abatido', rotulo: 'Valor abatido da venda (Kz)', tipo: 'inteiro', min: 0, somenteLeitura: true, padrao: 0, lista: true },
+    { nome: 'aviso_financeiro', rotulo: 'Aviso financeiro', tipo: 'texto', somenteLeitura: true, max: 200 },
     { nome: 'request_id', rotulo: 'Identificador do envio', tipo: 'texto', obrigatorio: true, max: 64, oculto: true },
   ],
   unicos: [['request_id']],
@@ -65,10 +68,36 @@ export const queroDevolucoesCliente = definirRecurso({
       const entrega = entregas.find((e) => ['ENTREGUE', 'ENCERRADA'].includes(String(e.status)) && e.local_saida_id);
       valores.local_id = entrega ? String(entrega.local_saida_id) : null; final.local_id = valores.local_id;
       valores.efeito_financeiro = r.valor.efeito_financeiro; final.efeito_financeiro = r.valor.efeito_financeiro;
+      // Abate à venda confirmada: preço efetivo da linha, limitado ao saldo ainda de pé (só o conforme, só com efeito financeiro).
+      const venda = store.todos('quero_vendas').find((v) => v.pedido_id === final.pedido_id && v.status === 'CONFIRMADA' && !v.arquivado);
+      const linha = store.todos('quero_pedido_itens').find((i) => i.pedido_id === final.pedido_id && i.produto_id === final.produto_id && !i.arquivado);
+      const abate = abaterDevolucaoNaVenda({
+        quantidade: num(final.quantidade),
+        valor_linha: linha ? num(linha.quantidade) * num(linha.preco_unitario_kz) - num(linha.desconto_kz) : 0,
+        quantidade_linha: linha ? num(linha.quantidade) : 0,
+        saldo_venda: venda && r.valor.efeito_financeiro ? saldoEventos(store.todos('quero_eventos_venda').filter((e) => e.venda_id === venda.id)) : null,
+        venda_cancelada: !r.valor.efeito_financeiro,
+      });
+      valores.valor_abatido = abate.abatido; final.valor_abatido = abate.abatido;
+      valores.aviso_financeiro = abate.aviso; final.aviso_financeiro = abate.aviso;
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Uma devolução registada não se arquiva.'); },
     depois({ acao, registro, usuario, servicos }) {
-      if (acao !== 'criar' || !registro.local_id) return;
+      if (acao !== 'criar') return;
+      const abatido = num(registro.valor_abatido);
+      if (abatido > 0) {
+        const venda = servicos.store.todos('quero_vendas').find((v) => v.pedido_id === registro.pedido_id && v.status === 'CONFIRMADA' && !v.arquivado);
+        if (venda) {
+          const agora = new Date().toISOString();
+          servicos.registros.criar(usuario, 'quero_eventos_venda', { empresa_id: registro.empresa_id }, { porServico: true, definir: {
+            venda_id: venda.id, pedido_id: registro.pedido_id, tipo: 'DEVOLUCAO_RECEBIDA', valor: -abatido, mes: mesLuanda(agora), data_hora: agora,
+            responsavel_id: usuario.id, motivo: `Devolução de cliente recebida pelo armazém: ${String(registro.motivo).slice(0, 150)}`, request_id: `DEVCLI-FIN:${String(registro.request_id)}`,
+          } });
+          const saldo = saldoEventos(servicos.store.todos('quero_eventos_venda').filter((e) => e.venda_id === venda.id));
+          servicos.registros.atualizar(usuario, 'quero_vendas', String(venda.id), {}, { porServico: true, definir: { valor_liquido: Math.max(0, Math.round(saldo)) } });
+        }
+      }
+      if (!registro.local_id) return;
       servicos.registros.criar(usuario, 'kubuka_movimentos_stock', { empresa_id: registro.empresa_id, produto_id: registro.produto_id, local_id: registro.local_id, tipo: 'DEVOLUCAO', quantidade: registro.quantidade, motivo: registro.motivo }, {
         porServico: true, requestId: `DEVCLI:${String(registro.request_id)}`, definir: { origem_modulo: 'QUERO', origem_tipo: 'quero_devolucoes_cliente', origem_id: registro.id },
       });

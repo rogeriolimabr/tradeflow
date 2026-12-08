@@ -1,7 +1,7 @@
 // Devolução de cliente (T52e): uma verificação por trava do Base44 (entregaOlive registar_devolucao_cliente).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { entreguePorProduto, planearDevolucaoCliente } from '../src/modulos/quero/devolucao-cliente.ts';
+import { entreguePorProduto, planearDevolucaoCliente, abaterDevolucaoNaVenda } from '../src/modulos/quero/devolucao-cliente.ts';
 
 const estado = (extra = {}) => ({
   pedido_status: 'ENTREGUE', venda_anulada: false,
@@ -66,4 +66,15 @@ test('venda anulada: stock repõe mas sem efeito financeiro; pedido não entregu
   assert.ok(r.ok);
   if (r.ok) { assert.equal(r.valor.efeito_financeiro, false); assert.equal(r.valor.total_recebido, 4); }
   assert.equal(codigo(planearDevolucaoCliente(ent(), estado({ pedido_status: 'APROVADO' }))), 409);
+});
+
+test('abate à venda: preço efetivo da linha, limitado ao saldo, sem venda não abate', () => {
+  const base = { quantidade: 2, valor_linha: 4000, quantidade_linha: 4, venda_cancelada: false };
+  assert.deepEqual(abaterDevolucaoNaVenda({ ...base, saldo_venda: 4000 }), { calculado: 2000, abatido: 2000, aviso: null });
+  const limitado = abaterDevolucaoNaVenda({ ...base, saldo_venda: 500 });
+  assert.equal(limitado.abatido, 500); assert.ok(limitado.aviso);
+  const zero = abaterDevolucaoNaVenda({ ...base, saldo_venda: 0 });
+  assert.equal(zero.abatido, 0); assert.ok(zero.aviso);
+  assert.equal(abaterDevolucaoNaVenda({ ...base, saldo_venda: null }).abatido, 0);
+  assert.match(String(abaterDevolucaoNaVenda({ ...base, saldo_venda: null, venda_cancelada: true }).aviso), /cancelada/);
 });
