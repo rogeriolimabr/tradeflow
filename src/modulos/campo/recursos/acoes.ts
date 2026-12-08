@@ -1,6 +1,6 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
-import { calcularRoi, validarAcao } from '../acoes.ts';
+import { calcularRoi, totaisDespesas, validarAcao } from '../acoes.ts';
 
 /**
  * Ações de campo (réplica de Acao do Base44): campanha com período, estado, orçamento e ROI.
@@ -24,8 +24,8 @@ export const acoes = definirRecurso({
     { nome: 'responsavel_id', rotulo: 'Responsável', tipo: 'ref', ref: 'colaboradores', filtro: true },
     { nome: 'objetivo', rotulo: 'Objetivo', tipo: 'texto', max: 1000 },
     { nome: 'resultados_esperados', rotulo: 'Resultados esperados', tipo: 'texto', max: 1000 },
-    { nome: 'orcamento_total', rotulo: 'Orçamento (Kz)', tipo: 'inteiro', min: 0, padrao: 0, lista: true },
-    { nome: 'custo_real_total', rotulo: 'Custo real (Kz)', tipo: 'inteiro', min: 0, padrao: 0 },
+    { nome: 'orcamento_total', rotulo: 'Orçamento (Kz)', tipo: 'inteiro', min: 0, padrao: 0, lista: true, somenteLeitura: true, ajuda: 'Calculado: soma do valor planeado das despesas.' },
+    { nome: 'custo_real_total', rotulo: 'Custo real (Kz)', tipo: 'inteiro', min: 0, padrao: 0, somenteLeitura: true, ajuda: 'Calculado: soma do valor realizado das despesas.' },
     { nome: 'receita_gerada', rotulo: 'Receita gerada (Kz)', tipo: 'inteiro', min: 0, padrao: 0 },
     { nome: 'roi', rotulo: 'ROI (%)', tipo: 'numero', somenteLeitura: true, lista: true, ajuda: 'Calculado: (receita − custo) / custo × 100.' },
     { nome: 'meta_cobertura', rotulo: 'Meta de cobertura (%)', tipo: 'numero', min: 0, max: 100, padrao: 0 },
@@ -34,7 +34,10 @@ export const acoes = definirRecurso({
   validar: (r) => validarAcao(r),
   distribuicoes: [{ titulo: 'Ações por estado', campo: 'status' }],
   regras: {
-    antesDeGravar({ valores, final }) {
+    antesDeGravar({ atual, valores, final, servicos }) {
+      // Orçamento e custo real vêm só das despesas (o Base44 não os aceita do formulário).
+      const t = atual ? totaisDespesas(servicos.store.todos('despesas_acao').filter((d) => d.acao_id === atual.id && !d.arquivado)) : { orcamento_total: 0, custo_real_total: 0 };
+      Object.assign(valores, t); Object.assign(final, t);
       const roi = calcularRoi(Number(final.receita_gerada ?? 0), Number(final.custo_real_total ?? 0));
       valores.roi = roi; final.roi = roi;
     },

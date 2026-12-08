@@ -17,3 +17,14 @@ export function validarAcao(a: { nome?: unknown; data_inicio?: unknown; data_fim
   if (ini && fim && fim < ini) erros.data_fim = 'A data de fim não pode ser anterior à de início.';
   return erros;
 }
+
+/** Totais da ação a partir das despesas (réplica de gerirAcao 'despesa'): orçamento = Σ planeado, custo real = Σ realizado. */
+// tipo-unknown: valores lidos da base, validados com Number
+export function totaisDespesas(despesas: ReadonlyArray<Readonly<Record<string, unknown>>>): { orcamento_total: number; custo_real_total: number } {
+  // tipo-unknown: valor lido da base
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return {
+    orcamento_total: despesas.reduce((s, d) => s + n(d['valor_planejado']), 0),
+    custo_real_total: despesas.reduce((s, d) => s + n(d['valor_realizado']), 0),
+  };
+}
