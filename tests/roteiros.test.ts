@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, estadoDoDia, estadoDaLoja } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -60,4 +60,24 @@ test('trava: promotor e supervisor só consultam o roteiro; gestor monta', () =>
     const feito = t.r.criar(t.gestor1, 'roteiros', dados);
     assert.ok(erroDe(() => t.r.atualizar(t.sup, 'roteiros', feito.id, { ordem: 2 })).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('trava: folga coletiva — configuração vence, depois dias da empresa, depois domingo; lixo é ignorado', () => {
+  const cfg = JSON.stringify({ e1: { dias_semana: [0, '6', 9] } });
+  assert.deepEqual(diasFolgaColetiva('e1', cfg, [3]), [0, 6]);
+  assert.deepEqual(diasFolgaColetiva('e2', cfg, [3]), [3]);
+  assert.deepEqual(diasFolgaColetiva('e2', cfg, []), [0]);
+  assert.deepEqual(diasFolgaColetiva('e1', '{lixo', null), [0]);
+  assert.deepEqual(diasFolgaColetiva('e1', '[1]', undefined), [0]);
+});
+
+test('trava: folga coletiva só vale para repositor, promotor e supervisor', () => {
+  assert.equal(ehFolgaDoColaborador('PROMOTOR', 0, [0]), true);
+  assert.equal(ehFolgaDoColaborador('SUPERVISOR', 1, [0]), false);
+  assert.equal(ehFolgaDoColaborador('GERENTE', 0, [0]), false);
+});
+
+test('trava: duplicar dia mantém a ordem de origem e renumera de 1', () => {
+  assert.deepEqual(duplicarDia([{ loja_id: 'b', ordem: 5 }, { loja_id: 'a', ordem: 2 }]), [{ loja_id: 'a', ordem: 1 }, { loja_id: 'b', ordem: 2 }]);
+  assert.deepEqual(duplicarDia([]), []);
 });
