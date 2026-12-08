@@ -239,8 +239,56 @@ export function criarServidorQuero(nucleo) {
     });
   }
 
+  /**
+   * Venda direta (réplica de registrarVendaOlive): pedido A_VISTA → submeter → aprovar (stock) → confirmar → entrega imediata
+   * (baixa de stock) → venda reconhecida. Só a gestão; cliente da empresa e produtos do catálogo; reenvio (request_id) não duplica.
+   * corpo: { request_id, cliente_id, recebedor?, itens: [{ produto_id, quantidade, preco_unitario_kz? }] }
+   */
+  function vendaDireta(usuario, corpo = {}) {
+    registros.exigir(usuario, 'criar', 'quero_pedidos');
+    if (!podeDecidirPedido(usuario)) throw new ErroHttp(403, 'Só a gestão regista venda direta.');
+    const rid = String(corpo.request_id ?? '').trim();
+    if (!/^[A-Za-z0-9:_.-]{6,120}$/.test(rid)) throw new ErroHttp(422, 'request_id em falta ou inválido (6 a 120 caracteres).');
+    const itens = Array.isArray(corpo.itens) ? corpo.itens : [];
+    if (!itens.length || itens.length > MAX_LINHAS) throw new ErroHttp(422, `Envie de 1 a ${MAX_LINHAS} produtos.`);
+    for (const i of itens) if (vazio(i.produto_id) || !(Number(i.quantidade) > 0)) throw new ErroHttp(422, 'Cada linha exige produto_id e quantidade > 0.');
+    if (new Set(itens.map((i) => i.produto_id)).size !== itens.length) throw new ErroHttp(422, 'Produto repetido: junte as quantidades numa linha.');
+    return store.transacao(() => {
+      const cliente = vazio(corpo.cliente_id) ? null : store.obter('crm_clientes', String(corpo.cliente_id));
+      if (!cliente || cliente.arquivado) throw new ErroHttp(404, 'Cliente não encontrado.');
+      if (usuario.empresa_id && cliente.empresa_id !== usuario.empresa_id) throw new ErroHttp(403, 'Cliente não pertence à empresa da sessão.');
+      const recebedor = String(corpo.recebedor ?? cliente.nome ?? '').trim();
+      if (!recebedor) throw new ErroHttp(400, 'Indique quem recebeu a mercadoria.');
+      const repetido = store.todos('quero_pedidos').find((p) => p.empresa_id === cliente.empresa_id && p.request_id === `PED:${rid}` && !p.arquivado);
+      if (repetido) {
+        const venda = store.todos('quero_vendas').find((v) => v.pedido_id === repetido.id && !v.arquivado) ?? null;
+        return { pedido: registros.obter(usuario, 'quero_pedidos', repetido.id), venda, _repetido: true };
+      }
+      const pedido = registros.criar(usuario, 'quero_pedidos', { empresa_id: cliente.empresa_id, cliente_id: cliente.id, canal: 'VENDEDOR', modalidade_pagamento: 'A_VISTA' },
+        { porServico: true, requestId: `PED:${rid}`, definir: { request_id: `PED:${rid}` } });
+      for (const l of itens) {
+        const produto = store.obter('produtos', String(l.produto_id));
+        if (!produto || produto.empresa_id !== cliente.empresa_id || produto.status !== 'ATIVO') throw new ErroHttp(422, 'Produto fora do catálogo ativo da empresa: venda recusada.');
+        const temPreco = !vazio(l.preco_unitario_kz);
+        registros.criar(usuario, 'quero_pedido_itens', {
+          empresa_id: cliente.empresa_id, pedido_id: pedido.id, produto_id: produto.id, quantidade: l.quantidade,
+          ...(temPreco ? { preco_unitario_kz: l.preco_unitario_kz, preco_origem: 'NEGOCIADO' } : vazio(produto.preco_kz) ? {} : { preco_origem: 'TABELA' }),
+        }, { porServico: true, requestId: `PED:${rid}` });
+      }
+      submeter(usuario, pedido.id);
+      aprovar(usuario, pedido.id);
+      const confirmado = confirmar(usuario, pedido.id, { requestId: `PED:${rid}` });
+      const entregaId = confirmado._entrega.id;
+      registros.atualizar(usuario, 'kubuka_entregas', entregaId, {}, { porServico: true, definir: { recebedor } });
+      nucleo.kubuka.sair(usuario, entregaId);
+      nucleo.kubuka.entregar(usuario, entregaId);
+      const venda = registros.criar(usuario, 'quero_vendas', { pedido_id: pedido.id }, { requestId: `VD:${rid}` });
+      return { pedido: registros.obter(usuario, 'quero_pedidos', pedido.id), entrega_id: entregaId, venda };
+    });
+  }
+
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, vendaDireta, novoRequestId: () => crypto.randomUUID() },
   };
 }
