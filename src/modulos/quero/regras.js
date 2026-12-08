@@ -28,6 +28,12 @@ export function excedeLimiteCredito(limite, exposto, totalPedidoKz) {
   return Number(exposto) + Number(totalPedidoKz) > Number(limite);
 }
 
+/** Em aberto de um pedido a crédito: total menos os pagamentos VALIDADOS (registados e estornados não contam), nunca abaixo de zero. */
+export function emAbertoPedido(total, pagamentos) {
+  const pago = pagamentos.filter((p) => p.status === 'VALIDADO').reduce((s, p) => s + (Number(p.valor) || 0), 0);
+  return Math.max(0, Number(total ?? 0) - pago);
+}
+
 /** Quem decide pedidos enviados (aprovar/rejeitar): só gestão (como aprovar_pedido/rejeitar_pedido do Base44). */
 export const PAPEIS_DECISAO_PEDIDO = ['admin', 'gestor'];
 export const podeDecidirPedido = (usuario) => PAPEIS_DECISAO_PEDIDO.includes(usuario?.papel);
