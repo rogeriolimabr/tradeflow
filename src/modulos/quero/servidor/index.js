@@ -13,6 +13,7 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { exigirAcao } from '../../organizacao/regras.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
 import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulacao.ts';
+import { ErroNegociacao, marcarVistas } from '../negociacao.ts';
 import { saldoEventos, mesLuanda } from '../recursos/vendas.ts';
 import { ESTADOS_CREDITO_ABERTO, emAbertoPedido, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
 
@@ -174,9 +175,9 @@ export function criarServidorQuero(nucleo) {
     registros.exigir(usuario, 'editar', 'quero_ofertas');
     return store.transacao(() => {
       const oferta = registros.obterNoEscopo(usuario, 'quero_ofertas', ofertaId);
-      if (oferta.status !== 'ENVIADA') throw new ErroHttp(409, 'Esta oferta já não está em aberto.');
+      if (oferta.status !== 'ENVIADA' && oferta.status !== 'VISTA') throw new ErroHttp(409, 'Esta oferta já não está em aberto.');
       const demanda = registros.obterNoEscopo(usuario, 'quero_demandas', oferta.demanda_id);
-      for (const o of store.todos('quero_ofertas').filter((x) => x.demanda_id === demanda.id && x.id !== oferta.id && x.status === 'ENVIADA')) {
+      for (const o of store.todos('quero_ofertas').filter((x) => x.demanda_id === demanda.id && x.id !== oferta.id && (x.status === 'ENVIADA' || x.status === 'VISTA'))) {
         registros.atualizar(usuario, 'quero_ofertas', o.id, {}, { porServico: true, definir: { status: 'RECUSADA' } });
       }
       registros.atualizar(usuario, 'quero_ofertas', oferta.id, {}, { porServico: true, definir: { status: 'ACEITE' } });
@@ -189,6 +190,27 @@ export function criarServidorQuero(nucleo) {
         quantidade: demanda.quantidade, preco_unitario_kz: oferta.preco_unitario_kz, preco_origem: 'OFERTA',
       }, { porServico: true });
       return pedido;
+    });
+  }
+
+  /** Réplica de markOffersViewed: só o dono da demanda abre as ofertas; as ENVIADAS passam a VISTA. */
+  function marcarOfertasVistas(usuario, demandaId) {
+    registros.exigir(usuario, 'editar', 'quero_ofertas');
+    return store.transacao(() => {
+      const demanda = registros.obterNoEscopo(usuario, 'quero_demandas', demandaId);
+      const estados = store.todos('quero_ofertas').filter((o) => o.demanda_id === demanda.id);
+      try {
+        marcarVistas(usuario.id, String(demanda.criado_por ?? ''), estados.map((o) => o.status));
+      } catch (e) {
+        if (e instanceof ErroNegociacao) throw new ErroHttp(e.status, e.message);
+        throw e;
+      }
+      let marcadas = 0;
+      for (const o of estados.filter((x) => x.status === 'ENVIADA')) {
+        registros.atualizar(usuario, 'quero_ofertas', o.id, {}, { porServico: true, definir: { status: 'VISTA' } });
+        marcadas += 1;
+      }
+      return { ok: true, marcadas };
     });
   }
 
@@ -413,6 +435,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, vendaDireta, anularPedido, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
   };
 }

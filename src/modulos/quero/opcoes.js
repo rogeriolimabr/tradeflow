@@ -18,7 +18,7 @@ export const STATUS_DEMANDA = [
 ];
 export const CONDICAO = [op('NOVO', 'Novo'), op('USADO', 'Usado'), op('INDIFERENTE', 'Indiferente')];
 export const STATUS_OFERTA = [
-  op('ENVIADA', 'Enviada', 'azul'), op('ACEITE', 'Aceite', 'verde'), op('RECUSADA', 'Recusada', 'vermelho'),
+  op('ENVIADA', 'Enviada', 'azul'), op('VISTA', 'Vista', 'roxo'), op('ACEITE', 'Aceite', 'verde'), op('RECUSADA', 'Recusada', 'vermelho'),
   op('RETIRADA', 'Retirada', 'cinza'), op('EXPIRADA', 'Expirada', 'cinza'),
 ];
 /** Estados em que o cabeçalho do pedido ainda se edita livremente. */

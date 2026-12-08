@@ -37,4 +37,8 @@ export const queroDemandas = definirRecurso({
       if ('convidados' in valores || final.convidados) { valores.convidados = ids.join(','); final.convidados = ids.join(','); }
     },
   },
+  acoes: [
+    { chave: 'marcar_ofertas_vistas', rotulo: 'Marcar ofertas como vistas', icone: 'acao', permissao: 'editar', visivel: (r) => r.status === 'ABERTA' || r.status === 'EM_NEGOCIACAO',
+      executar: (ctx) => ctx.servicos.quero.marcarOfertasVistas(ctx.usuario, ctx.registro.id) },
+  ],
 });
