@@ -1,7 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
-import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
 
 const ESTADOS = [op('PENDENTE', 'Pendente', 'amarelo'), op('EM_ANALISE', 'Em análise', 'azul'), op('APROVADO', 'Aprovado', 'verde'), op('REPROVADO', 'Recusado', 'vermelho')];
 const PRIORIDADES = [op('BAIXA', 'Baixa', 'cinza'), op('NORMAL', 'Normal', 'azul'), op('ALTA', 'Alta', 'amarelo'), op('URGENTE', 'Urgente', 'vermelho')];
@@ -79,6 +79,20 @@ export const pedidosConfirmacao = definirRecurso({
       executar: ({ registro, usuario, servicos, pode, falhar }) => {
         if (!veEquipa(pode)) falhar(403, 'Só a supervisão decide.');
         if (!EM_ABERTO.includes(String(registro.status))) falhar(409, `Pedido já ${String(registro.status).toLowerCase()}. Não pode ser alterado.`);
+        // Pedido ligado a uma presença (AtaPresenca): aprovar fecha o ponto com a hora do servidor (CONFIRMADO_SUPERVISOR)
+        // e confirma o GPS, como no Base44. Ponto já fechado não impede a aprovação.
+        if (['presencas', 'AtaPresenca'].includes(String(registro.ligado_tipo)) && !vazio(registro.ligado_id)) {
+          const pres = servicos.registros.obter(usuario, 'presencas', String(registro.ligado_id));
+          const agora = new Date();
+          const hora = new Date(agora.getTime() + 3600000).toISOString().slice(11, 16);
+          const mudar: Record<string, string | boolean> = {};
+          if (vazio(pres.hora_saida)) {
+            Object.assign(mudar, { hora_saida: hora, confirmacao_saida_explicita: true, justificacao_fecho: `CONFIRMADO_SUPERVISOR por ${usuario.nome}` });
+            if (pres.data !== dataDeLuanda(agora)) delete mudar.hora_saida; // fecho de outro dia: não inventa hora de saída
+          }
+          if (!pres.gps_confirmado && pres.gps_status === 'SEM_GPS') mudar.gps_confirmado = true;
+          if (Object.keys(mudar).length > 0) servicos.registros.atualizar(usuario, 'presencas', String(pres.id), mudar, { porServico: true });
+        }
         return servicos.registros.atualizar(usuario, 'pedidos_confirmacao', String(registro.id), {}, { porServico: true, definir: {
           status: 'APROVADO', resolvido_por: usuario.nome, resolvido_por_id: usuario.id, resolvido_em: new Date().toISOString(), nota_resolucao: `Aprovado pelo supervisor ${usuario.nome}.`,
         } });

@@ -88,3 +88,18 @@ test('trava: a gestão vê os pedidos de qualquer destinatário', () => {
     assert.deepEqual(ids.sort(), [a.id, b.id].sort());
   } finally { t.fechar(); }
 });
+
+test('trava: aprovar um pedido ligado a uma presença fecha o ponto e confirma o GPS', () => {
+  const t = cenario();
+  try {
+    const col = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rui', funcao: 'PROMOTOR' });
+    const pres = t.registros.criar(t.gestor1, 'presencas', { colaborador_id: col.id, gps_status: 'SEM_GPS', gps_motivo: 'GPS_SEM_SINAL', gps_justificacao: 'Sem sinal na loja', hora_entrada: '08:00' });
+    const p = t.pedido({ ligado_tipo: 'presencas', ligado_id: pres.id, colaborador_id: col.id });
+    t.registros.executarAcao(t.gestor1, 'pedidos_confirmacao', String(p.id), 'aprovar');
+    const depois = t.registros.obter(t.gestor1, 'presencas', String(pres.id));
+    assert.ok(depois.hora_saida);
+    assert.equal(depois.origem_fecho, 'PAINEL_PONTOS_SUPERVISOR');
+    assert.equal(depois.gps_confirmado, true);
+    assert.equal(t.registros.obter(t.gestor1, 'pedidos_confirmacao', String(p.id)).status, 'APROVADO');
+  } finally { t.fechar(); }
+});
