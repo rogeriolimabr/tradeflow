@@ -89,3 +89,27 @@ test('regras puras: próxima matrícula e permissões efetivas (fora de VENDEDOR
   assert.equal(permissoesEfetivas({ funcao: 'GESTOR', pode_marketing: true }).pode_marketing, false);
   assert.equal(permissoesEfetivas({ funcao: 'VENDEDOR', pode_marketing: true }).pode_marketing, true);
 });
+
+test('trava: convite e acesso só mudam por ações (convidar, cancelar, expirar, desativar, reativar), não pelo formulário', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'ana@x.ao', funcao: 'VENDEDOR', empresa_id: t.emp1.id });
+    assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, R, a.id, 'convidar')).status, 403);
+    assert.equal((t.registros.executarAcao(t.admin, R, a.id, 'convidar') as { estado_convite: string }).estado_convite, 'PENDENTE');
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'convidar')).status, 403);
+    assert.equal((t.registros.executarAcao(t.admin, R, a.id, 'cancelar_convite') as { estado_convite: string }).estado_convite, 'CANCELADO');
+    t.registros.executarAcao(t.admin, R, a.id, 'convidar'); // reenvio permitido
+    assert.equal((t.registros.executarAcao(t.admin, R, a.id, 'expirar') as { estado_convite: string }).estado_convite, 'EXPIRADO');
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'desativar')).status, 403); 
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'reativar')).status, 403);
+  } finally { t.fechar(); }
+});
+
+test('trava: não se desativa o último administrador ativo', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Admin', email: 'adm@x.ao', funcao: 'ADMIN', empresa_id: t.emp1.id });
+    t.registros.atualizar(t.admin, R, a.id, {}, { porServico: true, definir: { estado_acesso: 'ATIVO' } });
+    assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, a.id, 'desativar')).status, 403);
+  } finally { t.fechar(); }
+});
