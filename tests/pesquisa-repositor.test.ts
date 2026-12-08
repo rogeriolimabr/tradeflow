@@ -52,6 +52,17 @@ test('trava: relatório, data e colaborador vêm do servidor; reenvio não dupli
   } finally { t.fechar(); }
 });
 
+test('data e hora do preenchimento: do aparelho se vierem (registo offline), do servidor se vierem vazias', () => {
+  const t = cenario();
+  try {
+    const a = t.r.criar(t.promotor1, 'pesquisas_repositor', { ...t.base, data: '2026-12-01', timestamp_preenchimento: '2026-12-01T20:00:00.000Z' });
+    assert.equal(a.data, '2026-12-01');
+    assert.equal(a.timestamp_preenchimento, '2026-12-01T20:00:00.000Z');
+    const b = t.r.criar(t.promotor1, 'pesquisas_repositor', { ...t.base, operacao_id: 'op-9' });
+    assert.ok(b.data && b.timestamp_preenchimento);
+  } finally { t.fechar(); }
+});
+
 test('trava: produtos em falta fora do catálogo saem e no máximo 10; dificuldade desconhecida recusada', () => {
   const t = cenario();
   try {
