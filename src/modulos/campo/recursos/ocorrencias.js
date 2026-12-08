@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { TIPO_OCORRENCIA, PRIORIDADE, STATUS_OCORRENCIA, STATUS_DO_PROMOTOR, STATUS_FECHADOS } from '../opcoes.js';
 import { veEquipa } from '../regras.js';
-import { prazoOcorrencia, statusPrazo } from '../prazos.ts';
+import { slaConfigurado, statusPrazo, responsavelAutomatico } from '../prazos.ts';
 
 /** Problemas encontrados nas lojas, com responsável, prazo, evidência e validação do supervisor. */
 export const ocorrencias = definirRecurso({
@@ -56,7 +56,7 @@ export const ocorrencias = definirRecurso({
   ],
   distribuicoes: [{ titulo: 'Ocorrências por situação', campo: 'status' }, { titulo: 'Abertas por tipo', campo: 'tipo', filtro: (r) => !STATUS_FECHADOS.includes(r.status) }],
   regras: {
-    antesDeGravar({ usuario, atual, valores, final, erros, pode, definir }) {
+    antesDeGravar({ usuario, atual, valores, final, erros, pode, definir, servicos }) {
       if (!atual) {
         if (!definir?.origem) valores.origem = 'CAMPO';
         if (vazio(final.data_ocorrencia)) valores.data_ocorrencia = new Date().toISOString().slice(0, 10);
@@ -70,7 +70,19 @@ export const ocorrencias = definirRecurso({
         if (!atual) { delete valores.prazo; delete valores.responsavel_id; final.prazo = null; final.responsavel_id = null; }
       }
       const agora = new Date();
-      if (!atual && vazio(final.prazo)) { valores.prazo = prazoOcorrencia(agora, final.prioridade); final.prazo = valores.prazo; }
+      const store = servicos.store;
+      const loja = vazio(final.loja_id) ? null : store.obter('lojas', String(final.loja_id));
+      const empresaId = loja?.empresa_id ?? usuario.empresa_id ?? null;
+      if (!atual && vazio(final.prazo)) {
+        const horas = slaConfigurado(store.todos('sla_config'), { entidade: 'OCORRENCIA', empresaId, tipo: final.tipo, prioridade: final.prioridade });
+        valores.prazo = new Date(agora.getTime() + horas * 3600000).toISOString(); final.prazo = valores.prazo;
+      }
+      // Responsável automático: supervisor da loja, senão o supervisor direto de quem reportou (só se ninguém foi indicado).
+      if (!atual && vazio(final.responsavel_id)) {
+        const reportou = vazio(final.colaborador_id) ? null : store.obter('colaboradores', String(final.colaborador_id));
+        const auto = responsavelAutomatico(loja, reportou, store.todos('colaboradores').filter((c) => c.empresa_id === empresaId));
+        if (auto) { valores.responsavel_id = auto; final.responsavel_id = auto; }
+      }
       // Estado do prazo: só do servidor; ocorrência fechada deixa de ter estado.
       const sp = STATUS_FECHADOS.includes(String(final.status)) ? null : statusPrazo(final.prazo, agora);
       valores.status_prazo = sp; final.status_prazo = sp;
