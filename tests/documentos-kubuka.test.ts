@@ -1,6 +1,7 @@
 // T64a — recurso kubuka_documentos (réplica de Documento): validade obrigatória e não anterior à emissão, viatura da empresa.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { kubukaDocumentos } from '../src/modulos/kubuka/recursos/documentos.ts';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 
 type ErroApi = { status: number };
@@ -26,4 +27,12 @@ test('trava: a viatura de outra empresa não se liga', () => {
     const v2 = t.registros.criar(gestor2, 'kubuka_viaturas', { matricula: 'LD-88-88-ZZ', estado: 'OPERACIONAL' });
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'kubuka_documentos', { viatura_id: v2.id, tipo: 'SEGURO', data_validade: '2027-01-01' })).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('pendência: documento com validade passada é "vencido"; arquivado não conta', () => {
+  const pend = kubukaDocumentos.pendencias?.find((p) => p.chave === 'vencido');
+  assert.ok(pend);
+  assert.equal(pend.teste({ id: 'x', estado: 'VALIDO', data_validade: '2020-01-01' }), true);
+  assert.equal(pend.teste({ id: 'x', estado: 'ARQUIVADO', data_validade: '2020-01-01' }), false);
+  assert.equal(pend.teste({ id: 'x', estado: 'VALIDO', data_validade: '2999-01-01' }), false);
 });
