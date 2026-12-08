@@ -62,3 +62,50 @@ export interface LinhaRoteiro { loja_id: string; ordem: number }
 export function duplicarDia(origem: readonly LinhaRoteiro[]): LinhaRoteiro[] {
   return [...origem].sort((a, b) => a.ordem - b.ordem).map((l, i) => ({ loja_id: l.loja_id, ordem: i + 1 }));
 }
+
+const DIAS_POR_NUMERO: readonly DiaSemana[] = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
+const dataIsoSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+/** Dia da semana (código e número 0 = domingo) de uma data AAAA-MM-DD, sem depender do fuso do servidor. */
+export function diaDaSemanaDeData(data: string): { codigo: DiaSemana; numero: number } {
+  const iso = dataIsoSchema.parse(data);
+  const numero = new Date(`${iso}T00:00:00Z`).getUTCDay();
+  return { codigo: DIAS_POR_NUMERO[numero] as DiaSemana, numero };
+}
+
+export interface LinhaFixa { colaborador_id: string; dia_semana: DiaSemana; loja_id: string; ordem: number; ativo?: boolean }
+export interface ColaboradorRoteiro { id: string; funcao: string; empresa_id: string }
+export interface RoteiroDiarioGerado {
+  data: string; colaborador_id: string; lojas_ids: string[]; total_lojas: number; lojas_visitadas: 0; status: 'pendente';
+}
+export interface ResultadoGeracao { criar: RoteiroDiarioGerado[]; ja_existiam: number; folga: number }
+
+/**
+ * Gerar o roteiro diário a partir do roteiro fixo (gerarRoteirosDiariosFixos do Base44), para uma data:
+ * um roteiro por colaborador; não cria se já existir roteiro do colaborador nessa data; não cria em folga
+ * coletiva da empresa (só para quem tem roteiro) nem quando o dia não tem lojas. Lojas pela ordem do dia,
+ * sem repetir; linhas inativas ignoradas. Começa pendente, 0 lojas visitadas.
+ */
+export function gerarRoteirosDiarios(
+  data: string,
+  colaboradores: readonly ColaboradorRoteiro[],
+  linhas: readonly LinhaFixa[],
+  diasFolgaPorEmpresa: Readonly<Record<string, readonly number[]>>,
+  jaExistentes: readonly string[],
+): ResultadoGeracao {
+  const { codigo, numero } = diaDaSemanaDeData(data);
+  const existentes = new Set(jaExistentes);
+  const criar: RoteiroDiarioGerado[] = [];
+  let jaExistiam = 0;
+  let folga = 0;
+  for (const c of colaboradores) {
+    if (!FUNCOES_COM_ROTEIRO.includes(c.funcao)) continue;
+    if (existentes.has(c.id)) { jaExistiam++; continue; }
+    if (ehFolgaDoColaborador(c.funcao, numero, diasFolgaPorEmpresa[c.empresa_id] ?? [])) { folga++; continue; }
+    const doDia = linhas.filter((l) => l.colaborador_id === c.id && l.dia_semana === codigo && l.ativo !== false);
+    const lojas = [...new Set(duplicarDia(doDia).map((l) => l.loja_id))];
+    if (lojas.length === 0) { folga++; continue; }
+    criar.push({ data, colaborador_id: c.id, lojas_ids: lojas, total_lojas: lojas.length, lojas_visitadas: 0, status: 'pendente' });
+  }
+  return { criar, ja_existiam: jaExistiam, folga };
+}
