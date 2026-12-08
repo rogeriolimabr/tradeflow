@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
-import { ESTADOS_CREDITO_ABERTO, excedeLimiteCredito, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido } from '../regras.js';
+import { ESTADOS_CREDITO_ABERTO, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
 
 const OPERACAO = 'quero.pedido.criar';
 const MAX_LINHAS = 200;
@@ -68,6 +68,21 @@ export function criarServidorQuero(nucleo) {
     }
   }
 
+  /** Aprovar reserva stock: o pedido tem de caber no saldo do armazém principal, descontado o que outros aprovados já reservaram. */
+  function verificarStockDisponivel(pedido) {
+    const local = nucleo.kubuka.localPrincipal(pedido.empresa_id);
+    const somar = (itens) => itens.reduce((m, i) => m.set(i.produto_id, (m.get(i.produto_id) ?? 0) + Number(i.quantidade)), new Map());
+    const necessario = somar(itensDo(pedido.id));
+    const saldos = new Map(store.db.prepare('SELECT produto_id, saldo FROM kubuka_saldos WHERE empresa_id = ? AND local_id = ?').all(pedido.empresa_id, local.id).map((l) => [l.produto_id, l.saldo]));
+    const outros = store.todos('quero_pedidos').filter((p) => p.id !== pedido.id && p.empresa_id === pedido.empresa_id && p.status === 'APROVADO' && !p.arquivado);
+    const reservado = somar(outros.flatMap((p) => itensDo(p.id)));
+    const faltas = faltasDeStock(necessario, saldos, reservado);
+    if (faltas.length) {
+      const nome = (id) => store.obter('produtos', id)?.nome ?? id;
+      throw new ErroHttp(409, `Stock disponível insuficiente: ${faltas.map((f) => `${nome(f.produto_id)} (precisa ${f.necessario}, disponível ${f.disponivel})`).join('; ')}.`);
+    }
+  }
+
   function submeter(usuario, pedidoId) {
     registros.exigir(usuario, 'editar', 'quero_pedidos');
     return store.transacao(() => {
@@ -85,7 +100,13 @@ export function criarServidorQuero(nucleo) {
       const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
       if (pedido.status !== 'ENVIADO') throw new ErroHttp(409, 'Pedido não está em estado ENVIADO.');
       verificarPedido(pedido);
-      return registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'APROVADO', aprovado_por: usuario.id, aprovado_em: new Date().toISOString() } });
+      verificarStockDisponivel(pedido);
+      const agora = new Date().toISOString();
+      const condicao = pedido.modalidade_pagamento === 'CREDITO' ? store.todos('crm_condicoes_pagamento').find((c) => c.cliente_id === pedido.cliente_id && c.ativo && !c.arquivado) : null;
+      const prazo = condicao ? Number(condicao.prazo_dias) : 0;
+      return registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: {
+        status: 'APROVADO', aprovado_por: usuario.id, aprovado_em: agora, prazo_dias: prazo || null, data_vencimento: vencimentoPedido(prazo, pedido.criado_em ?? agora, agora),
+      } });
     });
   }
 

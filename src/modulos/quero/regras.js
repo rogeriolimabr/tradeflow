@@ -34,3 +34,23 @@ export const podeDecidirPedido = (usuario) => PAPEIS_DECISAO_PEDIDO.includes(usu
 
 /** Estados que contam como crédito em aberto (APROVADO/PARCIAL no Base44, mais os confirmados daqui). */
 export const ESTADOS_CREDITO_ABERTO = ['APROVADO', 'CONFIRMADO', 'EM_ENTREGA', 'PARCIAL'];
+
+/** Vencimento do pedido aprovado: hoje + prazo da condição de crédito; sem crédito, a data do pedido (AAAA-MM-DD). */
+export function vencimentoPedido(prazoDias, dataBase, hoje) {
+  if (!(Number(prazoDias) > 0)) return String(dataBase).slice(0, 10);
+  const d = new Date(`${String(hoje).slice(0, 10)}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + Number(prazoDias));
+  return d.toISOString().slice(0, 10);
+}
+
+/** Faltas de stock ao aprovar: necessário por produto contra o saldo conhecido menos o já reservado por outros aprovados. Saldo desconhecido (NULL) não bloqueia. */
+export function faltasDeStock(necessario, saldos, reservado) {
+  const faltas = [];
+  for (const [produtoId, qtd] of necessario) {
+    const saldo = saldos.get(produtoId);
+    if (saldo === null || saldo === undefined) continue;
+    const disponivel = Number(saldo) - Number(reservado.get(produtoId) ?? 0);
+    if (disponivel < qtd) faltas.push({ produto_id: produtoId, necessario: qtd, disponivel });
+  }
+  return faltas;
+}
