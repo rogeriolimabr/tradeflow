@@ -119,3 +119,15 @@ test('trava: origem do ajuste carimba quem e quando no servidor; hash do bloco �
 test('trava: SHA-256 próprio igual ao do Node (vazio, curto e mais de um bloco)', () => {
   for (const s of ['', 'abc', 'Leite 1L|ç', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(200)]) assert.equal(sha256Texto(s), createHash('sha256').update(s).digest('hex'));
 });
+
+test('trava: o mesmo bloco reenviado (outro client_write_id) é recusado, mesmo com o item original arquivado', () => {
+  const t = cenario();
+  try {
+    const i = t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-a' });
+    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-b' })), 'bloco idêntico recusado');
+    t.r.arquivar(t.gestor1, 'check_itens', i.id);
+    const erros = erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-c' })).detalhes.erros;
+    assert.ok(Object.keys(erros).length > 0, 'o original arquivado continua a travar o mesmo bloco');
+    assert.ok(t.r.criar(t.promotor1, 'check_itens', { ...t.base, produto: 'Outro', preco: 900, client_write_id: 'w-d' }).hash_bloco !== i.hash_bloco, 'bloco diferente passa');
+  } finally { t.fechar(); }
+});
