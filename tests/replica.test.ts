@@ -168,7 +168,7 @@ test('serviços completos: criar pelo núcleo (registo + auditoria + histórico)
   const remoto = remotoEmMemoria();
   const a = await instancia(remoto);
   const b = await instancia(remoto);
-  const cfg = { ...config, adminEmail: 'admin@teste.ao', versao: 'teste', cookieSeguro: false, blobToken: '' };
+  const cfg = { ...config, adminEmail: 'admin@teste.ao', versao: 'teste', cookieSeguro: false, blobToken: '', adminSenhaInicial: '' };
   const sa = montarServicos({ config: cfg, store: a.store });
   await a.replica.empurrar([]); // primeiro administrador criado no arranque
   const admin = { id: 'u-admin', nome: 'Admin', papel: 'admin', ativo: true, empresa_id: null };

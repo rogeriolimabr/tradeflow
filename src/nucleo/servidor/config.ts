@@ -10,6 +10,8 @@ export interface Config {
   dadosDir: string;
   cookieSeguro: boolean;
   adminEmail: string;
+  /** Senha definida pelo dono na Vercel para o administrador que ainda nunca entrou (recuperação do 1.º acesso); vazio = não usar. */
+  adminSenhaInicial: string;
   /** Token do Vercel Blob; vazio = ficheiros em disco local. */
   blobToken: string;
 }
@@ -36,5 +38,6 @@ export function lerConfig(): Config {
     cookieSeguro: process.env.TF_COOKIE_SEGURO === '1' || (Boolean(process.env.VERCEL) && process.env.TF_COOKIE_SEGURO !== '0'),
     blobToken: (process.env.BLOB_READ_WRITE_TOKEN ?? '').trim(),
     adminEmail: (process.env.TF_ADMIN_EMAIL || 'admin@tradeflow.local').trim().toLowerCase(),
+    adminSenhaInicial: process.env.TF_ADMIN_SENHA_INICIAL ?? '',
   };
 }
