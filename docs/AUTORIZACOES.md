@@ -19,3 +19,14 @@ Alterado (só o necessário; nenhuma regra foi removida nem enfraquecida):
 
 Verificado: o verificador continua a recusar violações (ex.: `fetch` num componente `.tsx` → R3).
 Nota técnica: TypeScript 7 não tem versão para Android (Termux); usa-se **TypeScript 6** (JavaScript puro).
+
+## 08/12/2026 — Semgrep: 3 falsos positivos regex_dos nos verificadores trancados (autorizado por Rogerio Lima)
+Pergunta: tirar da análise de segurança só os 3 avisos ReDoS em `scripts/regras.js` (linha 58) e `scripts/decisoes.js`
+(linhas 49–50)? Resposta do dono: **"Pode tirar da analise de segurança"**.
+
+Motivo: as regex só correm no `verificar`/CI sobre ficheiros do próprio repositório; nunca recebem dados de utilizadores
+nem fazem parte da aplicação em produção (pior caso: a verificação demorar mais).
+
+Alterado: só `.github/workflows/auditoria-diaria.yml`. Os dois ficheiros continuam a ser analisados por todas as outras
+regras do Semgrep; apenas a regra `ajinabraham.njsscan.dos.regex_dos.regex_dos` é ignorada neles. Nenhum ficheiro trancado
+foi alterado e nenhuma impressão SHA-256 mudou.

@@ -32,6 +32,13 @@ jobs:
       - name: Segredos em todo o histórico (gitleaks, MIT)
         run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest git /repo --no-banner --redact
       - name: Padrões de código inseguro (Semgrep Community Edition)
-        run: pipx run semgrep scan --config p/default --config p/nodejsscan --metrics=off --error
+        # Exceção autorizada pelo dono em 08/12/2026 (docs/AUTORIZACOES.md): nos dois verificadores trancados só se ignora
+        # a regra regex_dos (falso positivo: leem apenas ficheiros do repositório, no CI). Todas as outras regras continuam neles.
+        run: |
+          pipx run semgrep scan --config p/default --config p/nodejsscan --metrics=off --error \
+            --exclude scripts/regras.js --exclude scripts/decisoes.js
+          pipx run semgrep scan --config p/default --config p/nodejsscan --metrics=off --error \
+            --include scripts/regras.js --include scripts/decisoes.js \
+            --exclude-rule ajinabraham.njsscan.dos.regex_dos.regex_dos
       - name: Vulnerabilidades nas dependências (OSV-Scanner, Apache-2.0)
         run: docker run --rm -v "$PWD:/src" ghcr.io/google/osv-scanner:latest scan source -r /src
