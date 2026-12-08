@@ -56,9 +56,9 @@ const acoesAcesso: readonly DefAcao[] = ACOES_ACESSO.map((a) => ({
     if (a.chave === 'aceitar') {
       // Aceitar associa o cadastro ao utilizador real com o mesmo e-mail (um utilizador só serve um cadastro).
       const email = String(registro.email ?? '').trim().toLowerCase();
-      const u = servicos.store.todos('usuarios').find((x) => !x.arquivado && String(x['email'] ?? '').trim().toLowerCase() === email);
+      const u = servicos.store.todos('usuarios').find((x) => !x.arquivado && (x.empresa_id ?? null) === (registro.empresa_id ?? null) && String(x['email'] ?? '').trim().toLowerCase() === email);
       if (!u) throw Object.assign(new Error('Ainda não existe utilizador com este e-mail: a pessoa tem de entrar na app primeiro.'), { status: 409 });
-      if (servicos.store.todos('cadastros_equipa').some((c) => c.id !== registro.id && !c.arquivado && c.user_id === u.id)) throw Object.assign(new Error('Este utilizador já está associado a outro cadastro.'), { status: 409 });
+      if (servicos.store.todos('cadastros_equipa').some((c) => c.id !== registro.id && c.empresa_id === registro.empresa_id && !c.arquivado && c.user_id === u.id)) throw Object.assign(new Error('Este utilizador já está associado a outro cadastro.'), { status: 409 });
       definir.user_id = String(u.id);
     }
     return servicos.registros.atualizar(usuario, 'cadastros_equipa', String(registro.id), {}, { porServico: true, definir });
