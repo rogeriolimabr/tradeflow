@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { diferencaRelogioMin, relogioSuspeito, statusGeral, motivoNaoSelo } from '../src/modulos/campo/checkdiario.ts';
+import { diferencaRelogioMin, relogioSuspeito, statusGeral, motivoNaoSelo, lojaPerfeita } from '../src/modulos/campo/checkdiario.ts';
 
 type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -30,8 +30,17 @@ test('trava: regras puras — relógio, estado geral e motivo do selo', () => {
   assert.equal(statusGeral({ tipo_preenchimento: 'SEM_CELULAR_FICHA_PAPEL' }, true), 'TRANSCRITO');
   assert.equal(statusGeral({ tipo_preenchimento: 'TENHO_CELULAR' }, false), 'PENDENTE');
   assert.equal(statusGeral({}, true), 'CONCLUIDO');
-  assert.match(motivoNaoSelo({ foto_depois: FOTO }) ?? '', /foto do antes/);
-  assert.equal(motivoNaoSelo({ foto_antes: FOTO, foto_depois: FOTO }), null);
+  const ok = { score: 100, rupturas: 0, avaliaveis: 3 };
+  const fotos = { foto_antes: FOTO, foto_depois: FOTO };
+  assert.equal(lojaPerfeita(fotos, ok), true);
+  assert.equal(motivoNaoSelo(fotos, ok), null);
+  assert.equal(lojaPerfeita({ ...fotos, foto_depois: 'PENDENTE_SUPERVISOR' }, ok), false);
+  assert.equal(lojaPerfeita({ foto_depois: FOTO }, ok), false);
+  assert.equal(lojaPerfeita(fotos, { ...ok, avaliaveis: 0 }), false);
+  assert.equal(lojaPerfeita(fotos, { ...ok, score: 95 }), false);
+  assert.equal(lojaPerfeita({ ...fotos, loja_fechada: true }, ok), false);
+  assert.equal(motivoNaoSelo(fotos, { score: 80, rupturas: 2, avaliaveis: 2 }), '2 ruptura(s) detectada(s); score 80 (necessário 100)');
+  assert.match(motivoNaoSelo({ foto_depois: FOTO }, ok) ?? '', /falta foto antes e depois/);
 });
 
 test('trava: loja, colaborador e data vêm da visita; visita de outra pessoa é recusada', () => {
@@ -87,11 +96,11 @@ test('trava: o relógio é medido no servidor na criação e nunca é sobrescrit
     const c = t.r.criar(t.promotor1, 'checks_diarios', { ...t.base, timestamp_dispositivo: hora, diff_dispositivo_servidor_min: 0, status_geral: 'CONCLUIDO', motivo_nao_selo: 'nada' });
     assert.ok(Math.abs(Number(c.diff_dispositivo_servidor_min) - 20) <= 1);
     assert.equal(c.status_geral, 'PENDENTE', 'visita sem check-out');
-    assert.match(String(c.motivo_nao_selo), /antes e foto do depois/);
+    assert.match(String(c.motivo_nao_selo), /falta foto antes e depois/);
     const e = t.r.atualizar(t.promotor1, 'checks_diarios', c.id, { timestamp_dispositivo: new Date().toISOString(), diff_dispositivo_servidor_min: 0, foto_antes: FOTO, foto_depois: FOTO });
     assert.equal(e.timestamp_dispositivo, hora);
     assert.ok(Math.abs(Number(e.diff_dispositivo_servidor_min) - 20) <= 1);
-    assert.equal(e.motivo_nao_selo ?? null, null);
+    assert.equal(e.loja_perfeita, false, 'sem itens avaliáveis não há selo');
   } finally { t.fechar(); }
 });
 
@@ -126,5 +135,22 @@ test('trava: score, rupturas e duração calculados no servidor a partir dos ite
     const depois = t.r.listar(t.promotor1, 'checks_diarios').itens.find((x) => x.id === c.id)!;
     assert.equal(depois.rupturas, 2);
     assert.equal(depois.score_visita, 80, 'perde 2 × 5 pontos');
+  } finally { t.fechar(); }
+});
+
+test('trava: selo Loja Perfeita só com itens sem ruptura, score 100 e fotos antes/depois; ruptura tira o selo', () => {
+  const t = cenario();
+  try {
+    const c = t.r.criar(t.promotor1, 'checks_diarios', { ...t.base, hora_chegada: '08:00', hora_saida: '09:00', foto_fachada: FOTO, foto_antes: FOTO, foto_depois: FOTO, foto_ponto_extra: FOTO, loja_perfeita: true });
+    assert.equal(c.loja_perfeita, false, 'o cliente não decide o selo');
+    t.r.criar(t.promotor1, 'check_itens', { check_diario_id: c.id, produto: 'Leite', estoque_qtd: 9, frente: 2 });
+    const bom = t.r.listar(t.promotor1, 'checks_diarios').itens.find((x) => x.id === c.id)!;
+    assert.equal(bom.score_visita, 100);
+    assert.equal(bom.loja_perfeita, true);
+    assert.equal(bom.motivo_nao_selo ?? null, null);
+    t.r.criar(t.promotor1, 'check_itens', { check_diario_id: c.id, produto: 'Arroz', estoque_qtd: 9, frente: 2, validade: '2000-01-01' });
+    const mau = t.r.listar(t.promotor1, 'checks_diarios').itens.find((x) => x.id === c.id)!;
+    assert.equal(mau.loja_perfeita, false);
+    assert.match(String(mau.motivo_nao_selo), /1 ruptura\(s\) detectada\(s\); score 95/);
   } finally { t.fechar(); }
 });

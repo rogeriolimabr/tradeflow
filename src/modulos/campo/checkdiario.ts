@@ -27,14 +27,33 @@ export function statusGeral(r: { loja_fechada?: unknown; tipo_preenchimento?: un
   return visitaConcluida ? 'CONCLUIDO' : 'PENDENTE';
 }
 
-/** Porque a visita não ganha o selo Loja Perfeita (null = nada em falta nas fotos). Score e rupturas ficam para os itens (CheckItem). */
+/** Foto do depois pendente do supervisor não conta como prova (Base44: valor PENDENTE_SUPERVISOR). */
+const fotoDepoisValida = (v: unknown): boolean => !vazio(v) && v !== 'PENDENTE_SUPERVISOR'; // tipo-unknown: valor vindo de fora; só se lê o necessário
+
+/** Dados já calculados da ficha que decidem o selo. */
+export interface CalculoSelo { score: number; rupturas: number; avaliaveis: number }
+
+/**
+ * Selo Loja Perfeita (Base44, validarCheckoutVisita, P0 de 15/11/2026): há itens avaliáveis, zero rupturas,
+ * score 100 e foto do antes e do depois (o depois não pode estar pendente do supervisor). Loja fechada nunca ganha.
+ */
 // tipo-unknown: o registo vem de fora; só se lêem estes campos
-export function motivoNaoSelo(r: { loja_fechada?: unknown; foto_antes?: unknown; foto_depois?: unknown }): string | null {
+export function lojaPerfeita(r: { loja_fechada?: unknown; foto_antes?: unknown; foto_depois?: unknown }, c: CalculoSelo): boolean {
+  if (r.loja_fechada === true) return false;
+  return c.avaliaveis > 0 && c.rupturas === 0 && c.score >= 100 && !vazio(r.foto_antes) && fotoDepoisValida(r.foto_depois);
+}
+
+/** Porque a visita não ganha o selo Loja Perfeita (null = ganhou). Motivos iguais aos do Base44, separados por "; ". */
+// tipo-unknown: o registo vem de fora; só se lêem estes campos
+export function motivoNaoSelo(r: { loja_fechada?: unknown; foto_antes?: unknown; foto_depois?: unknown }, c: CalculoSelo): string | null {
   if (r.loja_fechada === true) return 'Loja fechada: sem selo Loja Perfeita.';
-  const falta: string[] = [];
-  if (vazio(r.foto_antes)) falta.push('foto do antes');
-  if (vazio(r.foto_depois)) falta.push('foto do depois');
-  return falta.length ? `Falta ${falta.join(' e ')} da gôndola.` : null;
+  if (lojaPerfeita(r, c)) return null;
+  const m: string[] = [];
+  if (c.rupturas > 0) m.push(`${c.rupturas} ruptura(s) detectada(s)`);
+  if (c.score < 100) m.push(`score ${c.score} (necessário 100)`);
+  if (vazio(r.foto_antes) || !fotoDepoisValida(r.foto_depois)) m.push('falta foto antes e depois da gôndola');
+  if (c.avaliaveis === 0 && !m.length) m.push('sem itens avaliados');
+  return m.join('; ');
 }
 
 // tipo-unknown: o corpo vem de fora; só se lêem os campos abaixo

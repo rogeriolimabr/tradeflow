@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { diferencaRelogioMin, duracaoMinutos, scoreDaFicha, motivoNaoSelo, relogioSuspeito, statusGeral, validarCheckDiario } from '../checkdiario.ts';
+import { diferencaRelogioMin, duracaoMinutos, scoreDaFicha, motivoNaoSelo, lojaPerfeita, relogioSuspeito, statusGeral, validarCheckDiario } from '../checkdiario.ts';
 
 /**
  * Ficha do Check Diário (réplica parcial de CheckDiario do Base44): uma por visita.
@@ -39,6 +39,7 @@ export const checksDiarios = definirRecurso({
     { nome: 'foto_depois', rotulo: 'Foto depois da gôndola', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'foto_ponto_extra', rotulo: 'Foto do ponto extra', tipo: 'imagem', secao: 'Fotos' },
     { nome: 'foto_concorrente', rotulo: 'Foto da concorrência', tipo: 'imagem', secao: 'Fotos' },
+    { nome: 'loja_perfeita', rotulo: 'Selo Loja Perfeita', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
     { nome: 'score_visita', rotulo: 'Pontuação da visita', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, lista: true },
     { nome: 'rupturas', rotulo: 'Itens em ruptura ou a vencer', tipo: 'inteiro', min: 0, somenteLeitura: true },
@@ -94,7 +95,10 @@ export const checksDiarios = definirRecurso({
       valores.duracao_minutos = dur; final.duracao_minutos = dur;
       const estado = statusGeral(final, visitaConcluida);
       valores.status_geral = estado; final.status_geral = estado;
-      const motivo = motivoNaoSelo(final);
+      const calc = { score: sc.score, rupturas: sc.rupturas, avaliaveis: itens.filter((i) => i.status !== 'OFF').length };
+      const perfeita = lojaPerfeita(final, calc);
+      valores.loja_perfeita = perfeita; final.loja_perfeita = perfeita;
+      const motivo = motivoNaoSelo(final, calc);
       valores.motivo_nao_selo = motivo; final.motivo_nao_selo = motivo;
     },
   },
