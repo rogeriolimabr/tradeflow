@@ -79,6 +79,7 @@ export const cadastrosEquipa = definirRecurso({
     { nome: 'email', rotulo: 'E-mail', tipo: 'email', obrigatorio: true, lista: true },
     { nome: 'funcao', rotulo: 'Função', tipo: 'enum', opcoes: FUNCOES_EQUIPA.map((v) => op(v, v.charAt(0) + v.slice(1).toLowerCase())), obrigatorio: true, padrao: 'VENDEDOR', lista: true, filtro: true },
     { nome: 'supervisor_id', rotulo: 'Supervisor previsto', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: FUNCOES_CHEFIA } },
+    { nome: 'funcao_ficha_id', rotulo: 'Ficha de função', tipo: 'ref', ref: 'fichas_funcao' },
     { nome: 'conta_contratante_id', rotulo: 'Conta contratante', tipo: 'ref', ref: 'empresas' },
     { nome: 'pode_aprovar', rotulo: 'Pode aprovar', tipo: 'booleano', padrao: false },
     { nome: 'pode_exportar', rotulo: 'Pode exportar', tipo: 'booleano', padrao: false },
@@ -117,6 +118,12 @@ export const cadastrosEquipa = definirRecurso({
         const s = servicos.store.obter('colaboradores', String(final.supervisor_id));
         if (!s || s.status !== 'ATIVO') erros.supervisor_id = 'Supervisor inexistente ou com acesso não ativo.';
         else if (!(FUNCOES_CHEFIA as readonly string[]).includes(String(s.funcao))) erros.supervisor_id = 'O supervisor indicado não tem função de gestão.';
+      }
+      // Ficha de função própria (funcao_ficha_id do Base44): vazio = a do próprio cargo; só uma ficha ativa da mesma empresa.
+      if (!vazio(final.funcao_ficha_id)) {
+        const f = servicos.store.obter('fichas_funcao', String(final.funcao_ficha_id));
+        if (!f || f.arquivado || f.empresa_id !== (atual?.empresa_id ?? usuario.empresa_id ?? entrada.empresa_id ?? null)) erros.funcao_ficha_id = 'Ficha de função inexistente.';
+        else if (!f.ativo) erros.funcao_ficha_id = 'A ficha de função indicada está inativa.';
       }
       // Matrícula: gerada se vazia; única na empresa.
       if (vazio(final.matricula)) set('matricula', proximaMatriculaEquipa(todos.map((c) => String(c.matricula))));

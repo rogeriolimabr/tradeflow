@@ -134,3 +134,19 @@ test('trava: aceitar o convite exige utilizador com o mesmo e-mail, associa-o, a
     assert.equal(erroDe(() => t.registros.executarAcao(t.admin, R, c.id, 'aceitar')).status, 409); // utilizador já associado
   } finally { t.fechar(); }
 });
+
+test('trava: ficha de função própria só de uma ficha ativa da empresa; vazio = a do cargo', () => {
+  const t = ambiente();
+  try {
+    const f = t.registros.criar(t.admin, 'fichas_funcao', { codigo: 'REP', nome_funcao: 'Vendedor', empresa_id: t.emp1.id });
+    const off = t.registros.criar(t.admin, 'fichas_funcao', { codigo: 'SUP', nome_funcao: 'Antiga', ativo: false, empresa_id: t.emp1.id });
+    const a = t.registros.criar(t.admin, R, { nome: 'Ana Silva', email: 'ana@x.ao', funcao_ficha_id: f.id, empresa_id: t.emp1.id });
+    assert.equal(a.funcao_ficha_id, f.id);
+    const b = t.registros.criar(t.admin, R, { nome: 'Bela Dias', email: 'bela@x.ao', empresa_id: t.emp1.id });
+    assert.equal(b.funcao_ficha_id ?? null, null);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: 'nao-existe', empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: off.id, empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
+    const outra = t.registros.criar(t.admin, 'fichas_funcao', { codigo: 'REP', nome_funcao: 'Outra empresa', empresa_id: t.emp2.id });
+    assert.ok(erroDe(() => t.registros.criar(t.admin, R, { nome: 'Caio Melo', email: 'c@x.ao', funcao_ficha_id: outra.id, empresa_id: t.emp1.id })).detalhes.erros.funcao_ficha_id);
+  } finally { t.fechar(); }
+});
