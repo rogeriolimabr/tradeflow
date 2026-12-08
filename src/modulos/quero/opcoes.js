@@ -6,7 +6,7 @@ export const CANAL = [
   op('TELEFONE', 'Telefone', 'cinza'), op('LOJA', 'Loja', 'azul'), op('VENDEDOR', 'Vendedor', 'amarelo'),
 ];
 export const STATUS_PEDIDO = [
-  op('RASCUNHO', 'Rascunho', 'cinza'), op('CONFIRMADO', 'Confirmado', 'azul'), op('EM_ENTREGA', 'Em entrega', 'amarelo'),
+  op('RASCUNHO', 'Rascunho', 'cinza'), op('ENVIADO', 'Enviado para aprovação', 'amarelo'), op('APROVADO', 'Aprovado', 'verde'), op('REJEITADO', 'Rejeitado', 'vermelho'), op('CONFIRMADO', 'Confirmado', 'azul'), op('EM_ENTREGA', 'Em entrega', 'amarelo'),
   op('ENTREGUE', 'Entregue', 'verde'), op('PARCIAL', 'Entregue em parte', 'amarelo'), op('CANCELADO', 'Cancelado', 'vermelho'),
 ];
 export const PAGAMENTO = [op('A_VISTA', 'A pronto', 'verde'), op('CREDITO', 'A crédito', 'amarelo')];

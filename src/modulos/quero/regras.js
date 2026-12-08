@@ -27,3 +27,10 @@ export function motivoSemCredito(condicao) {
 export function excedeLimiteCredito(limite, exposto, totalPedidoKz) {
   return Number(exposto) + Number(totalPedidoKz) > Number(limite);
 }
+
+/** Quem decide pedidos enviados (aprovar/rejeitar): só gestão (como aprovar_pedido/rejeitar_pedido do Base44). */
+export const PAPEIS_DECISAO_PEDIDO = ['admin', 'gestor'];
+export const podeDecidirPedido = (usuario) => PAPEIS_DECISAO_PEDIDO.includes(usuario?.papel);
+
+/** Estados que contam como crédito em aberto (APROVADO/PARCIAL no Base44, mais os confirmados daqui). */
+export const ESTADOS_CREDITO_ABERTO = ['APROVADO', 'CONFIRMADO', 'EM_ENTREGA', 'PARCIAL'];
