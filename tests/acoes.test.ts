@@ -155,3 +155,30 @@ test('trava: membro da equipa — ação inexistente recusada e ação fixa depo
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'equipa_acao', m.id, { acao_id: b.id })).detalhes.erros.acao_id);
   } finally { t.fechar(); }
 });
+
+test('trava: material da ação — custo total (qtd × unitário) só do servidor, estado fixo, Kz e GPS válidos', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal' });
+    const m = t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: a.id, item: 'Expositor', qtd_necessaria: 4, custo_unitario: 2500, custo_total: 1 });
+    assert.equal(m.status, 'POR_ENCOMENDAR');
+    assert.equal(m.custo_total, 10000);
+    assert.equal(t.registros.atualizar(t.gestor1, 'materiais_acao', m.id, { qtd_necessaria: 6 }).custo_total, 15000);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: a.id, item: 'X', custo_unitario: 1.5 })).detalhes.erros.custo_unitario);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: a.id, item: 'X', status: 'PERDIDO' })).detalhes.erros.status);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: a.id, item: 'X', gps_lat: 91 })).detalhes.erros.gps_lat);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: a.id, item: '' })).detalhes.erros.item);
+  } finally { t.fechar(); }
+});
+
+test('trava: material da ação — ação inexistente recusada, ação fixa, promotor só lê', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal' });
+    const b = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Páscoa' });
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: 'nao-existe', item: 'X' })).detalhes.erros.acao_id);
+    const m = t.registros.criar(t.gestor1, 'materiais_acao', { acao_id: a.id, item: 'Cartaz' });
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'materiais_acao', m.id, { acao_id: b.id })).detalhes.erros.acao_id);
+    assert.throws(() => t.registros.criar(t.promotor1, 'materiais_acao', { acao_id: a.id, item: 'Y' }));
+  } finally { t.fechar(); }
+});
