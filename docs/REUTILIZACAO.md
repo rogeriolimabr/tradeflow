@@ -79,3 +79,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Ficha de cadastro e crachá (T23)
 - Um recurso novo no módulo Organização sobre o motor existente; estado, matrícula e dados do QR são regras próprias, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Formação (T25)
+- Três recursos novos no módulo Organização sobre o motor existente; ID do YouTube, score e código do certificado são regras próprias (código com `crypto.getRandomValues`, sem dependência). **Decisão:** sem dependência nova.
