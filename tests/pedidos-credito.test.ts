@@ -67,3 +67,22 @@ test('trava: pedido a pronto não depende de condição', () => {
     assert.equal(p.status, 'RASCUNHO');
   } finally { t.fechar(); }
 });
+
+test('trava: o crédito em aberto desconta só os pagamentos VALIDADOS (registado não conta, estornado volta a contar)', () => {
+  const t = cenario();
+  try {
+    t.r.criar(t.gestor1, 'crm_condicoes_pagamento', { cliente_id: t.cliente.id, modalidade: 'CREDITO_PERMITIDO', prazo_dias: 30, limite_credito: 5000 });
+    const a = t.rascunho(3);
+    const b = t.rascunho(3);
+    t.r.executarAcao(t.gestor1, 'quero_pedidos', a.id, 'confirmar');
+    const pag = t.r.criar(t.gestor1, 'quero_pagamentos', { pedido_id: a.id, valor: 2000, metodo: 'NUMERARIO' });
+    assert.equal(erroDe(() => t.r.executarAcao(t.gestor1, 'quero_pedidos', b.id, 'confirmar')).status, 409, 'pagamento só registado não liberta limite');
+    t.r.executarAcao(t.admin, 'quero_pagamentos', pag.id, 'validar');
+    t.r.executarAcao(t.gestor1, 'quero_pedidos', b.id, 'confirmar'); // em aberto 1000 + 3000 ≤ 5000
+    assert.equal(t.r.obter(t.gestor1, 'quero_pedidos', b.id).status, 'CONFIRMADO');
+    const c = t.rascunho(3);
+    t.r.atualizar(t.admin, 'quero_pagamentos', pag.id, { estornado_motivo: 'Duplicado' });
+    t.r.executarAcao(t.admin, 'quero_pagamentos', pag.id, 'estornar');
+    assert.equal(erroDe(() => t.r.executarAcao(t.gestor1, 'quero_pedidos', c.id, 'confirmar')).status, 409, 'estorno volta a contar');
+  } finally { t.fechar(); }
+});

@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
-import { ESTADOS_CREDITO_ABERTO, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
+import { ESTADOS_CREDITO_ABERTO, emAbertoPedido, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
 
 const OPERACAO = 'quero.pedido.criar';
 const MAX_LINHAS = 200;
@@ -19,6 +19,8 @@ const MAX_LINHAS = 200;
 export function criarServidorQuero(nucleo) {
   const { store, registros } = nucleo; // nucleo.crm e nucleo.kubuka ficam disponíveis depois do arranque
   const itensDo = (pedidoId) => store.todos('quero_pedido_itens').filter((i) => i.pedido_id === pedidoId && !i.arquivado);
+
+  const pagamentosDo = (pedidoId) => (store.todos('quero_pagamentos') ?? []).filter((x) => x.pedido_id === pedidoId && !x.arquivado);
 
   function proximoNumero(usuario, empresaId) {
     return numeroSeguinte('Q', store.todos('quero_pedidos').filter((p) => p.empresa_id === empresaId).map((p) => p.numero));
@@ -38,7 +40,7 @@ export function criarServidorQuero(nucleo) {
         if (motivo) throw new ErroHttp(409, motivo);
         const exposto = store.todos('quero_pedidos')
           .filter((p) => p.id !== pedido.id && p.cliente_id === pedido.cliente_id && p.modalidade_pagamento === 'CREDITO' && ESTADOS_CREDITO_ABERTO.includes(p.status) && !p.arquivado)
-          .reduce((a, p) => a + (totalPedido(itensDo(p.id)) ?? 0), 0);
+          .reduce((a, p) => a + emAbertoPedido(totalPedido(itensDo(p.id)), pagamentosDo(p.id)), 0);
         if (excedeLimiteCredito(condicao.limite_credito, exposto, totalPedido(itens))) throw new ErroHttp(409, `Limite de crédito excedido (limite ${condicao.limite_credito} Kz, em aberto ${exposto} Kz).`);
       }
       const rid = requestId ?? pedido.request_id;
@@ -63,7 +65,7 @@ export function criarServidorQuero(nucleo) {
       if (motivo) throw new ErroHttp(409, motivo);
       const exposto = store.todos('quero_pedidos')
         .filter((p) => p.id !== pedido.id && p.cliente_id === pedido.cliente_id && p.modalidade_pagamento === 'CREDITO' && ESTADOS_CREDITO_ABERTO.includes(p.status) && !p.arquivado)
-        .reduce((a, p) => a + (totalPedido(itensDo(p.id)) ?? 0), 0);
+        .reduce((a, p) => a + emAbertoPedido(totalPedido(itensDo(p.id)), pagamentosDo(p.id)), 0);
       if (excedeLimiteCredito(condicao.limite_credito, exposto, totalPedido(itens))) throw new ErroHttp(409, `Limite de crédito excedido (limite ${condicao.limite_credito} Kz, em aberto ${exposto} Kz).`);
     }
   }
