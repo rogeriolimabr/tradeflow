@@ -19,6 +19,9 @@ test('trava (T53p): responsável da carteira existe, é da empresa e está ativo
     // responsável inexistente ou inativo: recusado
     assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: 'nao-existe' })).status >= 400);
     assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: inativo.id })).status >= 400);
+    // colaborador ativo de outra empresa: recusado
+    const deOutra = t.store.inserir('colaboradores', { empresa_id: t.emp2.id, criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1, nome: 'Vendedor Outra Empresa', funcao: 'VENDEDOR', status: 'ATIVO' });
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: deOutra.id })).status >= 400);
     // administração atribui
     assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: ativo.id }).vendedor_id, ativo.id);
     // gestor (sem ser administração) não troca de responsável
