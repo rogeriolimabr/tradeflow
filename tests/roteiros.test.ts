@@ -34,6 +34,8 @@ test('trava: colaborador inativo e loja inativa não entram no roteiro', () => {
   try {
     const inativo = t.r.criar(t.gestor1, 'colaboradores', { nome: 'Rui', funcao: 'PROMOTOR', status: 'INATIVO' });
     assert.ok(erroDe(() => t.r.criar(t.gestor1, 'roteiros', { colaborador_id: inativo.id, loja_id: t.loja.id, dia_semana: 'SEG' })).detalhes?.erros?.colaborador_id);
+    const gerente = t.r.criar(t.gestor1, 'colaboradores', { nome: 'Gil', funcao: 'GERENTE' });
+    assert.ok(erroDe(() => t.r.criar(t.gestor1, 'roteiros', { colaborador_id: gerente.id, loja_id: t.loja.id, dia_semana: 'SEG' })).detalhes?.erros?.colaborador_id);
     const lojaInativa = t.r.criar(t.gestor1, 'lojas', { nome: 'Loja Parada', status: 'INATIVA' });
     assert.ok(erroDe(() => t.r.criar(t.gestor1, 'roteiros', { colaborador_id: t.p.id, loja_id: lojaInativa.id, dia_semana: 'SEG' })).detalhes?.erros?.loja_id);
     assert.ok(t.r.criar(t.gestor1, 'roteiros', { colaborador_id: t.p.id, loja_id: t.loja.id, dia_semana: 'SEG' }).id);
