@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { statusDoItem, estoqueMenorQueFrente, calcularScoreVisita, semaforoDeScore, interpretarPrecoKz } from '../src/modulos/campo/checkitens.ts';
+import { statusDoItem, estoqueMenorQueFrente, calcularScoreVisita, semaforoDeScore, interpretarPrecoKz, hashBlocoItem, sha256Texto } from '../src/modulos/campo/checkitens.ts';
+import { createHash } from 'node:crypto';
 
 type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -96,5 +97,37 @@ test('trava: o promotor só vê os seus itens; cliente só lê', () => {
     const cliente = { id: 'u-c', nome: 'Cliente', papel: 'cliente', ativo: true, empresa_id: t.emp1.id };
     assert.equal(t.r.listar(cliente, 'check_itens').total, 1);
     assert.ok(erroDe(() => t.r.criar(cliente, 'check_itens', t.base)));
+  } finally { t.fechar(); }
+});
+
+test('trava: origem do ajuste carimba quem e quando no servidor; hash do bloco é do servidor e recusa o mesmo bloco', () => {
+  const t = cenario();
+  try {
+    const i = t.r.criar(t.promotor1, 'check_itens', { ...t.base, origem_ajuste: 'CONTAGEM', ajuste_por: 'outro', ajuste_em: '2020-01-01', hash_bloco: 'x' });
+    assert.equal(i.origem_ajuste, 'CONTAGEM');
+    assert.equal(i.ajuste_por, t.promotor1.nome);
+    assert.notEqual(i.ajuste_em, '2020-01-01');
+    assert.equal(i.hash_bloco, hashBlocoItem({ ...t.base, loja_id: t.loja.id }));
+    const normal = t.r.criar(t.promotor1, 'check_itens', { ...t.base, produto: 'Pão' });
+    assert.equal(normal.ajuste_por ?? null, null);
+    assert.notEqual(normal.hash_bloco, i.hash_bloco);
+    assert.equal(t.r.atualizar(t.promotor1, 'check_itens', i.id, { origem_ajuste: null }).ajuste_em ?? null, null);
+    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, origem_ajuste: 'XPTO' })));
+  } finally { t.fechar(); }
+});
+
+test('trava: SHA-256 próprio igual ao do Node (vazio, curto e mais de um bloco)', () => {
+  for (const s of ['', 'abc', 'Leite 1L|ç', 'x'.repeat(55), 'x'.repeat(56), 'x'.repeat(200)]) assert.equal(sha256Texto(s), createHash('sha256').update(s).digest('hex'));
+});
+
+test('trava: o mesmo bloco reenviado (outro client_write_id) é recusado, mesmo com o item original arquivado', () => {
+  const t = cenario();
+  try {
+    const i = t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-a' });
+    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-b' })).detalhes.erros.hash_bloco, 'bloco idêntico recusado pelo hash');
+    t.r.arquivar(t.gestor1, 'check_itens', i.id);
+    const erros = erroDe(() => t.r.criar(t.promotor1, 'check_itens', { ...t.base, preco: 900, client_write_id: 'w-c' })).detalhes.erros;
+    assert.ok(erros.hash_bloco, 'o original arquivado continua a travar o mesmo bloco');
+    assert.ok(t.r.criar(t.promotor1, 'check_itens', { ...t.base, produto: 'Outro', preco: 900, client_write_id: 'w-d' }).hash_bloco !== i.hash_bloco, 'bloco diferente passa');
   } finally { t.fechar(); }
 });

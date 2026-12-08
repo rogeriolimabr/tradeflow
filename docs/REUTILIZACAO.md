@@ -75,3 +75,4 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 - Avaliado: Vercel Sandbox (45 min por sessão e 5 h de CPU/mês no plano grátis — curto), GitHub Actions com
   `anthropics/claude-code-action` (exige chave de API, não a assinatura). Usado: o instalador oficial do Claude Code
   (`claude.ai/install.sh`), `claude setup-token` para a assinatura e `gh` oficial; o laço (`turno.sh`) é nosso e mínimo.
+- 2026-12-08 · T13e · SHA-256 em JS puro (checkitens.ts, ~20 linhas, testado contra node:crypto): o ficheiro é partilhado com o navegador (regra M3 proíbe node:crypto); não se acrescentou dependência.
