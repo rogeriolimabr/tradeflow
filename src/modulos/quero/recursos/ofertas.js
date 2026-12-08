@@ -39,7 +39,7 @@ export const queroOfertas = definirRecurso({
     aoCriar({ registro }) { registro.status ??= 'ENVIADA'; },
   },
   acoes: [
-    { chave: 'aceitar', rotulo: 'Aceitar e criar pedido', icone: 'acao', permissao: 'editar', visivel: (r) => r.status === 'ENVIADA',
+    { chave: 'aceitar', rotulo: 'Aceitar e criar pedido', icone: 'acao', permissao: 'editar', visivel: (r) => r.status === 'ENVIADA' || r.status === 'VISTA',
       executar: (ctx) => ctx.servicos.quero.aceitarOferta(ctx.usuario, ctx.registro.id),
       confirmar: { titulo: 'Aceitar esta oferta?', texto: 'As outras ofertas da demanda ficam recusadas e é criado um pedido (rascunho) com o preço da oferta.', rotulo: 'Aceitar' } },
   ],

@@ -48,3 +48,21 @@ test('trava: demanda só para convidados exige convidados e recusa os outros ven
     assert.equal(erroDe(() => oferta(vendedor, d2)).status, 403);
   } finally { t.fechar(); }
 });
+
+test('T71c trava: só o dono da demanda marca as ofertas como vistas; ENVIADA passa a VISTA e ainda se aceita', () => {
+  const { t, dono, vendedor, demanda, oferta } = base();
+  try {
+    const d = demanda();
+    const o = oferta(vendedor, d);
+    assert.equal(o.status, 'ENVIADA');
+    assert.equal(erroDe(() => t.registros.executarAcao(vendedor, 'quero_demandas', d.id, 'marcar_ofertas_vistas')).status, 403);
+    assert.equal(t.registros.obter(vendedor, 'quero_ofertas', o.id).status, 'ENVIADA');
+    t.registros.executarAcao(dono, 'quero_demandas', d.id, 'marcar_ofertas_vistas');
+    assert.equal(t.registros.obter(dono, 'quero_ofertas', o.id).status, 'VISTA');
+    t.registros.executarAcao(dono, 'quero_demandas', d.id, 'marcar_ofertas_vistas');
+    assert.equal(t.registros.obter(dono, 'quero_ofertas', o.id).status, 'VISTA');
+    // tipo-unknown: acesso ao serviço quero só em teste
+    (t as unknown as { quero: { aceitarOferta(u: unknown, id: string): unknown } }).quero.aceitarOferta(dono, o.id);
+    assert.equal(t.registros.obter(dono, 'quero_ofertas', o.id).status, 'ACEITE');
+  } finally { t.fechar(); }
+});
