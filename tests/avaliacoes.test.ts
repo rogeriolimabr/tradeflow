@@ -129,3 +129,19 @@ test('trava: semanal — colaborador inativo ou de outra empresa recusado; super
     assert.ok(feita.id);
   } finally { t.fechar(); }
 });
+
+test('trava: supervisor só vê as avaliações que o avaliam, não cria e ninguém se avalia a si próprio', () => {
+  const t = ambiente();
+  try {
+    const { sup } = equipa(t);
+    const base = { supervisor_id: sup.id, periodo_inicio: '2026-11-01', periodo_fim: '2026-11-30', criterios: crit([4]) };
+    const minha = t.registros.criar(t.gestor1, 'avaliacoes_supervisor', { ...base, supervisor_user_id: 'u-s1' });
+    t.registros.criar(t.gestor1, 'avaliacoes_supervisor', { ...base, supervisor_user_id: 'u-outro' });
+    const supUser = { id: 'u-s1', nome: 'Sup Um', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    const vistas = t.registros.listar(supUser, 'avaliacoes_supervisor', {}).itens;
+    assert.equal(vistas.length, 1); assert.equal(vistas[0]?.id, minha.id);
+    assert.equal(t.registros.listar(t.gestor1, 'avaliacoes_supervisor', {}).itens.length, 2);
+    assert.ok(erroDe(() => t.registros.criar(supUser, 'avaliacoes_supervisor', base)).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'avaliacoes_supervisor', { ...base, supervisor_user_id: 'u-g1' })).detalhes.erros.supervisor_id);
+  } finally { t.fechar(); }
+});
