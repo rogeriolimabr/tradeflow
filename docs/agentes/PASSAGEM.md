@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-08 · T19 (faixa B) · PR (ver título 'T19') · pronto (verificar passou) · recurso `metas_mensais` (Organização, esquema 170): só gestão (promotor/supervisor/cliente sem acesso); mês AAAA-MM válido; uma meta geral por mês e uma por cliente e mês; valores inteiros ≥ 0 (Kz); mês e cliente não mudam; nome do cliente vem do cadastro; gestor só da própria empresa (admin qualquer); empresa isolada; regras puras progressoMeta (teto 100 %, faixas 50/100) e sugerirMetas (+10 %, mês anterior sem erro de fuso). 9 testes. Falta: receita realizada (Pagamento/T20), sugestão com dados reais, ecrã.
 - 2026-12-08 · T9b (faixa A) · PR (ver título 'T9b') · pronto (verificar passou) · inventário do app Campo em docs/paridade/campo.md: 119 entidades medidas (91 usadas em 90 dias, 28 vazias; Audit* são demo, não migrar); criadas T41–T51 (faixa C). Falta: T9c (CRM), T9d (KUBUKA), T9e (Demanda).
 - 2026-12-08 · T9a3 (faixa A) · PR (ver título 'T9a3') · pronto (verificar passou) · 170 de 432 funções chamadas por páginas, cruzadas por tarefa em docs/paridade/tradeflow.md; rotinas de negócio listadas; criadas T34–T40 (B/C). Falta: T9b–T9e (outros apps).
 - 2026-12-08 · limpeza (faixa A) · nada a arquivar (13 entradas) nem a tirar do Git. Branches claude/T1, T2, T5, T6, T9 já na main mas o proxy recusa apagar branches (HTTP 403): ficam para a sessão principal apagar.

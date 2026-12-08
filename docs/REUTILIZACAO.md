@@ -61,3 +61,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 07/12/2026 — Cobrança de pendências (T22)
 - Recurso novo dentro do módulo Organização sobre o motor de recursos existente; nada externo a reutilizar (regra de negócio própria). **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Metas mensais (T19)
+- Recurso novo no módulo Organização sobre o motor existente (`definirRecurso`, `ehAdmin`); regra de negócio própria, nada externo a reutilizar. **Decisão:** sem dependência nova.
