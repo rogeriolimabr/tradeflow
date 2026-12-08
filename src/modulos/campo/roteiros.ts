@@ -190,3 +190,19 @@ export function planearLoteSupervisor(
   }
   return { ok: true, operacoes };
 }
+
+export interface RotaHistorico { id: string; ativo: boolean; status: string; criado_em: string }
+export type ResultadoArquivo =
+  | { ok: true; alteracao: { ativo: false; status: 'ARQUIVADA' } }
+  | { ok: false; status: 409; mensagem: string };
+
+/** Desativar rota (Roteiro.jsx desativarRota): fica ativo=false e status ARQUIVADA para o histórico; arquivar de novo é recusado. */
+export function arquivarRota(rota: Pick<RotaHistorico, 'ativo' | 'status'>): ResultadoArquivo {
+  if (!rota.ativo || rota.status === 'ARQUIVADA') return { ok: false, status: 409, mensagem: 'A rota já está arquivada.' };
+  return { ok: true, alteracao: { ativo: false, status: 'ARQUIVADA' } };
+}
+
+/** Histórico (Rota.filter ativo=false, -created_date, limite 100): só as desativadas, a mais recente primeiro. */
+export function historicoDeRotas<T extends RotaHistorico>(rotas: readonly T[]): T[] {
+  return rotas.filter((r) => !r.ativo).sort((a, b) => b.criado_em.localeCompare(a.criado_em)).slice(0, 100);
+}
