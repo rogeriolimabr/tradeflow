@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { escopoDoColaborador } from '../regras.js';
-import { FUNCOES_COM_ROTEIRO } from '../roteiros.ts';
+import { FUNCOES_COM_ROTEIRO, progressoDoRoteiro } from '../roteiros.ts';
 
 const ESTADOS = [op('pendente', 'Pendente', 'amarelo'), op('em_andamento', 'Em andamento', 'azul'), op('concluido', 'Concluído', 'verde')];
 const listaDeLojas = z.array(z.string().min(1)).max(50);
@@ -33,7 +33,7 @@ export const roteirosDiarios = definirRecurso({
     { nome: 'data', rotulo: 'Data', tipo: 'data', obrigatorio: true, lista: true, filtro: true },
     { nome: 'lojas_ids', rotulo: 'Lojas do dia (ordem)', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de lojas pela ordem de visita.' },
     { nome: 'total_lojas', rotulo: 'Lojas previstas', tipo: 'inteiro', min: 0, somenteLeitura: true, lista: true },
-    { nome: 'lojas_visitadas', rotulo: 'Lojas visitadas', tipo: 'inteiro', min: 0, lista: true },
+    { nome: 'lojas_visitadas', rotulo: 'Lojas visitadas', tipo: 'inteiro', min: 0, somenteLeitura: true, lista: true },
     { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, somenteLeitura: true, padrao: 'pendente', lista: true, filtro: true },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
   ],
@@ -57,8 +57,15 @@ export const roteirosDiarios = definirRecurso({
           if (l.status !== 'ATIVA') { erros.lojas_ids = 'Há uma loja inativa no roteiro.'; break; }
         }
       }
-      const visitadas = Math.min(Math.max(Number(final.lojas_visitadas ?? 0), 0), lojas.length);
-      const estado = lojas.length > 0 && visitadas >= lojas.length ? 'concluido' : visitadas > 0 ? 'em_andamento' : 'pendente';
+      // Progresso só do servidor (atualizarProgressoRoteiro): lojas do roteiro com ficha do dia concluída.
+      let concluidas: string[] = [];
+      try {
+        concluidas = servicos.registros.filtrar(usuario, 'checks_diarios', { colaborador_id: String(final.colaborador_id ?? ''), data: String(final.data ?? '') })
+          .filter((f) => f.status_geral === 'CONCLUIDO').map((f) => String(f.loja_id ?? ''));
+      } catch { /* sem acesso às fichas: fica pendente */ }
+      const prog = progressoDoRoteiro(lojas, concluidas);
+      const visitadas = prog.lojas_visitadas;
+      const estado = prog.status;
       Object.assign(valores, { lojas_ids: JSON.stringify(lojas), total_lojas: lojas.length, lojas_visitadas: visitadas, status: estado });
       Object.assign(final, valores);
     },

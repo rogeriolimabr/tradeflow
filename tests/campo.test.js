@@ -450,6 +450,28 @@ test('loja não listada: pedido de cadastro entra na fila sem loja e não se atr
   } finally { t.fechar(); }
 });
 
+test('roteiros diários: o progresso vem das fichas concluídas do dia, uma vez por loja', () => {
+  const t = cenario();
+  try {
+    const l2 = t.r.criar(t.gestor1, 'lojas', { nome: 'Kero Viana' });
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const c = t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v.id });
+    const rd = t.r.criar(t.gestor1, 'roteiros_diarios', { colaborador_id: t.p1.id, data: c.data, lojas_ids: JSON.stringify([t.loja.id, l2.id]) });
+    assert.equal(rd.lojas_visitadas, 0, 'ficha pendente não conta');
+    t.r.atualizar(t.promotor1, 'visitas', v.id, { checkout_em: new Date(Date.now() + 30 * 60000).toISOString() });
+    t.r.atualizar(t.promotor1, 'checks_diarios', c.id, {});
+    const a = t.r.obter(t.gestor1, 'roteiros_diarios', rd.id);
+    assert.equal(a.lojas_visitadas, 1);
+    assert.equal(a.status, 'em_andamento');
+    const fora = t.r.criar(t.gestor1, 'lojas', { nome: 'Fora do roteiro' });
+    const v2 = t.r.criar(t.promotor1, 'visitas', { loja_id: fora.id });
+    const c2 = t.r.criar(t.promotor1, 'checks_diarios', { visita_id: v2.id });
+    t.r.atualizar(t.promotor1, 'visitas', v2.id, { checkout_em: new Date(Date.now() + 30 * 60000).toISOString() });
+    t.r.atualizar(t.promotor1, 'checks_diarios', c2.id, {});
+    assert.equal(t.r.obter(t.gestor1, 'roteiros_diarios', rd.id).lojas_visitadas, 1, 'loja fora do roteiro não conta');
+  } finally { t.fechar(); }
+});
+
 test('roteiros diários: só a gestão grava; total e estado calculados no servidor', () => {
   const t = cenario();
   try {
@@ -458,8 +480,7 @@ test('roteiros diários: só a gestão grava; total e estado calculados no servi
     const rd = t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, total_lojas: 99, status: 'concluido' });
     assert.equal(rd.total_lojas, 2, 'sem repetir; total do servidor');
     assert.equal(rd.status, 'pendente');
-    assert.equal(t.r.atualizar(t.gestor1, 'roteiros_diarios', rd.id, { lojas_visitadas: 1 }).status, 'em_andamento');
-    assert.equal(t.r.atualizar(t.gestor1, 'roteiros_diarios', rd.id, { lojas_visitadas: 5 }).status, 'concluido');
+    assert.equal(t.r.atualizar(t.gestor1, 'roteiros_diarios', rd.id, { lojas_visitadas: 5, status: 'concluido' }).status, 'pendente', 'progresso só do servidor');
     assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', base)).status, 422, 'um por colaborador e dia');
     assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, data: '2026-12-10', lojas_ids: 'lixo' })).status, 422);
     assert.equal(erroDe(() => t.r.criar(t.gestor1, 'roteiros_diarios', { ...base, data: '2026-12-12', lojas_ids: JSON.stringify(['inexistente']) })).status, 422, 'loja fora do escopo');
