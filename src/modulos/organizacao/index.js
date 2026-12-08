@@ -5,12 +5,13 @@ import { equipes } from './recursos/equipes.js';
 import { colaboradores } from './recursos/colaboradores.js';
 import { cobrancasPendencias } from './recursos/cobrancas-pendencias.ts';
 import { metasMensais } from './recursos/metas-mensais.ts';
+import { contratos, contratoItens } from './recursos/contratos.ts';
 
 /** Organização: quem é o cliente e quem trabalha para ele. */
 export const organizacao = definirModulo({
   nome: 'organizacao',
   rotulo: 'Organização',
-  recursos: [empresas, equipes, colaboradores, cobrancasPendencias, metasMensais],
+  recursos: [empresas, equipes, colaboradores, cobrancasPendencias, metasMensais, contratos, contratoItens],
   permissoes: {
     gestor: { empresas: ['ler', 'editar'], equipes: ACOES_CRUD, colaboradores: ACOES_CRUD, cobrancas_pendencias: ACOES_CRUD, metas_mensais: ACOES_CRUD },
     supervisor: { empresas: SO_LEITURA, equipes: SO_LEITURA, colaboradores: ['ler', 'editar'], cobrancas_pendencias: ['ler', 'criar', 'editar'] },

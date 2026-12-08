@@ -64,3 +64,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Metas mensais (T19)
 - Recurso novo no módulo Organização sobre o motor existente (`definirRecurso`, `ehAdmin`); regra de negócio própria, nada externo a reutilizar. **Decisão:** sem dependência nova.
+
+## 08/12/2026 — Contratos (T20)
+- Dois recursos novos no módulo Organização sobre o motor existente; regra de negócio própria (totais, IVA, retenção), nada externo a reutilizar. **Decisão:** sem dependência nova.
