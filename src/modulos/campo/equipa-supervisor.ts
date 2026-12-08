@@ -85,3 +85,11 @@ export function podeRemoverRota(
   if (ctx.admin) return true;
   return rota.supervisor_id === ctx.supervisor_id || (!!rota.colaborador_id && colaboradoresIds.includes(rota.colaborador_id));
 }
+
+/** Equipa visível: gestão vê toda a empresa; supervisor só quem tem o seu perfil como supervisor ou está numa das suas equipas. */
+export function equipaVisivel(membros: readonly MembroEquipa[], ctx: ContextoSupervisor): MembroEquipa[] {
+  const daEmpresa = membros.filter((m) => m.empresa_id === ctx.empresa_id);
+  if (ctx.admin) return daEmpresa;
+  if (!ctx.supervisor_id) return [];
+  return daEmpresa.filter((m) => m.supervisor_id === ctx.supervisor_id || (!!m.equipa_id && ctx.equipas_ids.includes(m.equipa_id)));
+}

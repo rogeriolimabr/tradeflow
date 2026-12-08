@@ -1,7 +1,7 @@
 // Gestão da equipa pelo supervisor (gerirEquipeSupervisor do Base44): uma trava, um teste.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { atualizarMembro, podeRemoverRota, validarRota } from '../src/modulos/campo/equipa-supervisor.ts';
+import { atualizarMembro, equipaVisivel, podeRemoverRota, validarRota } from '../src/modulos/campo/equipa-supervisor.ts';
 
 const ctx = { empresa_id: 'e1', admin: false, supervisor_id: 's1', equipas_ids: ['q1'] };
 const col = { id: 'c1', empresa_id: 'e1', funcao: 'PROMOTOR', supervisor_id: 's1', equipa_id: null };
@@ -33,4 +33,16 @@ test('remover rota: só do âmbito e da empresa', () => {
   assert.equal(podeRemoverRota({ empresa_id: 'e1', supervisor_id: 's2' }, ctx, []), false);
   assert.equal(podeRemoverRota({ empresa_id: 'e2', supervisor_id: 's1' }, ctx, []), false);
   assert.equal(podeRemoverRota(undefined, ctx, []), false);
+});
+
+test('equipa visível: supervisor só vê os seus e das suas equipas, da própria empresa; gestão vê a empresa toda', () => {
+  const m = [
+    { id: 'a', empresa_id: 'e1', funcao: 'PROMOTOR', supervisor_id: 's1' },
+    { id: 'b', empresa_id: 'e1', funcao: 'PROMOTOR', equipa_id: 'q1' },
+    { id: 'c', empresa_id: 'e1', funcao: 'PROMOTOR', supervisor_id: 's2' },
+    { id: 'd', empresa_id: 'e2', funcao: 'PROMOTOR', supervisor_id: 's1' },
+  ];
+  assert.deepEqual(equipaVisivel(m, ctx).map((x) => x.id), ['a', 'b']);
+  assert.deepEqual(equipaVisivel(m, { ...ctx, admin: true }).map((x) => x.id), ['a', 'b', 'c']);
+  assert.deepEqual(equipaVisivel(m, { ...ctx, supervisor_id: null }), []);
 });
