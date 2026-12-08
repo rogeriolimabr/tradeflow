@@ -124,3 +124,31 @@ export function progressoDoRoteiro(lojasDoRoteiro: readonly string[], lojasComFi
   const status = feitas.size === 0 ? 'pendente' : feitas.size >= total ? 'concluido' : 'em_andamento';
   return { lojas_visitadas: feitas.size, total_lojas: total, status };
 }
+
+export interface UtilizadorAlvo { id: string; funcao: string; empresa_id?: string | null }
+export type ResultadoPedidoRoteiro =
+  | { ok: true; alvos: string[]; titulo: string; conteudo: string }
+  | { ok: false; status: 400 | 403 | 404; mensagem: string };
+const FUNCOES_QUE_PEDEM = ['supervisor', 'promotor', 'repositor', 'coordenador'];
+/**
+ * Pedido de roteiro à coordenação (pedirRoteiroSupervisor do Base44): só campo pode pedir; precisa de empresa;
+ * notificam-se os coordenadores DA MESMA empresa e todos os admin/misto; sem repetidos; sem ninguém = recusa.
+ */
+export function pedirRoteiro(
+  quem: { funcao: string; empresa_id?: string | null; nome: string; empresa_nome?: string | null },
+  utilizadores: readonly UtilizadorAlvo[],
+): ResultadoPedidoRoteiro {
+  if (!FUNCOES_QUE_PEDEM.includes(quem.funcao)) return { ok: false, status: 403, mensagem: 'Apenas utilizadores de campo podem pedir roteiro.' };
+  const empresa = quem.empresa_id ?? '';
+  if (empresa === '') return { ok: false, status: 400, mensagem: 'Sem empresa associada.' };
+  const alvos = [...new Set(utilizadores
+    .filter((u) => u.id !== '' && (u.funcao === 'admin' || u.funcao === 'misto' || (u.funcao === 'coordenador' && u.empresa_id === empresa)))
+    .map((u) => u.id))];
+  if (alvos.length === 0) return { ok: false, status: 404, mensagem: 'Não foram encontrados coordenadores/admins para notificar.' };
+  return {
+    ok: true,
+    alvos,
+    titulo: `Pedido de roteiro — ${quem.nome}`,
+    conteudo: `${quem.nome} (supervisor) pede a montagem do roteiro de visitas. Empresa: ${quem.empresa_nome ?? empresa}.`,
+  };
+}

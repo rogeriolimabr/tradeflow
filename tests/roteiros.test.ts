@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, progressoDoRoteiro } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -124,4 +124,22 @@ test('trava: progresso do roteiro — só lojas do roteiro com ficha concluída,
   assert.deepEqual(p(['l1', 'l2'], ['L1 ', 'l1', 'l9']), { lojas_visitadas: 1, total_lojas: 2, status: 'em_andamento' });
   assert.deepEqual(p(['l1', 'l2'], ['l2', 'l1']), { lojas_visitadas: 2, total_lojas: 2, status: 'concluido' });
   assert.deepEqual(p([], ['l1']), { lojas_visitadas: 0, total_lojas: 0, status: 'pendente' });
+});
+
+test('trava: pedir roteiro — só campo, precisa de empresa, notifica coordenadores da empresa e admin/misto sem repetir', () => {
+  const us = [
+    { id: 'c1', funcao: 'coordenador', empresa_id: 'e1' },
+    { id: 'c2', funcao: 'coordenador', empresa_id: 'e2' },
+    { id: 'a1', funcao: 'admin' },
+    { id: 'm1', funcao: 'misto' },
+    { id: 'a1', funcao: 'admin' },
+    { id: 's1', funcao: 'supervisor', empresa_id: 'e1' },
+  ];
+  const q = { funcao: 'supervisor', empresa_id: 'e1', nome: 'Ana', empresa_nome: 'Alfa' };
+  const r = pedirRoteiro(q, us);
+  assert.equal(r.ok && r.alvos.join(','), 'c1,a1,m1');
+  assert.equal(r.ok && r.titulo, 'Pedido de roteiro — Ana');
+  assert.deepEqual(pedirRoteiro({ ...q, funcao: 'cliente' }, us), { ok: false, status: 403, mensagem: 'Apenas utilizadores de campo podem pedir roteiro.' });
+  assert.equal(pedirRoteiro({ ...q, empresa_id: '' }, us).ok, false);
+  assert.deepEqual(pedirRoteiro(q, [{ id: 'c2', funcao: 'coordenador', empresa_id: 'e2' }]), { ok: false, status: 404, mensagem: 'Não foram encontrados coordenadores/admins para notificar.' });
 });
