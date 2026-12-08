@@ -2,6 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { ehAdmin } from '../../../nucleo/papel.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { PAPEIS, papeisAtribuiveis, segredoSenha } from '../papeis.js';
+import { funcoesDaEmpresa } from '../regras.ts';
 
 const CAMPOS_DE_ACESSO = ['papel', 'ativo', 'empresa_id', 'conta_contratante_id'];
 
@@ -29,13 +30,19 @@ export const usuarios = definirRecurso({
   pendencias: [{ chave: 'nunca_entrou', rotulo: 'Nunca entrou', teste: (r) => vazio(r.ultimo_acesso) }],
   regras: {
     semEmpresa: (final) => ehAdmin(final),
-    antesDeGravar({ usuario, atual, valores, erros, falhar }) {
+    antesDeGravar({ usuario, atual, entrada, valores, erros, falhar, servicos }) {
       if (atual && ehAdmin(atual) && !ehAdmin(usuario)) falhar(403, 'Sem permissão para esta ação.');
       {
         const papelFinal = valores.papel ?? atual?.papel;
         if (!vazio(valores.conta_contratante_id) && papelFinal !== 'cliente') erros.conta_contratante_id = 'Só um utilizador com o papel cliente tem conta no portal.';
       }
       if (valores.papel !== undefined && !papeisAtribuiveis(usuario).includes(valores.papel)) erros.papel = 'Não pode atribuir este papel.';
+      if (valores.papel !== undefined && !ehAdmin({ papel: valores.papel })) {
+        // Empresa com funções configuradas (TRBACc): o papel tem de ser uma função ativa dessa empresa.
+        const empresaId = atual?.empresa_id ?? entrada.empresa_id ?? usuario.empresa_id;
+        const funcoes = funcoesDaEmpresa(servicos.store, empresaId);
+        if (funcoes.length > 0 && !funcoes.some((f) => f.chave === valores.papel && f.ativo !== false)) erros.papel = 'Este papel não é uma função ativa da empresa.';
+      }
       if (atual && atual.id === usuario.id) {
         if (valores.papel !== undefined && valores.papel !== atual.papel) erros.papel = 'Não pode alterar o próprio papel.';
         if (valores.ativo === false) erros.ativo = 'Não pode desativar o próprio acesso.';

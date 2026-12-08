@@ -2,6 +2,7 @@
 import type { Registro, Usuario } from '../../../nucleo/tipos.ts';
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import type { StoreSqlite } from '../../../nucleo/servidor/store-sqlite.ts';
+import { ligarMatrizDaEmpresa } from '../regras.ts';
 import type { Autenticacao } from '../../../nucleo/servidor/contexto.ts';
 
 export const COOKIE = 'tf_sessao';
@@ -48,6 +49,7 @@ export function criarAutenticacao({ store, sessoes }: { store: StoreSqlite; sess
       const sessao = sessoes.validar(token);
       let usuario = sessao ? comoUsuario(store.obter('usuarios', sessao.usuario_id)) : null;
       if (usuario && (usuario.arquivado || !usuario.ativo)) usuario = null;
+      if (usuario) ligarMatrizDaEmpresa(store, usuario);
       if (!publica && !usuario) throw new ErroHttp(401, 'Sessão expirada. Entre novamente.');
       if (!publica && usuario?.deve_trocar_senha && !ROTAS_TROCA_SENHA.includes(caminho)) {
         throw new ErroHttp(403, 'Troque a senha temporária para continuar.', { codigo: 'TROCAR_SENHA' });

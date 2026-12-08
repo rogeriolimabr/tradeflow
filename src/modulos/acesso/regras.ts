@@ -1,6 +1,7 @@
 // API pública do módulo Acesso para outros módulos: funções e permissões por empresa (TRBACb).
 import { CAPACIDADE_GERIR_FUNCOES, type MatrizEmpresa, type MatrizFuncao } from '../../nucleo/rbac.ts';
 import { matrizSugerida } from '../../nucleo/registro.ts';
+import { ligarMatriz } from '../../nucleo/permissoes.ts';
 import type { Dados, Registro, Servicos, Usuario } from '../../nucleo/tipos.ts';
 
 export { CAPACIDADE_GERIR_FUNCOES };
@@ -38,4 +39,18 @@ export function criarFuncoesIniciais(servicos: Servicos, usuario: Usuario, empre
   // A função que gere as funções vai primeiro: a trava «nunca ficar sem gestor de funções» exige-a.
   const chaves = Object.keys(sugestao).sort((a, b) => Number((sugestao[b]?.[CAPACIDADE_GERIR_FUNCOES] ?? []).length > 0) - Number((sugestao[a]?.[CAPACIDADE_GERIR_FUNCOES] ?? []).length > 0) || a.localeCompare(b));
   for (const chave of chaves) servicos.registros.criar(usuario, 'funcoes_acesso', { ...dadosDaSugestao(chave, sugestao[chave] ?? {}), empresa_id: empresaId }, { porServico: true });
+}
+
+interface LeitorDeRegistos { todos(nome: string): Registro[] }
+
+/** Funções da empresa (não arquivadas). Vazio = a empresa ainda não configurou funções. */
+export function funcoesDaEmpresa(store: LeitorDeRegistos, empresaId: string | null | undefined): Registro[] {
+  if (!empresaId) return [];
+  return store.todos('funcoes_acesso').filter((r) => r.empresa_id === empresaId && !r.arquivado);
+}
+
+/** Liga ao utilizador a matriz da sua empresa, se ela já tem funções (TRBACc). O administrador não pertence a empresas. */
+export function ligarMatrizDaEmpresa(store: LeitorDeRegistos, usuario: Usuario): void {
+  const funcoes = funcoesDaEmpresa(store, usuario.empresa_id);
+  if (funcoes.length > 0) ligarMatriz(usuario, matrizDosRegistos(funcoes));
 }
