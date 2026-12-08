@@ -12,6 +12,8 @@ import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { exigirAcao } from '../../organizacao/regras.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
+import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulacao.ts';
+import { saldoEventos, mesLuanda } from '../recursos/vendas.ts';
 import { ESTADOS_CREDITO_ABERTO, emAbertoPedido, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
 
 const OPERACAO = 'quero.pedido.criar';
@@ -305,6 +307,85 @@ export function criarServidorQuero(nucleo) {
   }
 
   /**
+   * Anulação manual de pedido/venda (réplica de anularOlive): `prever: true` só devolve cenário e bloqueios (nada se altera).
+   * Executar exige motivo ≥ 5 e request_id; bloqueio → 409 sem alterar nada. Efeitos, tudo na mesma transação:
+   * entregas planeadas canceladas (stock volta), venda confirmada anulada por evento CANCELAMENTO_VENDA (documento preservado),
+   * pedido cancelado e, com recebido validado, reembolso SOLICITADO (autorização e confirmação seguem no Financeiro). Reenvio não repete.
+   * corpo: { pedido_id, motivo, request_id, prever? }
+   */
+  function anularPedido(usuario, corpo = {}) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    exigirFuncao(usuario, 'cancelar_pedido');
+    const pedidoId = String(corpo.pedido_id ?? '').trim();
+    if (!pedidoId) throw new ErroHttp(422, 'Indique o pedido (pedido_id).');
+    const comoHttp = (fn) => { try { return fn(); } catch (e) { if (e instanceof ErroAnulacao) throw new ErroHttp(e.status, e.message); throw e; } };
+    const num = (v) => Number(v) || 0;
+    const entradaDe = (pedido) => {
+      const entregas = store.todos('kubuka_entregas').filter((e) => e.pedido_id === pedido.id && !e.arquivado);
+      const retornos = store.todos('kubuka_retornos').filter((r) => !r.arquivado && ['PENDENTE', 'RECEBIDA_PARCIAL'].includes(r.status));
+      return {
+        perfil: usuario.papel,
+        pedido: { status: pedido.status, ambiente_teste: pedido.ambiente_teste === true, conta_contratante_id: pedido.conta_contratante_id ?? undefined },
+        perfilTeste: usuario.ambiente_teste === true, contaPerfil: usuario.conta_contratante_id ?? undefined,
+        entregas: entregas.map((e) => ({ status: String(e.status), devolucao_pendente: retornos.some((r) => r.entrega_id === e.id) })),
+        vendas: store.todos('quero_vendas').filter((v) => v.pedido_id === pedido.id && !v.arquivado).map((v) => ({ status: String(v.status), valor_liquido: num(v.valor_liquido) })),
+        pagamentos: pagamentosDo(pedido.id).map((p) => ({ status: String(p.status), valor: num(p.valor) })),
+      };
+    };
+    if (corpo.prever === true) {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      return comoHttp(() => preverAnulacao(entradaDe(pedido)));
+    }
+    const rid = String(corpo.request_id ?? '').trim();
+    if (!/^[A-Za-z0-9:_.-]{6,120}$/.test(rid)) throw new ErroHttp(422, 'request_id em falta ou inválido (6 a 120 caracteres).');
+    return store.transacao(() => {
+      const pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', pedidoId);
+      const visto = store.db.prepare('SELECT resultado_id FROM idempotencia WHERE empresa_id = ? AND operacao = ? AND request_id = ?').get(pedido.empresa_id, 'quero.anulacao', rid);
+      if (visto?.resultado_id) return { pedido: registros.obter(usuario, 'quero_pedidos', pedido.id), _repetido: true };
+      if (['CANCELADO', 'REJEITADO'].includes(pedido.status) || store.todos('quero_vendas').some((v) => v.pedido_id === pedido.id && v.status === 'ANULADA' && !v.arquivado)) throw new ErroHttp(409, 'O pedido já está anulado, cancelado ou rejeitado: nada a anular.');
+      const previsao = comoHttp(() => preverAnulacao(entradaDe(pedido)));
+      const { motivo, cenario } = comoHttp(() => validarExecucaoAnulacao({ motivo: String(corpo.motivo ?? ''), request_id: rid }, previsao));
+      const agora = new Date().toISOString();
+      const entregas = store.todos('kubuka_entregas').filter((e) => e.pedido_id === pedido.id && !e.arquivado);
+      const porReceber = entregas.some((e) => ['ENTREGUE', 'PARCIAL'].includes(String(e.status)));
+      for (const e of entregas.filter((x) => x.status === 'PLANEADA')) {
+        if (vazio(e.motivo)) registros.atualizar(usuario, 'kubuka_entregas', e.id, { motivo: `Pedido anulado: ${motivo}`.slice(0, 300) }, { porServico: true });
+        nucleo.kubuka.cancelar(usuario, e.id);
+      }
+      let venda = store.todos('quero_vendas').find((v) => v.pedido_id === pedido.id && v.status === 'CONFIRMADA' && !v.arquivado) ?? null;
+      if (venda) {
+        const saldo = saldoEventos(store.todos('quero_eventos_venda').filter((e) => e.venda_id === venda.id));
+        if (saldo > 0) {
+          registros.criar(usuario, 'quero_eventos_venda', { empresa_id: venda.empresa_id }, { porServico: true, definir: {
+            venda_id: venda.id, pedido_id: pedido.id, tipo: 'CANCELAMENTO_VENDA', valor: -Math.round(saldo), mes: mesLuanda(agora), data_hora: agora,
+            responsavel_id: usuario.id, motivo: `Anulação manual: ${motivo.slice(0, 200)}`, request_id: `ANUL:${venda.id}`,
+          } });
+        }
+        venda = registros.atualizar(usuario, 'quero_vendas', venda.id, {}, { porServico: true, definir: {
+          status: 'ANULADA', cancelada_em: agora, cancelada_por: usuario.id, valor_cancelado: Math.round(saldo), valor_liquido: 0, motivo_cancelamento: motivo, mercadoria_por_receber: porReceber,
+        } });
+      }
+      // O pedido só passa a CANCELADO por uma transição que a base permite (até CONFIRMADO); um pedido já em entrega/entregue mantém o estado,
+      // e a anulação fica na venda (ANULADA, mercadoria por receber) e no motivo — mudar essa regra da base é decisão do dono.
+      const cancelavel = ['RASCUNHO', 'ENVIADO', 'APROVADO', 'CONFIRMADO'].includes(pedido.status);
+      registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: cancelavel ? { status: 'CANCELADO', cancelado_em: agora, motivo_cancelamento: motivo } : { motivo_cancelamento: motivo } });
+      let reembolso = null;
+      const pend = previsao.pendencias.find((p) => p.tipo === 'reembolso');
+      if (pend && pend.valor > 0) {
+        reembolso = registros.criar(usuario, 'quero_reembolsos', { pedido_id: pedido.id, valor: pend.valor, motivo: `Anulação do pedido ${pedido.numero ?? pedido.id}: ${motivo}`.slice(0, 300) }, { porServico: true, requestId: `ANUL:${rid}` });
+      }
+      if (pedido.status !== 'RASCUNHO') {
+        nucleo.crm.registrarInteracao(usuario, {
+          empresaId: pedido.empresa_id, clienteId: pedido.cliente_id, tipo: 'PEDIDO_CANCELADO', origem: 'QUERO', recurso: 'quero_pedidos', referenciaId: pedido.id,
+          resumo: `Pedido ${pedido.numero} anulado: ${motivo}`,
+        });
+      }
+      store.db.prepare('INSERT INTO idempotencia (empresa_id, operacao, request_id, resultado_tipo, resultado_id) VALUES (?, ?, ?, ?, ?)').run(pedido.empresa_id, 'quero.anulacao', rid, 'quero_pedidos', pedido.id);
+      return { cenario, pedido: registros.obter(usuario, 'quero_pedidos', pedido.id), venda, reembolso, mercadoria_por_receber: porReceber, _repetido: false };
+    });
+  }
+
+  /**
    * Devolução de cliente com várias linhas (réplica de registar_devolucao_cliente, que recebe itens[]): cada linha vira um registo
    * de quero_devolucoes_cliente (request_id `<rid>:<n>`), todas na mesma transação — se uma linha falhar nenhuma fica. Reenvio com o
    * mesmo request_id devolve as linhas já registadas sem repetir stock nem abate. As travas por linha são as do recurso.
@@ -332,6 +413,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, vendaDireta, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, criarPedido, vendaDireta, anularPedido, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
   };
 }

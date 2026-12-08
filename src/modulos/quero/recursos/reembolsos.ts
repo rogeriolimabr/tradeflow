@@ -19,7 +19,7 @@ interface Lojas { todos(nome: string): Linha[]; obter(nome: string, id: string):
  */
 export function saldoDoPedido(store: Lojas, pedidoId: string, excluirId?: string): SaldoReembolso {
   const recebido = store.todos('quero_pagamentos').filter((p) => p.pedido_id === pedidoId && !p.arquivado && p.status === 'VALIDADO').reduce((s, p) => s + num(p.valor), 0);
-  const venda = store.todos('quero_vendas').filter((v) => v.pedido_id === pedidoId && !v.arquivado && (v.status === 'CONFIRMADA' || v.status === 'CANCELADA')).at(-1);
+  const venda = store.todos('quero_vendas').filter((v) => v.pedido_id === pedidoId && !v.arquivado && (v.status === 'CONFIRMADA' || v.status === 'CANCELADA' || v.status === 'ANULADA')).at(-1);
   let saldoVenda: number;
   if (venda) saldoVenda = saldoEventos(store.todos('quero_eventos_venda').filter((e) => e.venda_id === venda.id));
   else saldoVenda = totalPedido(store.todos('quero_pedido_itens').filter((i) => i.pedido_id === pedidoId && !i.arquivado)) ?? recebido;
