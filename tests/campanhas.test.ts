@@ -130,3 +130,14 @@ test('regra pura: check-in da semana', () => {
   assert.equal(temCheckinNaSemana([{ criado_em: '2026-12-02T12:00:00Z' }], agora), true);
   assert.equal(temCheckinNaSemana([{ criado_em: '2026-11-30T12:00:00Z' }, {}], agora), false);
 });
+
+test('planearFinalistas: só vídeo; top 3 sem desclassificadas, o resto volta a RECEBIDA', async () => {
+  const { planearFinalistas } = await import('../src/modulos/organizacao/recursos/campanhas.ts');
+  const partes = [
+    { id: 'a', votos: 5, status: 'RECEBIDA' }, { id: 'b', votos: 9, status: 'DESCLASSIFICADA' },
+    { id: 'c', votos: 4, status: 'FINALISTA' }, { id: 'd', votos: 3, status: 'RECEBIDA' },
+    { id: 'e', votos: 2, status: 'RECEBIDA' }, { id: 'f', votos: 1, status: 'FINALISTA' },
+  ];
+  assert.deepEqual(planearFinalistas('VIDEO_DICA_OURO', partes), { finalistas: ['a', 'c', 'd'], recebidas: ['e', 'f'] });
+  assert.equal(planearFinalistas('MAIS_ATIVO', partes).erro, 'Finalistas só em campanhas de vídeo');
+});
