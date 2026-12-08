@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { validarObrigatorios, gerarRelatorioTexto, erroPreco, aplicarPreco, diasDesdeConfirmacao } from '../src/modulos/campo/pesquisa-repositor.ts';
+import { validarObrigatorios, gerarRelatorioTexto, erroPreco, aplicarPreco, diasDesdeConfirmacao, pesquisaObrigatoria, bloqueiaCheckin } from '../src/modulos/campo/pesquisa-repositor.ts';
 
 type ErroApi = { status: number; detalhes: { erros: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -109,4 +109,19 @@ test('preço da concorrência: preço > 0 ou «não tem»; 1.ª gravação sem h
 test('preço: dias desde a última confirmação (alerta de 30 dias)', () => {
   assert.equal(diasDesdeConfirmacao(null, '2026-12-08T00:00:00Z'), null);
   assert.equal(diasDesdeConfirmacao('2026-11-08T00:00:00Z', '2026-12-08T00:00:00Z'), 30);
+});
+
+test('pesquisa obrigatória: só repositor/promotor; DUPLICADA não conta; falha de leitura nunca bloqueia', () => {
+  assert.deepEqual(pesquisaObrigatoria('supervisor', []), { obrigatoria: false, preenchida: true, indeterminado: false });
+  assert.deepEqual(pesquisaObrigatoria('Admin', null), { obrigatoria: false, preenchida: true, indeterminado: false });
+  const sem = pesquisaObrigatoria('Promotor', []);
+  assert.deepEqual(sem, { obrigatoria: true, preenchida: false, indeterminado: false });
+  assert.equal(bloqueiaCheckin(sem), true);
+  assert.equal(pesquisaObrigatoria('repositor', [{ status: 'DUPLICADA' }]).preenchida, false);
+  const feita = pesquisaObrigatoria('repositor', [{ status: 'DUPLICADA' }, { status: 'SINCRONIZADA' }]);
+  assert.equal(feita.preenchida, true);
+  assert.equal(bloqueiaCheckin(feita), false);
+  const falha = pesquisaObrigatoria('repositor', null);
+  assert.deepEqual(falha, { obrigatoria: true, preenchida: false, indeterminado: true });
+  assert.equal(bloqueiaCheckin(falha), false);
 });
