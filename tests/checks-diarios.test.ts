@@ -166,3 +166,15 @@ test('trava: foto pendente do supervisor só do servidor; app_versao só na cria
     assert.equal(u.app_versao, '1.0.0');
   } finally { t.fechar(); }
 });
+
+test('trava: evidência offline perdida é marca da app e limpa-se ao sincronizar uma foto real', () => {
+  const t = cenario();
+  try {
+    const c = t.r.criar(t.promotor1, 'checks_diarios', { ...t.base, evidencia_offline_perdida: true });
+    assert.equal(c.evidencia_offline_perdida, true);
+    const m = t.r.atualizar(t.promotor1, 'checks_diarios', c.id, { observacao: 'x' });
+    assert.equal(m.evidencia_offline_perdida, true);
+    const u = t.r.atualizar(t.promotor1, 'checks_diarios', c.id, { foto_fachada: FOTO });
+    assert.equal(u.evidencia_offline_perdida, false);
+  } finally { t.fechar(); }
+});

@@ -42,6 +42,7 @@ export const checksDiarios = definirRecurso({
     { nome: 'loja_perfeita', rotulo: 'Selo Loja Perfeita', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'motivo_nao_selo', rotulo: 'Porque não ganhou o selo Loja Perfeita', tipo: 'texto', somenteLeitura: true, max: 300 },
     { nome: 'foto_pendente_supervisor', rotulo: 'Foto pendente do supervisor', tipo: 'booleano', somenteLeitura: true, lista: true, filtro: true, ajuda: 'Fachada ou foto do depois marcada como PENDENTE_SUPERVISOR (sem telemóvel para fotografar).' },
+    { nome: 'evidencia_offline_perdida', rotulo: 'Evidência offline perdida', tipo: 'booleano', lista: true, filtro: true, ajuda: 'Fotos guardadas offline que nunca chegaram ao servidor: conta como evidência em falta. Limpa-se sozinha quando uma foto é enviada depois.' },
     { nome: 'loja_nao_listada_nome', rotulo: 'Loja não listada (pedido de cadastro)', tipo: 'texto', max: 120, ajuda: 'Se a loja não está na lista, escreva o nome: a equipa revê o cadastro. Só na criação; o registo não é bloqueado.' },
     { nome: 'escolha_manual', rotulo: 'Loja fora do histórico', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'A pessoa nunca visitou esta loja antes. Só o servidor decide; o registo não é bloqueado (vai para a fila de confirmação).' },
     { nome: 'app_versao', rotulo: 'Versão da aplicação', tipo: 'texto', max: 40, secao: 'Relógio', ajuda: 'Telemetria: só se grava na criação.' },
@@ -62,6 +63,7 @@ export const checksDiarios = definirRecurso({
   pendencias: [
     { chave: 'relogio_suspeito', rotulo: 'Hora do telemóvel diferente do servidor', teste: (r) => relogioSuspeito(r.diff_dispositivo_servidor_min as number | null) },
     { chave: 'foto_pendente', rotulo: 'Fotos à espera do supervisor', teste: (r) => r.foto_pendente_supervisor === true },
+    { chave: 'evidencia_offline', rotulo: 'Evidência offline perdida', teste: (r) => r.evidencia_offline_perdida === true },
     { chave: 'transcrito', rotulo: 'Transcritos por validar', teste: (r) => r.status_geral === 'TRANSCRITO' },
   ],
   distribuicoes: [{ titulo: 'Check diário por estado', campo: 'status_geral' }],
@@ -107,6 +109,11 @@ export const checksDiarios = definirRecurso({
       // Foto pendente do supervisor (fachada ou depois): só o servidor decide.
       const pendente = final.foto_fachada === 'PENDENTE_SUPERVISOR' || final.foto_depois === 'PENDENTE_SUPERVISOR';
       valores.foto_pendente_supervisor = pendente; final.foto_pendente_supervisor = pendente;
+      // Evidência offline perdida (marcada pela app); ao sincronizar uma foto real sem reafirmar a marca, o servidor limpa-a.
+      const camposFoto = ['foto_prova', 'foto_fachada', 'foto_antes', 'foto_depois', 'foto_ponto_extra', 'foto_concorrente'];
+      const sincronizou = !!atual && camposFoto.some((k) => typeof valores[k] === 'string' && valores[k] !== 'PENDENTE_SUPERVISOR' && valores[k] !== atual[k]);
+      const perdida = sincronizou && valores.evidencia_offline_perdida !== true ? false : final.evidencia_offline_perdida === true;
+      valores.evidencia_offline_perdida = perdida; final.evidencia_offline_perdida = perdida;
       // Score, rupturas e duração: sempre calculados aqui a partir dos itens da ficha (nunca vêm do cliente).
       const itens = atual ? servicos.registros.filtrar(usuario, 'check_itens', { check_diario_id: atual.id }) : [];
       const sc = scoreDaFicha(final, gpsOk, itens);
