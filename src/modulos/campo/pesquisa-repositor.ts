@@ -130,3 +130,49 @@ export function pesquisaObrigatoria(funcao: string | null | undefined, registosD
 export function bloqueiaCheckin(e: EstadoPesquisaObrigatoria): boolean {
   return e.obrigatoria && !e.preenchida && !e.indeterminado;
 }
+
+// Painel de pesquisas do repositor (réplica de carregarPainelPesquisasRepositor do Base44).
+export const PERFIS_PAINEL_PESQUISAS = ['admin', 'misto', 'coordenador'] as const;
+export const MAX_PESQUISAS_PAINEL = 200;
+export const FUNCOES_ESPERADAS = ['repositor', 'promotor'] as const;
+
+export function podeVerPainelPesquisas(perfil: string | null | undefined): boolean {
+  return (PERFIS_PAINEL_PESQUISAS as readonly string[]).includes(String(perfil ?? '').toLowerCase());
+}
+
+// Coordenador vê sempre só a sua empresa (ignora o pedido); admin/misto escolhe, vazio = todas.
+export function empresaDoPainel(perfil: string, pedida: string | null | undefined, daConta: string | null | undefined): string {
+  return String(perfil).toLowerCase() === 'coordenador' ? String(daConta ?? '') : String(pedida ?? '');
+}
+
+export interface FiltroPainel { empresa_id?: string; de?: string; ate?: string; loja?: string; pessoa?: string }
+export interface LinhaPesquisa { cliente_id?: string; data?: string; loja?: string; autor_nome?: string; autor_id?: string }
+
+// Filtros do Base44: empresa, intervalo de datas inclusivo, loja e autor por igualdade exata.
+export function pesquisaPassaFiltro(p: LinhaPesquisa, f: FiltroPainel): boolean {
+  const d = String(p.data ?? '');
+  if (f.empresa_id && p.cliente_id !== f.empresa_id) return false;
+  if (f.de && !(d >= f.de)) return false;
+  if (f.ate && !(d <= f.ate)) return false;
+  if (f.loja && p.loja !== f.loja) return false;
+  if (f.pessoa && p.autor_nome !== f.pessoa) return false;
+  return true;
+}
+
+export interface PainelPesquisas { total_enviadas: number; esperadas: number; por_pessoa: Record<string, number>; pesquisas: number }
+
+// Esperadas = colaboradores da empresa com função repositor/promotor (headcount; só com empresa escolhida).
+export function montarPainel<T extends LinhaPesquisa>(
+  todas: T[], f: FiltroPainel, colaboradores: { cliente_id?: string; funcao?: string }[],
+): Omit<PainelPesquisas, 'pesquisas'> & { pesquisas: T[] } {
+  const filtradas = todas.filter((p) => pesquisaPassaFiltro(p, f));
+  const por_pessoa: Record<string, number> = {};
+  for (const p of filtradas) {
+    const k = String(p.autor_nome || p.autor_id || '—');
+    por_pessoa[k] = (por_pessoa[k] || 0) + 1;
+  }
+  const esperadas = f.empresa_id
+    ? colaboradores.filter((c) => c.cliente_id === f.empresa_id && (FUNCOES_ESPERADAS as readonly string[]).includes(String(c.funcao))).length
+    : 0;
+  return { total_enviadas: filtradas.length, esperadas, por_pessoa, pesquisas: filtradas.slice(0, MAX_PESQUISAS_PAINEL) };
+}
