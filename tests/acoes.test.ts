@@ -143,3 +143,15 @@ test('trava: custo previsto do membro = custo/dia × dias (mín. 1), só do serv
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: a.id, colaborador_id: c.id, custo_dia: 1.5 })).detalhes.erros.custo_dia);
   } finally { t.fechar(); }
 });
+
+test('trava: membro da equipa — ação inexistente recusada e ação fixa depois de criado', () => {
+  const t = ambiente();
+  try {
+    const a = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal' });
+    const b = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Páscoa' });
+    const c = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: 'nao-existe', colaborador_id: c.id })).detalhes.erros.acao_id);
+    const m = t.registros.criar(t.gestor1, 'equipa_acao', { acao_id: a.id, colaborador_id: c.id });
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'equipa_acao', m.id, { acao_id: b.id })).detalhes.erros.acao_id);
+  } finally { t.fechar(); }
+});
