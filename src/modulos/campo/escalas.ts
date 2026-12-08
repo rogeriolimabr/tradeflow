@@ -7,7 +7,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Datas AAAA-MM-DD do período, inclusive; vazio se inválido ou fim antes do início. */
 export function datasDoPeriodo(inicio: string, fim: string): string[] {
-  if (!DATA.test(inicio) || !DATA.test(fim)) return [];
+  if (!DATA.test(inicio) || !DATA.test(fim)) return []; // nosemgrep: regex_dos — regex fixa de tamanho constante (AAAA-MM-DD)
   const a = new Date(`${inicio}T00:00:00Z`); const b = new Date(`${fim}T00:00:00Z`);
   if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime()) || a > b) return [];
   const res: string[] = [];
