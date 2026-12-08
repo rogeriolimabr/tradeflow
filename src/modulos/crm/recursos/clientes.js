@@ -3,6 +3,7 @@ import { vazio, chaveBusca } from '../../../nucleo/texto.ts';
 import { FUNCOES_CAMPO } from '../../organizacao/opcoes.js';
 import { TIPO_CLIENTE, STATUS_CLIENTE, ORIGEM } from '../opcoes.js';
 import { temIdentificador, procurarCliente } from '../regras.js';
+import { exigirFuncaoEquipa } from '../../organizacao/regras.ts';
 
 /** Cliente único do ecossistema: o CRM, o QUERO e o KubuKa apontam todos para aqui. */
 export const crmClientes = definirRecurso({
@@ -54,6 +55,8 @@ export const crmClientes = definirRecurso({
   },
   regras: {
     antesDeGravar({ usuario, atual, valores, final, erros, servicos, entrada, definir }) {
+      // T53l: quem tem cadastro de equipa ATIVO fica limitado à matriz da sua função (criar_cliente/editar_cliente).
+      exigirFuncaoEquipa(servicos.store, usuario, atual ? 'editar_cliente' : 'criar_cliente');
       if (!atual && !definir?.origem) { valores.origem = 'CRM'; final.origem = 'CRM'; }
       if (!['telefone', 'nif'].some((k) => !vazio(final[k])) || erros.telefone || erros.nif) return;
       const empresa = atual?.empresa_id ?? entrada?.empresa_id;
