@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-08 · T56c (faixa B) · PR (ver título 'T56c') · parcial (verificar passou) · campo `estoque_minimo` no produto (catálogo; inteiro 0–1 000 000, omissão 0 = sem alerta; esquema 440), base de verificarRuptura. 1 teste. Falta: reservas, StockObservado, abertura/reposição, agendador (dono), ecrã.
 - 2026-12-08 · T37e (faixa A, resolve [CONFLITO] do PR #130) · PR (ver título 'conflito T37e') · parcial (verificar passou) · o T37e duplicava o T37d; ficou só o que faltava: `equipaVisivel` (gestão = empresa; supervisor = os seus + equipas) em campo/equipa-supervisor.ts, 1 teste. PR #130 fica supersedido. Falta: ligar rota, notificações, ecrãs.
 - 2026-12-08 · T53m (faixa B) · PR (ver título 'T53m') · pronto (verificar passou) · ações de convite/acesso de `cadastros_equipa` consultam a matriz (`gerir_acessos`: só ADMIN) para quem tem cadastro ATIVO (exigirFuncaoEquipa); sem cadastro ou inativo vale só o perfil. 1 teste. Falta: matriz nas rotas (campo), perfil ao aceitar, carteira, ecrã.
 - 2026-12-08 · T53l (faixa B) · PR (ver título 'T53l') · pronto (verificar passou) · `crm_clientes` consulta a matriz por função (criar_cliente/editar_cliente) para quem tem cadastro de equipa ATIVO (exigirFuncaoEquipa); sem cadastro ou inativo vale só o perfil. 1 teste. Falta: matriz nas rotas, perfil ao aceitar, carteira, ecrã.

@@ -21,6 +21,7 @@ export const produtos = definirRecurso({
     { nome: 'embalagem', rotulo: 'Embalagem', tipo: 'texto', max: 40, ajuda: 'Ex.: 500 g, 1 L, cx 12 un.' },
     { nome: 'tipo', rotulo: 'Tipo', tipo: 'enum', opcoes: TIPO_PRODUTO, padrao: 'PROPRIO', filtro: true },
     { nome: 'curva', rotulo: 'Curva ABC', tipo: 'enum', opcoes: CURVA, padrao: 'NAO_CLASSIFICADO', filtro: true },
+    { nome: 'estoque_minimo', rotulo: 'Stock mínimo (un.)', tipo: 'inteiro', min: 0, max: 1000000, padrao: 0, ajuda: 'Réplica do estoque_minimo do Base44: 0 = sem alerta de ruptura; disponível ≤ mínimo cria alerta (kubuka/ruptura.ts).' },
     { nome: 'descricao', rotulo: 'Descrição', tipo: 'textoLongo' },
     { nome: 'ean_valido', rotulo: 'EAN confere', tipo: 'booleano', somenteLeitura: true, oculto: true },
   ],
