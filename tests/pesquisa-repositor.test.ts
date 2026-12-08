@@ -164,3 +164,20 @@ test('painel de pesquisas: filtros, contagem por pessoa, esperadas e limite de 2
   assert.equal(m.total_enviadas, 250);
   assert.equal(m.pesquisas.length, 200);
 });
+
+test('trava: escolha_manual só do servidor, na criação; loja nunca visitada vai para a fila e não bloqueia', () => {
+  const t = cenario();
+  try {
+    const a = t.r.criar(t.promotor1, 'pesquisas_repositor', { ...t.base, escolha_manual: false });
+    assert.equal(a.escolha_manual, true, 'sem visitas à loja: manual, valor do cliente ignorado');
+    const fila = t.r.listar(t.gestor1, 'atribuicoes_confirmar', {}).itens.filter((x) => x.registro_id === a.id);
+    assert.equal(fila.length, 1);
+    assert.equal(fila[0]?.modulo, 'PESQUISA');
+    assert.equal(fila[0]?.status, 'PENDENTE');
+    const v = t.r.criar(t.promotor1, 'visitas', { loja_id: t.loja.id });
+    const b = t.r.criar(t.promotor1, 'pesquisas_repositor', { ...t.base, operacao_id: 'op-3', escolha_manual: true });
+    assert.equal(b.escolha_manual, false, 'já visitou a loja: não é manual');
+    assert.ok(v.id);
+    assert.equal(t.r.listar(t.gestor1, 'atribuicoes_confirmar', {}).itens.filter((x) => x.registro_id === b.id).length, 0);
+  } finally { t.fechar(); }
+});
