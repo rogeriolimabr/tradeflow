@@ -58,3 +58,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## T13b · Itens do check (CheckItem)
 - Procurado: bibliotecas de auditoria de prateleira/stock; nenhuma cobre a regra stock ≥ frente nem o estado por validade do Base44. Reutilizado `definirRecurso`, `escopoDoColaborador`, `fixarColaborador`, `dataDeLuanda`. Nada novo instalado.
+
+## 07/12/2026 — Cobrança de pendências (T22)
+- Recurso novo dentro do módulo Organização sobre o motor de recursos existente; nada externo a reutilizar (regra de negócio própria). **Decisão:** sem dependência nova.

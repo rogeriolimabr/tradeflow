@@ -58,7 +58,7 @@ entraram por engano (atalhos, caches, logs). Nunca apaga código, testes, docs d
 - [ ] T14 **[C]** Réplica TradeFlow: Roteiro diário e roteiro fixo (RoteiroDiario usado hoje, RoteiroFixo até 2026-11-05; parcial em campo/roteiros). Base44: src/pages/Roteiro.jsx e RoteiroFixo.jsx.
 - [ ] T15 **[C]** Réplica TradeFlow: Ponto digital e eletrónico (PontoDigital, PontoEletronico usados hoje; parcial em campo/ponto). Base44: src/pages/PontoDigital.jsx e Ponto.jsx.
 - [ ] T16 **[C]** Réplica TradeFlow: Pesquisa do repositor e preços da concorrência (PesquisaRepositorPadrao hoje, PrecoConcorrenteLoja 2026-12-06; parcial em campo/levantamentos). Base44: src/pages/PesquisaRepositor.jsx, GuerraPreco.jsx, VendasConcorrencia.jsx.
-- [ ] T22 **[B]** Réplica TradeFlow: Cobrança de pendências (CobrancaPendencia, hoje; não existe). Base44: src/pages/MinhasPendencias.jsx.
+- [x] T22 **[B]** (PR #12; recurso `cobrancas_pendencias` no módulo Organização, esquema 160, tests/cobrancas-pendencias.test.ts; falta: geração automática das pendências do dia (função/fluxo no Base44, T9a3), várias respostas por cobrança, lista de pendências por item (tipo/loja), mensagem direta e ecrã) Réplica TradeFlow: Cobrança de pendências (CobrancaPendencia). Base44: src/pages/MinhasPendencias.jsx.
 - [ ] T19 **[B]** Réplica TradeFlow: Metas mensais (entidade Meta, 2026-11-18; não existe). Base44: src/pages/MetaMensuais.jsx.
 - [ ] T20 **[B]** Réplica TradeFlow: Contratos (entidade Contrato, 2026-11-07; não existe). Base44: src/pages/Contratos.jsx.
 - [ ] T24 **[B]** Réplica TradeFlow: Ata diária de melhorias (AtaMelhoria, hoje; não existe). Base44: src/pages/AtaDiariaMelhorias.jsx.
