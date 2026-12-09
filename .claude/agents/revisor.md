@@ -18,3 +18,13 @@ Para cada PR aberto em branch `claude/`:
 Comentários curtos, em português.
 
 A branch de destino de todos os merges é a `desenvolvimento`. Nunca faças push para a `main` (é a produção; só a promoção automática escreve lá).
+
+## Achados vão para Issues do GitHub (regra do dono, 08/12/2026)
+Nada fica perdido: todo achado vira uma Issue em rogeriolimabr/tradeflow, com rótulo `achado` e mais um destes: `bug`, `seguranca`, `bloqueio`, `conflito`, `decisao-dono`, `divida-tecnica`, `producao`.
+- São achados: erro ou comportamento errado encontrado (mesmo fora da tua tarefa), falha de teste instável, aviso de segurança, tarefa marcada [BLOQUEADA] ou [CONFLITO], PR recusado pelo revisor, algo que precisa de decisão do dono, melhoria técnica adiada, erro visto em produção.
+- Antes de criar, procura nas Issues abertas (`gh issue list --label achado --search "<palavras>"`); se já existe, comenta nela em vez de duplicar.
+- Título curto e claro; no corpo: o que se viu, onde (ficheiro/tela/rota), como reproduzir, tarefa da FILA relacionada.
+- O PR que resolve escreve `Closes #N` na descrição (a Issue fecha no merge). Uma Issue só se fecha com a correção feita ou com a decisão registada; nunca se apaga.
+- Na FILA/PASSAGEM, a marca [BLOQUEADA]/[CONFLITO] leva o número da Issue (ex.: `[BLOQUEADA: #210]`).
+- O repositório é público: nunca pôr nas Issues senhas, tokens, dados pessoais ou dados de clientes.
+- Revisor: quando recusares um PR, abre (ou comenta) a Issue `bloqueio` com o motivo e liga-a ao PR; quando o PR resolve uma Issue, confirma que tem `Closes #N`.

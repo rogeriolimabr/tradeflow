@@ -28,6 +28,12 @@ Decisões do dono (2026-12-08):
 Critério de "em uso" (decisão do dono, 2026-12-07): só se migra o que teve registos criados/alterados
 nos últimos 90 dias ou faz parte do fluxo real de uma equipa. O resto não se copia (dados continuam guardados).
 
+## Achados → Issues do GitHub (regra permanente do dono, 08/12/2026)
+Todo achado (erro, teste instável, aviso de segurança, [BLOQUEADA], [CONFLITO], PR recusado, decisão do dono, melhoria adiada,
+erro em produção) vira uma Issue com rótulo `achado` + tipo (`bug`, `seguranca`, `bloqueio`, `conflito`, `decisao-dono`,
+`divida-tecnica`, `producao`). Procurar antes para não duplicar; o PR que resolve leva `Closes #N`; marcas na FILA levam o
+número da Issue; nunca dados pessoais/segredos (repo público). Detalhe em .claude/agents/construtor.md.
+
 ## Faixas e ondas (execuções em paralelo)
 Três turnos trabalham ao mesmo tempo. Cada tarefa tem a sua faixa entre parênteses retos; cada turno só pega as da sua.
 Assim nunca mexem no mesmo módulo ao mesmo tempo:

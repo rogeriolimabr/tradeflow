@@ -21,3 +21,12 @@ Nunca peças ao dono para fechar PR, fazer merge ou apagar branch: isso é dos a
 Não leias ficheiros que a tarefa não precisa.
 
 Cria sempre a branch da tarefa a partir da `desenvolvimento` (nunca da `main`) e o PR é para a `desenvolvimento`.
+
+## Achados vão para Issues do GitHub (regra do dono, 08/12/2026)
+Nada fica perdido: todo achado vira uma Issue em rogeriolimabr/tradeflow, com rótulo `achado` e mais um destes: `bug`, `seguranca`, `bloqueio`, `conflito`, `decisao-dono`, `divida-tecnica`, `producao`.
+- São achados: erro ou comportamento errado encontrado (mesmo fora da tua tarefa), falha de teste instável, aviso de segurança, tarefa marcada [BLOQUEADA] ou [CONFLITO], PR recusado pelo revisor, algo que precisa de decisão do dono, melhoria técnica adiada, erro visto em produção.
+- Antes de criar, procura nas Issues abertas (`gh issue list --label achado --search "<palavras>"`); se já existe, comenta nela em vez de duplicar.
+- Título curto e claro; no corpo: o que se viu, onde (ficheiro/tela/rota), como reproduzir, tarefa da FILA relacionada.
+- O PR que resolve escreve `Closes #N` na descrição (a Issue fecha no merge). Uma Issue só se fecha com a correção feita ou com a decisão registada; nunca se apaga.
+- Na FILA/PASSAGEM, a marca [BLOQUEADA]/[CONFLITO] leva o número da Issue (ex.: `[BLOQUEADA: #210]`).
+- O repositório é público: nunca pôr nas Issues senhas, tokens, dados pessoais ou dados de clientes.
