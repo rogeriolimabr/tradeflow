@@ -53,3 +53,12 @@ export function moduloAtivo(visiveis: readonly CartaoModulo[], { caminho = '', u
   if (ultimo && nomes.has(ultimo)) return ultimo;
   return null;
 }
+
+/**
+ * Entrada direta: com um único módulo visível não há o que escolher, vai-se à primeira tela dele (a primeira do menu
+ * desse módulo). Com zero ou vários módulos, ou sem telas, não há destino (mostra-se a grelha de cartões).
+ */
+export function destinoDoModuloUnico<I extends ItemMenu>(visiveis: readonly CartaoModulo[], grupos: readonly GrupoMenu<I>[], modulos: readonly ModuloMinimo[]): string | null {
+  if (visiveis.length !== 1) return null;
+  return gruposDoModulo(grupos, visiveis[0]!.nome, modulos)[0]?.itens[0]?.href ?? null;
+}

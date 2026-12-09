@@ -1,7 +1,7 @@
 // TNAVa — navegação por módulos: filtro por permissão, módulo do endereço, menu do módulo e módulo ativo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modulosVisiveis, moduloDoCaminho, gruposDoModulo, moduloAtivo } from '../src/nucleo/modulos-navegacao.ts';
+import { modulosVisiveis, moduloDoCaminho, gruposDoModulo, moduloAtivo, destinoDoModuloUnico } from '../src/nucleo/modulos-navegacao.ts';
 import '../src/nucleo/registro.ts';
 import { MODULOS } from '../src/modulos/index.js';
 import { definirModulo } from '../src/nucleo/definir.ts';
@@ -55,4 +55,17 @@ test('módulos reais: todos têm ícone, descrição e cor; o de acesso chama-se
   assert.equal(MODULOS.find((m) => m.nome === 'acesso')?.rotulo, 'Controle de Acesso');
   const m = definirModulo({ nome: 'x', rotulo: 'X', recursos: [] });
   assert.deepEqual([m.icone, m.descricao, m.cor], ['caixa', '', 'neutra']);
+});
+
+test('entrada direta: só com um módulo visível, na primeira tela dele; senão a grelha de cartões', () => {
+  const grupos = [
+    { rotulo: 'A', itens: [{ href: '/r/clientes' }, { href: '/r/notas' }] },
+    { rotulo: 'B', itens: [{ href: '/r/lojas' }] },
+  ];
+  assert.equal(destinoDoModuloUnico(modulosVisiveis(u, modulos, pode(['notas'])), grupos, modulos), '/r/clientes');
+  assert.equal(destinoDoModuloUnico(modulosVisiveis(u, modulos, pode(['lojas'])), grupos, modulos), '/r/lojas');
+  assert.equal(destinoDoModuloUnico(modulosVisiveis(u, modulos, pode(['notas', 'lojas'])), grupos, modulos), null);
+  assert.equal(destinoDoModuloUnico([], grupos, modulos), null);
+  // um módulo visível mas sem telas no menu: sem destino
+  assert.equal(destinoDoModuloUnico(modulosVisiveis(u, modulos, pode(['funcoes'])), grupos, modulos), null);
 });
