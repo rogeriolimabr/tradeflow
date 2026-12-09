@@ -18,7 +18,7 @@ export function MenuLateral({ aoNavegar }) {
   const caminho = usePathname();
   const { usuario, sair } = useSessao();
   const { perfil, grupos: todos } = useNavegacao();
-  const { visiveis, ativo, menuAtivo } = useModulos();
+  const { visiveis, ativo: moduloDe, menuAtivo } = useModulos();
   const grupos = menuAtivo ?? todos;
   const ativo = (href) => (href === '/' ? caminho === '/' : caminho === href || caminho.startsWith(`${href}/`));
 
@@ -29,7 +29,7 @@ export function MenuLateral({ aoNavegar }) {
         <span className="bg-primary text-primary-foreground grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold" aria-hidden="true">TF</span>
         <div className="min-w-0 leading-tight">
           <p className="font-semibold">TradeFlow</p>
-          <p className="text-muted-foreground truncate text-xs">{ativo ? ativo.rotulo : SUBTITULO[perfil]}</p>
+          <p className="text-muted-foreground truncate text-xs">{moduloDe ? moduloDe.rotulo : SUBTITULO[perfil]}</p>
         </div>
       </div>
       {visiveis.length > 1 && (
