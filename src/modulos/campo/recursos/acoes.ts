@@ -1,3 +1,4 @@
+import { erroHorarioAcao } from '../horario-dia.ts';
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { lerLojasDoDia } from './roteiros-diarios.ts';
@@ -26,6 +27,14 @@ export const acoes = definirRecurso({
     { nome: 'responsavel_id', rotulo: 'Responsável', tipo: 'ref', ref: 'colaboradores', filtro: true },
     { nome: 'lojas_ids', rotulo: 'Lojas da ação', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de lojas ativas da empresa abrangidas pela ação.' },
     { nome: 'kpis', rotulo: 'KPIs', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de indicadores: nome, meta, atual e unidade (até 30).' },
+    { nome: 'horario_inicio', rotulo: 'Início do expediente', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'horario_fim', rotulo: 'Fim do expediente', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'checkin_inicio', rotulo: 'Janela de check-in (de)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'checkin_fim', rotulo: 'Janela de check-in (até)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'checkout_inicio', rotulo: 'Janela de check-out (de)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'checkout_fim', rotulo: 'Janela de check-out (até)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'permitir_fora_horario', rotulo: 'Permitir check-in fora do horário', tipo: 'booleano', padrao: false },
+    { nome: 'horarios_por_dia', rotulo: 'Horário por dia da semana', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de janelas por dia ISO (1 = segunda … 7 = domingo); dia sem linha = sem ação. Vazia: vale o horário único.' },
     { nome: 'objetivo', rotulo: 'Objetivo', tipo: 'texto', max: 1000 },
     { nome: 'resultados_esperados', rotulo: 'Resultados esperados', tipo: 'texto', max: 1000 },
     { nome: 'orcamento_total', rotulo: 'Orçamento (Kz)', tipo: 'inteiro', min: 0, padrao: 0, lista: true, somenteLeitura: true, ajuda: 'Calculado: soma do valor planeado das despesas.' },
@@ -35,7 +44,7 @@ export const acoes = definirRecurso({
     { nome: 'meta_cobertura', rotulo: 'Meta de cobertura (%)', tipo: 'numero', min: 0, max: 100, padrao: 0 },
     { nome: 'percentagem_execucao', rotulo: '% de execução', tipo: 'numero', min: 0, max: 100, padrao: 0 },
   ],
-  validar: (r) => validarAcao(r),
+  validar: (r) => { const e = validarAcao(r); const h = erroHorarioAcao(r); return h ? { ...e, horario_inicio: h } : e; },
   distribuicoes: [{ titulo: 'Ações por estado', campo: 'status' }],
   regras: {
     antesDeGravar({ usuario, atual, valores, final, erros, servicos }) {

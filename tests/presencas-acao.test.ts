@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import { erroForcarFecho, erroHoraCheckout, erroMotivoSaida, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
+import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -95,5 +96,48 @@ test('trava: aprovar a saída antecipada fecha a presença em causa', () => {
     assert.equal(f.saida_antecipada, true);
     assert.equal(f.motivo_saida, 'Filho doente');
     assert.equal(f.autorizado_por_nome, 'Gestor 1');
+  } finally { t.fechar(); }
+});
+
+test('regras puras: janela do dia, horário único, tolerância e validação do horário', () => {
+  assert.equal(diaDaSemanaISO('2026-12-08'), 2);
+  assert.equal(diaDaSemanaISO('2026-12-13'), 7);
+  assert.equal(diaDaSemanaISO('2026-02-30'), null);
+  const unico = { horario_inicio: '08:00', horario_fim: '17:00', checkin_inicio: '07:30', checkin_fim: '09:00' };
+  assert.equal(janelaDoDia(unico, '2026-12-08').ativo, true);
+  assert.equal(dentroJanela('09:10', '07:30', '09:00', 15), true);
+  assert.equal(dentroJanela('09:30', '07:30', '09:00'), false);
+  assert.equal(dentroJanela('23:00', '', ''), true);
+  const tabela = JSON.stringify([{ dia: 2, ativo: true, checkin_inicio: '08:00', checkin_fim: '09:00' }]);
+  assert.equal(janelaDoDia({ horarios_por_dia: tabela }, '2026-12-08').checkin_fim, '09:00');
+  assert.equal(janelaDoDia({ horarios_por_dia: tabela }, '2026-12-09').ativo, false);
+  assert.ok(erroHorarioAcao({ horario_inicio: '25:00' }));
+  assert.ok(erroHorarioAcao({ horario_inicio: '18:00', horario_fim: '08:00' }));
+  assert.ok(erroHorarioAcao({ checkin_inicio: '10:00', checkin_fim: '09:00' }));
+  assert.equal(erroHorarioAcao(unico), null);
+});
+
+test('trava: check-in fora da janela só com autorização aprovada; ação que permite fora do horário passa', () => {
+  const { t, acao, ana, promotor } = cenario();
+  try {
+    t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { checkin_inicio: '00:00', checkin_fim: '00:01' });
+    const hoje = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
+    if (new Date(Date.now() + 3600000).toISOString().slice(11, 16) > '00:16') {
+      assert.ok(erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id })).detalhes?.erros?.acao_id);
+      const a = t.registros.criar(promotor, 'autorizacoes_checkin', { acao_id: acao.id, data: hoje, tipo: 'CHECKIN_FORA_HORARIO', motivo: 'Trânsito' });
+      assert.ok(erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id })).status >= 400);
+      t.registros.executarAcao(t.gestor1, 'autorizacoes_checkin', String(a.id), 'aprovar');
+      assert.equal(t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id }).colaborador_id, ana.id);
+    }
+    const q = cenario();
+    try {
+      q.t.registros.atualizar(q.t.gestor1, 'acoes_campo', String(q.acao.id), { checkin_inicio: '00:00', checkin_fim: '00:01', permitir_fora_horario: true });
+      assert.equal(q.t.registros.criar(q.promotor, 'presencas_acao', { acao_id: q.acao.id }).status, 'CHECKIN');
+    } finally { q.t.fechar(); }
+    const r = cenario();
+    try {
+      r.t.registros.atualizar(r.t.gestor1, 'acoes_campo', String(r.acao.id), { horarios_por_dia: JSON.stringify([{ dia: 9, ativo: true }]) });
+      assert.ok(erroDe(() => r.t.registros.criar(r.promotor, 'presencas_acao', { acao_id: r.acao.id })).detalhes?.erros?.acao_id);
+    } finally { r.t.fechar(); }
   } finally { t.fechar(); }
 });

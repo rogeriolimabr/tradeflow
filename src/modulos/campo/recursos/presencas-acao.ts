@@ -3,6 +3,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
+import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
 import { erroForcarFecho, erroHoraCheckout, erroMotivoSaida, estadoCheckout } from '../presenca-acao.ts';
 
 const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído', 'verde'), op('SAIU_SEM_CONCLUIR', 'Saiu sem concluir', 'amarelo'), op('INCOMPLETO', 'Incompleto', 'vermelho'), op('SAIDA_ANTECIPADA', 'Saída antecipada', 'roxo')];
@@ -96,6 +97,13 @@ export const presencasAcao = definirRecurso({
         && r.pessoa_id === final.colaborador_id && r.status === 'ATIVA' && !r.substituido_por_alocacao_id
         && (vazio(r.data_inicio) || String(r.data_inicio) <= hoje) && (vazio(r.data_fim) || String(r.data_fim) >= hoje));
       if (!vinculo) { erros.colaborador_id = 'Esta pessoa não está alocada a esta ação hoje.'; return; }
+      // Janela de horário: fora do dia ou da janela de check-in só com autorização APROVADA (ou ação que permite fora do horário).
+      const agora = new Date();
+      const hora = new Date(agora.getTime() + 3600000).toISOString().slice(11, 16);
+      const autorizado = servicos.store.todos('autorizacoes_checkin').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.status === 'APROVADO'
+        && r.tipo === 'CHECKIN_FORA_HORARIO' && r.acao_id === final.acao_id && r.colaborador_id === final.colaborador_id && r.data === hoje);
+      const ava = avaliarCheckin({ janela: janelaDoDia(acao, hoje), hora, permitirForaHorario: acao.permitir_fora_horario === true || acao.permitir_fora_horario === 1, autorizado });
+      if (!ava.ok) { erros.acao_id = ava.erro; return; }
       for (const k of SO_SERVIDOR) fixar(k, null);
       fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? ''));
       fixar('data', hoje); fixar('status', 'CHECKIN'); fixar('checkin_em', new Date().toISOString());
