@@ -2,11 +2,14 @@
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import type { Usuario } from '../../../nucleo/tipos.ts';
 import type { LinhaRanking } from '../ranking-mais-ativo.ts';
+import { dossieDaEmpresa, ErroDossie } from '../dossie-servidor.ts';
+import type { Dossie } from '../dossie-executivo.ts';
 import { rankingDaCampanha, ErroRanking } from '../ranking-campanha.ts';
 
 type Nucleo = Parameters<typeof rankingDaCampanha>[0];
 
-export type ServicosOrganizacao = { ranking(usuario: Usuario, consulta?: { campanha_id?: string }): { campanha_id: string; linhas: LinhaRanking[] } };
+export type ServicosOrganizacao = { ranking(usuario: Usuario, consulta?: { campanha_id?: string }): { campanha_id: string; linhas: LinhaRanking[] };
+  dossie(usuario: Usuario, consulta?: { empresa_id?: string; data_inicio?: string; data_fim?: string }): Dossie };
 
 declare module '../../../nucleo/tipos.ts' {
   interface Servicos {
@@ -25,5 +28,14 @@ export function criarServidorOrganizacao(nucleo: Nucleo) {
       throw e;
     }
   }
-  return { nome: 'organizacao', servicos: { ranking } };
+  /** Dossiê executivo da empresa no período (gestão). */
+  function dossie(usuario: Usuario, consulta: { empresa_id?: string; data_inicio?: string; data_fim?: string } = {}) {
+    try {
+      return dossieDaEmpresa(nucleo, usuario, consulta);
+    } catch (e) {
+      if (e instanceof ErroDossie) throw new ErroHttp(e.status, e.message);
+      throw e;
+    }
+  }
+  return { nome: 'organizacao', servicos: { ranking, dossie } };
 }
