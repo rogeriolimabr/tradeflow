@@ -21,3 +21,13 @@ test('trava: stock mínimo é inteiro ≥ 0 (omissão 0 = sem alerta) e alimenta
     assert.equal(verificarRuptura([{ id: p.id, nome: 'Óleo', disponivel: 10, estoque_minimo: Number(q.estoque_minimo) }], []).length, 1);
   } finally { t.fechar(); }
 });
+
+test('saldo de abertura (T56e): nasce vazio e não se edita à mão (só a abertura de stock o define)', () => {
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.gestor1, 'produtos', { nome: 'Óleo Fula 5L', sku: 'FULA5L', preco_kz: 6000, saldo_abertura_un: 999 });
+    assert.equal(p.saldo_abertura_un ?? null, null);
+    const q = t.registros.atualizar(t.gestor1, 'produtos', p.id, { saldo_abertura_un: 50 });
+    assert.equal(q.saldo_abertura_un ?? null, null);
+  } finally { t.fechar(); }
+});

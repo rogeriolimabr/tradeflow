@@ -22,6 +22,7 @@ export const produtos = definirRecurso({
     { nome: 'tipo', rotulo: 'Tipo', tipo: 'enum', opcoes: TIPO_PRODUTO, padrao: 'PROPRIO', filtro: true },
     { nome: 'curva', rotulo: 'Curva ABC', tipo: 'enum', opcoes: CURVA, padrao: 'NAO_CLASSIFICADO', filtro: true },
     { nome: 'estoque_minimo', rotulo: 'Stock mínimo (un.)', tipo: 'inteiro', min: 0, max: 1000000, padrao: 0, ajuda: 'Réplica do estoque_minimo do Base44: 0 = sem alerta de ruptura; disponível ≤ mínimo cria alerta (kubuka/ruptura.ts).' },
+    { nome: 'saldo_abertura_un', rotulo: 'Saldo de abertura (un.)', tipo: 'inteiro', min: 0, max: 100000000, somenteLeitura: true, ajuda: 'Réplica de saldo_abertura_un do Base44: só a abertura de stock o define (kubuka/abertura-stock.ts); vazio = sem abertura.' },
     { nome: 'descricao', rotulo: 'Descrição', tipo: 'textoLongo' },
     { nome: 'ean_valido', rotulo: 'EAN confere', tipo: 'booleano', somenteLeitura: true, oculto: true },
   ],
