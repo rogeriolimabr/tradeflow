@@ -14,6 +14,9 @@ import { queroDevolucoesCliente } from './recursos/devolucoes-cliente.ts';
 export const quero = definirModulo({
   nome: 'quero',
   rotulo: 'QUERO',
+  icone: 'carrinho',
+  descricao: 'Pedidos, vendas, entregas e devoluções.',
+  cor: 'laranja',
   recursos: [queroPedidos, queroPedidoItens, queroDemandas, queroOfertas, queroPagamentos, queroDespesas, queroVendas, queroEventosVenda, queroReembolsos, queroMetasComerciais, queroDevolucoesCliente],
   permissoes: {
     gestor: { quero_pedidos: ['ler', 'criar', 'editar'], quero_pedido_itens: ACOES_CRUD, quero_demandas: ACOES_CRUD, quero_ofertas: ACOES_CRUD, quero_pagamentos: ['ler', 'criar', 'editar'], quero_despesas: ['ler', 'criar', 'editar'], quero_vendas: ['ler', 'criar', 'editar'], quero_eventos_venda: ['ler'], quero_reembolsos: ['ler', 'criar', 'editar'], quero_metas_comerciais: ['ler'], quero_devolucoes_cliente: ['ler', 'criar'] },

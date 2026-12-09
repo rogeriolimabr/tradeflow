@@ -1,0 +1,55 @@
+// TNAVa — regras puras da navegação por módulos (sem ecrã): que módulos o utilizador vê, a que módulo pertence um
+// endereço, que itens do menu ficam dentro de um módulo e qual é o módulo ativo. Decide sempre por `pode()`, nunca pelo nome do papel.
+import type { DefModulo } from './tipos.ts';
+
+export type PodeModulos<U> = (usuario: U, acao: string, chave: string) => boolean;
+
+export interface CartaoModulo {
+  nome: string;
+  rotulo: string;
+  icone: string;
+  descricao: string;
+  cor: string;
+}
+
+interface ItemMenu { href: string }
+interface GrupoMenu<I extends ItemMenu> { rotulo: string | null; itens: I[] }
+
+type ModuloMinimo = Pick<DefModulo, 'nome' | 'rotulo' | 'icone' | 'descricao' | 'cor'> & { readonly recursos: readonly { readonly nome: string }[] };
+
+const PREFIXO_RECURSO = '/r/';
+
+/** Módulos em que o utilizador pode ler pelo menos um recurso (ordem dos módulos), já como dados de cartão. */
+export function modulosVisiveis<U>(usuario: U | null | undefined, modulos: readonly ModuloMinimo[], pode: PodeModulos<U>): CartaoModulo[] {
+  if (!usuario) return [];
+  return modulos
+    .filter((m) => m.recursos.some((r) => pode(usuario, 'ler', r.nome)))
+    .map(({ nome, rotulo, icone, descricao, cor }) => ({ nome, rotulo, icone, descricao, cor }));
+}
+
+/** Nome do módulo dono de um endereço `/r/<recurso>[/…]`; `null` para endereços fora dos módulos (início, conta…). */
+export function moduloDoCaminho(caminho: string, modulos: readonly ModuloMinimo[]): string | null {
+  if (!caminho.startsWith(PREFIXO_RECURSO)) return null;
+  const recurso = caminho.slice(PREFIXO_RECURSO.length).split(/[/?#]/, 1)[0];
+  return modulos.find((m) => m.recursos.some((r) => r.nome === recurso))?.nome ?? null;
+}
+
+/** Grupos do menu só com as telas do módulo; grupos que ficam vazios desaparecem. */
+export function gruposDoModulo<I extends ItemMenu>(grupos: readonly GrupoMenu<I>[], nomeModulo: string, modulos: readonly ModuloMinimo[]): GrupoMenu<I>[] {
+  return grupos
+    .map((g) => ({ ...g, itens: g.itens.filter((i) => moduloDoCaminho(i.href, modulos) === nomeModulo) }))
+    .filter((g) => g.itens.length > 0);
+}
+
+/**
+ * Módulo ativo: o do endereço atual (link direto manda); senão o último usado, se ainda for visível;
+ * senão o único visível; senão nenhum (mostra-se a grelha de cartões).
+ */
+export function moduloAtivo(visiveis: readonly CartaoModulo[], { caminho = '', ultimo = null }: { caminho?: string; ultimo?: string | null } = {}, modulos: readonly ModuloMinimo[] = []): string | null {
+  const nomes = new Set(visiveis.map((v) => v.nome));
+  const doCaminho = moduloDoCaminho(caminho, modulos);
+  if (doCaminho && nomes.has(doCaminho)) return doCaminho;
+  if (visiveis.length === 1) return visiveis[0]!.nome;
+  if (ultimo && nomes.has(ultimo)) return ultimo;
+  return null;
+}

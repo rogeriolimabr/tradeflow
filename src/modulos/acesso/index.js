@@ -10,7 +10,10 @@ import { PAPEIS } from './papeis.js';
  */
 export const acesso = definirModulo({
   nome: 'acesso',
-  rotulo: 'Acesso',
+  rotulo: 'Controle de Acesso',
+  icone: 'chave',
+  descricao: 'Utilizadores, funções e permissões da empresa.',
+  cor: 'vermelho',
   recursos: [usuarios, funcoesAcesso],
   papeis: PAPEIS,
   colecoesInternas: ['sessoes', 'limite_login'],

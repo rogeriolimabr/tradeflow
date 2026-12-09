@@ -7,6 +7,9 @@ import { produtos } from './recursos/produtos.js';
 export const catalogo = definirModulo({
   nome: 'catalogo',
   rotulo: 'Catálogo',
+  icone: 'etiqueta',
+  descricao: 'Produtos, marcas e categorias.',
+  cor: 'roxo',
   recursos: [marcas, produtos],
   permissoes: {
     gestor: { marcas: ACOES_CRUD, produtos: ACOES_CRUD },

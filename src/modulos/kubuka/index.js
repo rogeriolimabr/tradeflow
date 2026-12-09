@@ -17,6 +17,9 @@ const LIVRO = ['ler', 'criar'];
 export const kubuka = definirModulo({
   nome: 'kubuka',
   rotulo: 'KUBUKA',
+  icone: 'armazem',
+  descricao: 'Stock, lotes e abertura de produto.',
+  cor: 'roxo',
   recursos: [kubukaEntregas, kubukaEntregaItens, kubukaMovimentos, kubukaAlertas, kubukaRetornos, kubukaLocais, kubukaViaturas, kubukaRastreadores, kubukaDocumentos, kubukaMotoristas],
   permissoes: {
     gestor: {

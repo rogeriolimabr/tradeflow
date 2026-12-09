@@ -6,6 +6,9 @@ import { lojas } from './recursos/lojas.js';
 export const pdv = definirModulo({
   nome: 'pdv',
   rotulo: 'Pontos de venda',
+  icone: 'loja',
+  descricao: 'Os pontos de venda onde a operação acontece.',
+  cor: 'laranja',
   recursos: [lojas],
   permissoes: {
     gestor: { lojas: ACOES_CRUD },

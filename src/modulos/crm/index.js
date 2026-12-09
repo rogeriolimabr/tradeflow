@@ -15,6 +15,9 @@ const HISTORICO = ['ler', 'criar'];
 export const crm = definirModulo({
   nome: 'crm',
   rotulo: 'CRM',
+  icone: 'grupo',
+  descricao: 'Clientes, carteira, prospeção e oportunidades.',
+  cor: 'azul',
   recursos: [crmClientes, crmOportunidades, crmCondicoes, crmInteracoes, contasContratantes, crmInfluencers, crmCampanhas, crmPublicacoes, crmAprovacoesProspeccao, crmTarefasProspeccao, crmClassificacoesVisita],
   permissoes: {
     gestor: { contas_contratantes: SO_LEITURA, crm_clientes: ACOES_CRUD, crm_oportunidades: ACOES_CRUD, crm_condicoes_pagamento: ACOES_CRUD, crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['ler', 'criar', 'editar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar', 'ver_todos'], crm_classificacoes_visita: ['ler', 'criar', 'editar'] },

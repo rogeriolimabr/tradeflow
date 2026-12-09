@@ -49,5 +49,5 @@ export function definirRecurso(def: EntradaRecurso): DefRecurso {
  */
 export function definirModulo(mod: EntradaModulo): DefModulo {
   for (const k of ['nome', 'rotulo', 'recursos'] as const) if (!mod[k]) throw new Error(`Módulo sem "${k}"`);
-  return Object.freeze({ permissoes: {}, papeis: [], colecoesInternas: [], ...mod });
+  return Object.freeze({ permissoes: {}, papeis: [], colecoesInternas: [], icone: 'caixa', descricao: '', cor: 'neutra', ...mod });
 }

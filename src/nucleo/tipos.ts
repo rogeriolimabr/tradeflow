@@ -212,9 +212,18 @@ export interface EntradaModulo {
   readonly permissoes?: MapaPermissoes;
   readonly papeis?: readonly Opcao[];
   readonly colecoesInternas?: readonly string[];
+  /** Nome de ícone (ver components/recurso/icones) mostrado no cartão do módulo. */
+  readonly icone?: string;
+  /** Frase curta do cartão do módulo. */
+  readonly descricao?: string;
+  /** Nome de cor de destaque do cartão (só dado; a interface decide o desenho). */
+  readonly cor?: string;
 }
 export interface DefModulo extends EntradaModulo {
   readonly permissoes: MapaPermissoes;
   readonly papeis: readonly Opcao[];
   readonly colecoesInternas: readonly string[];
+  readonly icone: string;
+  readonly descricao: string;
+  readonly cor: string;
 }

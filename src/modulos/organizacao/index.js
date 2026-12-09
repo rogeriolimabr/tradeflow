@@ -22,6 +22,9 @@ import { campanhasGamificacao, participacoesCampanha, votosCampanha } from './re
 export const organizacao = definirModulo({
   nome: 'organizacao',
   rotulo: 'Organização',
+  icone: 'predio',
+  descricao: 'Empresas, equipas, cargos e estrutura da organização.',
+  cor: 'azul',
   recursos: [empresas, equipes, colaboradores, cobrancasPendencias, metasMensais, contratos, contratoItens, atasMelhorias, ataPerguntas, ataAssinaturas, fichasCadastro, treinamentos, respostasQuiz, certificadosCurso, pedidosSuporte, dificuldadesUsuario, planosIncentivo, premiosIncentivo, processosRecrutamento, candidatos, promotoras, linksPromotora, avaliacoesSupervisor, avaliacoesSemanais, campanhasGamificacao, participacoesCampanha, votosCampanha, cadastrosEquipa, fichasFuncao],
   permissoes: {
     gestor: { fichas_funcao: ACOES_CRUD, empresas: ['ler', 'editar'], equipes: ACOES_CRUD, colaboradores: ACOES_CRUD, cobrancas_pendencias: ACOES_CRUD, metas_mensais: ACOES_CRUD, atas_melhorias: SO_LEITURA, ata_assinaturas: ACOES_CRUD, fichas_cadastro: ACOES_CRUD, treinamentos: SO_LEITURA, respostas_quiz: ['ler', 'editar'], certificados_curso: ['ler', 'editar'], pedidos_suporte: ['ler', 'criar', 'editar', 'arquivar'], dificuldades_usuario: ['ler', 'criar', 'editar', 'arquivar'], planos_incentivo: ['ler', 'criar', 'editar'], premios_incentivo: ['ler', 'criar', 'editar', 'ver_todos'], processos_recrutamento: ['ler', 'criar', 'editar'], candidatos: ['ler', 'criar', 'editar'], promotoras: ['ler', 'criar', 'editar'], links_promotora: ['ler', 'criar', 'editar'], avaliacoes_supervisor: ['ler', 'criar', 'editar', 'ver_todos'], avaliacoes_semanais: ['ler', 'criar', 'ver_todos'], campanhas_gamificacao: ['ler', 'criar', 'editar'], participacoes_campanha: ['ler', 'criar', 'editar'], votos_campanha: ['ler', 'criar', 'ver_todos'] },
