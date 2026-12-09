@@ -48,6 +48,7 @@ export const crmTarefasProspeccao = definirRecurso({
         if ('cliente_id' in valores && valores.cliente_id !== atual.cliente_id) erros.cliente_id = 'O prospeto da tarefa não muda.';
         fixar('cliente_id', String(atual.cliente_id)); fixar('cliente_nome', String(atual.cliente_nome ?? '')); fixar('is_teste', Boolean(atual.is_teste));
         if (!verTodos && atual.vendedor_user_id !== usuario.id) falhar(403, 'Visita fora da carteira.');
+        // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         if ('vendedor_user_id' in valores && valores.vendedor_user_id !== atual.vendedor_user_id && !verTodos) erros.vendedor_user_id = 'Só quem vê todas as tarefas muda o vendedor.';
         if (erros.vendedor_user_id) return;
       } else {
@@ -57,12 +58,14 @@ export const crmTarefasProspeccao = definirRecurso({
         fixar('cliente_nome', String(cliente.nome ?? ''));
         fixar('is_teste', false);
         if (vazio(final.vendedor_user_id)) fixar('vendedor_user_id', usuario.id);
+        // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         else if (!verTodos && final.vendedor_user_id !== usuario.id) { erros.vendedor_user_id = 'Só quem vê todas as tarefas atribui a outro vendedor.'; return; }
       }
       const vendedor = String(final.vendedor_user_id ?? '');
       if (vendedor === usuario.id) fixar('vendedor_nome', usuario.nome ?? null);
       else {
         const u = servicos.store.obter('usuarios', vendedor);
+        // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         if (!u || (usuario.empresa_id && u.empresa_id !== usuario.empresa_id) || !u.ativo) { erros.vendedor_user_id = 'Vendedor inexistente, inativo ou de outra empresa.'; return; }
         fixar('vendedor_nome', String(u.nome ?? ''));
       }
