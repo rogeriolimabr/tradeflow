@@ -4,6 +4,8 @@ import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import type { StoreSqlite } from '../../../nucleo/servidor/store-sqlite.ts';
 import { ligarMatrizDaEmpresa } from '../regras.ts';
 import type { Autenticacao } from '../../../nucleo/servidor/contexto.ts';
+import { CODIGO_VER_COMO_SO_LEITURA, comoFuncao, pedidoPermitidoEmVerComo } from '../../../nucleo/ver-como.ts';
+import type { VerComo } from './ver-como.ts';
 
 export const COOKIE = 'tf_sessao';
 const ROTAS_TROCA_SENHA = ['/api/auth/eu', '/api/auth/senha'];
@@ -39,9 +41,9 @@ export function comoUsuario(r: Registro | null): Usuario | null {
   return typeof valorPapel === 'string' && valorPapel ? { ...r, papel: valorPapel } : null;
 }
 
-type Sessoes = { validar: (token: string | null) => { usuario_id: string } | null };
+type Sessoes = { validar: (token: string | null) => { id: string; usuario_id: string } | null };
 
-export function criarAutenticacao({ store, sessoes }: { store: StoreSqlite; sessoes: Sessoes }): Autenticacao {
+export function criarAutenticacao({ store, sessoes, verComo }: { store: StoreSqlite; sessoes: Sessoes; verComo?: VerComo }): Autenticacao {
   return {
     /** Lança 401/403 quando a rota exige sessão. */
     resolver(request, { publica, caminho }) {
@@ -49,7 +51,17 @@ export function criarAutenticacao({ store, sessoes }: { store: StoreSqlite; sess
       const sessao = sessoes.validar(token);
       let usuario = sessao ? comoUsuario(store.obter('usuarios', sessao.usuario_id)) : null;
       if (usuario && (usuario.arquivado || !usuario.ativo)) usuario = null;
-      if (usuario) ligarMatrizDaEmpresa(store, usuario);
+      if (usuario) {
+        // «Ver como função» (TVERCOMO): o pedido corre com a função vista, só em leitura; `usuarioReal()` devolve quem é de facto.
+        const modo = verComo && sessao ? verComo.estado(sessao.id, usuario) : null;
+        if (modo) {
+          if (!pedidoPermitidoEmVerComo(request.method, caminho)) {
+            throw new ErroHttp(403, `A ver como «${modo.funcao}»: só leitura. Saia do modo para alterar.`, { codigo: CODIGO_VER_COMO_SO_LEITURA });
+          }
+          usuario = comoFuncao(usuario, modo);
+        }
+        ligarMatrizDaEmpresa(store, usuario);
+      }
       if (!publica && !usuario) throw new ErroHttp(401, 'Sessão expirada. Entre novamente.');
       if (!publica && usuario?.deve_trocar_senha && !ROTAS_TROCA_SENHA.includes(caminho)) {
         throw new ErroHttp(403, 'Troque a senha temporária para continuar.', { codigo: 'TROCAR_SENHA' });

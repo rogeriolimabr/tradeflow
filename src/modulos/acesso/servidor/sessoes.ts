@@ -34,6 +34,8 @@ export interface Sessoes {
 }
 
 export function criarSessoes(store: StoreSqlite): Sessoes {
+  /** Fecha a sessão e leva consigo o modo «ver como» dela (TVERCOMO). */
+  const fecharSessao = (id: string): void => { store.remover('ver_como', id); store.remover('sessoes', id); };
   return {
     criar(usuario, origem) {
       const { ip, agente } = OrigemSessao.parse({ ip: origem.ip ?? '', agente: origem.agente ?? '' });
@@ -60,7 +62,7 @@ export function criarSessoes(store: StoreSqlite): Sessoes {
       const s: Sessao = { ...registo, usuario_id: lida.data.usuario_id, expira_em: lida.data.expira_em };
       const agora = Date.now();
       if (s.expira_em < agora) {
-        store.remover('sessoes', id);
+        fecharSessao(id);
         return null;
       }
       if (s.expira_em - agora < DURACAO_MS - RENOVAR_APOS_MS) {
@@ -71,13 +73,13 @@ export function criarSessoes(store: StoreSqlite): Sessoes {
 
     encerrar(token) {
       const valido = Token.safeParse(token);
-      if (valido.success) store.remover('sessoes', hashToken(valido.data));
+      if (valido.success) fecharSessao(hashToken(valido.data));
     },
 
     encerrarDoUsuario(usuarioId, excetoToken = null) {
       const manter = excetoToken ? hashToken(excetoToken) : null;
       for (const s of store.todos('sessoes')) {
-        if (s['usuario_id'] === usuarioId && s.id !== manter) store.remover('sessoes', s.id);
+        if (s['usuario_id'] === usuarioId && s.id !== manter) fecharSessao(s.id);
       }
     },
 
@@ -86,7 +88,7 @@ export function criarSessoes(store: StoreSqlite): Sessoes {
       let n = 0;
       for (const s of store.todos('sessoes')) {
         const expira = s['expira_em'];
-        if (typeof expira === 'number' && expira < agora) { store.remover('sessoes', s.id); n++; }
+        if (typeof expira === 'number' && expira < agora) { fecharSessao(s.id); n++; }
       }
       return n;
     },

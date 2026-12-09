@@ -16,8 +16,10 @@ export const acesso = definirModulo({
   cor: 'vermelho',
   recursos: [usuarios, funcoesAcesso],
   papeis: PAPEIS,
-  colecoesInternas: ['sessoes', 'limite_login'],
+  colecoesInternas: ['sessoes', 'limite_login', 'ver_como'],
   permissoes: {
+    // «Ver como função» (TVERCOMO): o administrador passa sempre; aqui só entra no catálogo para se poder conceder a outras funções.
+    admin: { ver_como: ['usar'] },
     gestor: { usuarios: ACOES_CRUD, funcoes_acesso: ACOES_CRUD, gerir_funcoes: ['editar'], auditoria: ['ler'], importar: ['criar'], arquivos: ['criar'] },
   },
 });
