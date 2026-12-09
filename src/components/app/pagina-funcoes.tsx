@@ -9,6 +9,7 @@ import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { ErroCarga } from '@/components/comum/erro-carga';
+import { BotaoVerComo } from '@/components/app/ver-como';
 import { useSessao } from '@/components/app/sessao';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
@@ -69,7 +70,7 @@ export function PaginaFuncoes() {
 
   return (
     <>
-      <CabecalhoPagina titulo="Funções e permissões" descricao="O que cada função da empresa pode ver e fazer. Cada alteração fica no histórico." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <CabecalhoPagina titulo="Funções e permissões" descricao="O que cada função da empresa pode ver e fazer. Cada alteração fica no histórico." voltarPara={null} acoes={<BotaoVerComo className="min-h-10" />}>{null}</CabecalhoPagina>
       {funcoes.length === 0 ? <EstadoVazio titulo="Sem funções" texto="Esta empresa ainda não tem funções configuradas." acao={null} /> : (
         <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
           <nav aria-label="Funções" className="flex flex-row flex-wrap gap-2 md:flex-col">

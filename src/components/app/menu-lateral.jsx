@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { icone } from '@/components/recurso/icones';
 import { useSessao } from '@/components/app/sessao';
 import { useNavegacao } from '@/components/app/use-navegacao';
+import { BotaoVerComo } from '@/components/app/ver-como';
 import { useModulos } from '@/components/app/use-modulos';
 import { rotuloPapel } from '@/nucleo/registro';
 import { cn } from '@/lib/utils';
@@ -64,6 +65,7 @@ export function MenuLateral({ aoNavegar }) {
       <div className="border-t border-dashed p-4">
         <p className="truncate text-sm font-medium">{usuario.nome}</p>
         <p className="text-muted-foreground mb-3 truncate text-xs">{rotuloPapel(usuario.papel)}{usuario.empresa ? ` · ${usuario.empresa.nome_curto ?? usuario.empresa.nome}` : ''}</p>
+        <div className="mb-2"><BotaoVerComo /></div>
         <Button variant="outline" size="sm" className="min-h-10 w-full" onClick={sair}><LogOut /> Sair</Button>
       </div>
     </div>

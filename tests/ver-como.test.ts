@@ -136,3 +136,23 @@ test('permissão própria: sem `ver_como` recusa; concedida à função da empre
     assert.equal(g.pedir('GET', '/api/auth/eu').usuario?.papel, 'promotor');
   } finally { t.fechar(); }
 });
+
+test('ecrã: /auth/eu leva o modo com nomes legíveis; faixa e opções de função', async () => {
+  const { descreverVerComo } = await import('../src/modulos/acesso/servidor/ver-como.ts');
+  const { textoFaixaVerComo, opcoesDeFuncao, podeComecarVerComo } = await import('../src/nucleo/ver-como-ecra.ts');
+  const t = ambiente();
+  try {
+    const estado = criarEstado(Date.now(), t.emp1.id, 'promotor', Date.now() + DURACAO_VER_COMO_MS);
+    const d = descreverVerComo(t.store, estado);
+    assert.equal(d.funcao, 'promotor');
+    assert.ok(d.empresa_nome && d.empresa_nome !== t.emp1.id, 'nome da empresa, não o id');
+    assert.ok(d.funcao_nome);
+    assert.equal(d.expira_em, estado.expira_em);
+    assert.equal(textoFaixaVerComo(d), `A ver como: ${d.funcao_nome} — ${d.empresa_nome}`);
+    assert.equal(textoFaixaVerComo({ funcao: 'x', funcao_nome: '', empresa_nome: 'E' }), 'A ver como: x — E');
+  } finally { t.fechar(); }
+  assert.deepEqual(opcoesDeFuncao([{ chave: 'b', nome: 'Beta' }, { chave: 'i', nome: 'Inativa', ativo: false }, { chave: 'a', nome: 'Alfa' }]).map((o) => o.valor), ['a', 'b']);
+  assert.equal(podeComecarVerComo('e', ''), false);
+  assert.equal(podeComecarVerComo('', 'f'), false);
+  assert.equal(podeComecarVerComo('e', 'f'), true);
+});

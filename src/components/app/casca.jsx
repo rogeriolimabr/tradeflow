@@ -11,6 +11,7 @@ import { SeletorEmpresa } from '@/components/app/seletor-empresa';
 import { FormularioSenha } from '@/components/app/formulario-senha';
 import { useSessao } from '@/components/app/sessao';
 import { useNavegacao } from '@/components/app/use-navegacao';
+import { FaixaVerComo } from '@/components/app/ver-como';
 import { BuscaRapida } from '@/components/app/busca-rapida';
 import { NavegacaoInferior } from '@/components/inicio/navegacao-inferior';
 
@@ -37,6 +38,8 @@ export function Casca({ children }) {
   }
 
   return (
+    <>
+    <FaixaVerComo />
     <div className="flex min-h-dvh">
       <a href="#conteudo" className="bg-primary text-primary-foreground sr-only z-50 rounded-md px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Saltar para o conteúdo</a>
       <aside className="bg-sidebar sticky top-0 hidden h-dvh w-64 shrink-0 border-r lg:block"><MenuLateral /></aside>
@@ -67,5 +70,6 @@ export function Casca({ children }) {
         <NavegacaoInferior itens={navegacao.atalhos} aoAbrirMenu={() => setMenuAberto(true)} />
       </div>
     </div>
+    </>
   );
 }

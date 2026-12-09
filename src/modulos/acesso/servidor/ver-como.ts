@@ -24,6 +24,22 @@ const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 // tipo-unknown: valor de uma coluna lida do registo
 const txt = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+/** O que a faixa «A ver como» mostra: nomes legíveis da empresa e da função vistas (nunca dados da pessoa). */
+export interface DescricaoVerComo { empresa_id: string; empresa_nome: string; funcao: string; funcao_nome: string; expira_em: number }
+
+export function descreverVerComo(store: StoreSqlite, estado: EstadoVerComo): DescricaoVerComo {
+  const empresa = store.obter(recursoInquilino(), estado.empresa_id);
+  const nomeEmpresa = empresa ? (txt(empresa['nome_curto']) || txt(empresa['nome'])) : '';
+  const funcao = funcoesDaEmpresa(store, estado.empresa_id).find((f) => f.chave === estado.funcao);
+  return {
+    empresa_id: estado.empresa_id,
+    empresa_nome: nomeEmpresa || estado.empresa_id,
+    funcao: estado.funcao,
+    funcao_nome: (funcao ? txt(funcao['nome']) : '') || estado.funcao,
+    expira_em: estado.expira_em,
+  };
+}
+
 export interface VerComo {
   /** O modo desta sessão, se ainda valer (expirado = termina e fica registado). */
   estado: (sessaoId: string | null | undefined, real?: Usuario) => EstadoVerComo | null;

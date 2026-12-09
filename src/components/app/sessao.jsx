@@ -22,11 +22,13 @@ export function ProvedorSessao({ children }) {
   const [empresas, setEmpresas] = useState([]);
   const [empresaContexto, setEmpresaContextoState] = useState('');
   const [semLigacao, setSemLigacao] = useState(false);
+  const [verComo, setVerComo] = useState(null);
 
   const recarregar = useCallback(async () => {
     try {
-      const { usuario: u } = await api('/auth/eu');
+      const { usuario: u, ver_como: modo } = await api('/auth/eu');
       setUsuario(u);
+      setVerComo(modo ?? null);
       setSemLigacao(false);
       guardarSessao(u);
       if (ehAdmin(u) && !u.deve_trocar_senha) {
@@ -87,6 +89,8 @@ export function ProvedorSessao({ children }) {
       carregando,
       /** true = a app abriu sem internet com a última sessão guardada. */
       semLigacao,
+      /** Modo «Ver como função» desta sessão (TVERCOMO): { empresa_nome, funcao_nome, … } ou null. */
+      verComo,
       empresas,
       admin,
       /** Empresa usada nos filtros: o admin escolhe; os outros papéis ficam na própria. */
@@ -95,7 +99,7 @@ export function ProvedorSessao({ children }) {
       recarregar,
       sair,
     };
-  }, [usuario, carregando, semLigacao, empresas, empresaContexto, setEmpresaContexto, recarregar, sair]);
+  }, [usuario, carregando, semLigacao, verComo, empresas, empresaContexto, setEmpresaContexto, recarregar, sair]);
 
   return <ContextoSessao.Provider value={valor}>{children}</ContextoSessao.Provider>;
 }
