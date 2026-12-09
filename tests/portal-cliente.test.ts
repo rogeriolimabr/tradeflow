@@ -76,3 +76,10 @@ test('ficha da conta: só campos públicos, custos e margens sempre ocultos, sem
   assert.equal(v.permitir_exportar, false);
   assert.equal('margem' in v, false);
 });
+
+test('T58d: a query do HTTP vira pedido tipado (preview/review só com "true", chaves desconhecidas ignoradas)', async () => {
+  const { pedidoDoPortal } = await import('../src/modulos/crm/portal-cliente.ts');
+  assert.deepEqual(pedidoDoPortal({ modulo: 'stock', preview: 'true', conta_id: 'c9', review: 'false', x: 'y' }), { modulo: 'stock', conta_id: 'c9', preview: true });
+  assert.deepEqual(pedidoDoPortal({}), {});
+  assert.deepEqual(pedidoDoPortal({ preview: '1' }), {});
+});
