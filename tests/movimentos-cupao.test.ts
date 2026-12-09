@@ -101,12 +101,12 @@ test('anulação: só supervisão, motivo, não anula anulação nem duas vezes;
   assert.equal(t.registros.obter(t.gestor1, 'movimentos_cupao', String(e.id)).id, e.id); // o original continua
 });
 
-test('razão imutável: não se edita nem se arquiva; transferência e ajuste ainda recusados', () => {
+test('razão imutável: não se edita nem se arquiva; transferência ainda recusada', () => {
   const { t, acao, ana, entrega } = cenario();
   const e = entrega(10);
   assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'movimentos_cupao', String(e.id), { quantidade: 99 })));
   assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'movimentos_cupao', String(e.id))));
-  for (const tipo of ['TRANSFERENCIA', 'AJUSTE_CONTAGEM']) assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo, promotora_id: ana.id, quantidade: 1 })).detalhes?.erros?.tipo);
+  for (const tipo of ['TRANSFERENCIA']) assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo, promotora_id: ana.id, quantidade: 1 })).detalhes?.erros?.tipo);
 });
 
 test('o número de registo não repete entre ações da mesma empresa', () => {
@@ -116,4 +116,24 @@ test('o número de registo não repete entre ações da mesma empresa', () => {
   const e2 = t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: outra.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: ana.id, loja_nome: 'K', quantidade: 5 });
   assert.notEqual(e1.numero_registro, e2.numero_registro);
   assert.equal(acao.id === outra.id, false);
+});
+
+test('ajuste de contagem: âncora do talão no bloco ativo, acima do último usado, sem mexer no saldo', () => {
+  const { t, acao, ana, promotor, entrega, venda } = cenario();
+  const ajuste = (extra: Record<string, unknown>, quem = t.gestor1) => t.registros.criar(quem, 'movimentos_cupao', { acao_id: acao.id, tipo: 'AJUSTE_CONTAGEM', promotora_id: ana.id, loja_nome: 'Kero Kilamba', ...extra });
+  assert.ok(erroDe(() => ajuste({ talao_ultimo_usado: 50009 })).detalhes?.erros?.loja_nome); // sem bloco
+  entrega(100);
+  assert.ok(erroDe(() => ajuste({ talao_ultimo_usado: 49999 })).detalhes?.erros?.talao_ultimo_usado); // fora do bloco
+  assert.ok(erroDe(() => ajuste({ talao_ultimo_usado: 50100 })).detalhes?.erros?.talao_ultimo_usado); // próximo 50101 fora
+  const a = ajuste({ talao_ultimo_usado: 50009, saldo_delta: 77 });
+  assert.equal(a.saldo_delta, 0); assert.equal(a.quantidade, 0); assert.equal(a.serie_inicial, '50001'); assert.equal(a.serie_final, '50100'); assert.equal(a.saldo_apos, 100);
+  assert.ok(erroDe(() => ajuste({ talao_ultimo_usado: 50005 })).detalhes?.erros?.talao_ultimo_usado); // abaixo do último
+  // a promotora também confirma o seu talão
+  const b = ajuste({ talao_ultimo_usado: 50019 }, promotor);
+  assert.equal(b.promotora_id, ana.id);
+  // a troca passa a exigir número depois da âncora
+  const v = venda();
+  assert.ok(erroDe(() => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', loja_nome: 'Kero Kilamba', venda_id: v.id, cupao_numero: '50010', quantidade: 1 })).detalhes?.erros?.cupao_numero);
+  const ok = t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', loja_nome: 'Kero Kilamba', venda_id: v.id, cupao_numero: '50020', quantidade: 1 });
+  assert.equal(ok.saldo_apos, 99);
 });

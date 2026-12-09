@@ -3,14 +3,14 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, veEquipa } from '../regras.js';
-import { blocosDaLoja, numerosUsados, saldoPorBloco, saldoPromotora, validarListaCupoes, verificarCupoesTroca, type MovimentoCupao } from '../cupoes.ts';
+import { blocosDaLoja, numerosUsados, ultimoContiguoBloco, saldoPorBloco, saldoPromotora, validarListaCupoes, verificarCupoesTroca, type MovimentoCupao } from '../cupoes.ts';
 
 const TIPOS = [op('ENTREGA_PROMOTORA', 'Entrega à promotora', 'azul'), op('ENTREGA_CONSUMIDOR', 'Entrega ao consumidor', 'verde'), op('DEVOLUCAO', 'Devolução', 'roxo'),
   op('TRANSFERENCIA', 'Transferência', 'amarelo'), op('ANULACAO', 'Anulação', 'vermelho'), op('PERDA', 'Perda', 'cinza'), op('AJUSTE_CONTAGEM', 'Ajuste de contagem', 'roxo')];
 // Só o servidor mexe nestes campos.
 const SO_SERVIDOR = ['numero_registro', 'sequencia', 'acao_nome', 'promotora_nome', 'saldo_delta', 'saldo_apos', 'autor_id', 'autor_nome', 'entregue_por_id', 'entregue_por_nome',
   'autorizado_por_id', 'autorizado_por_nome', 'anula_registro', 'data', 'hora'];
-const SO_SUPERVISAO = ['ENTREGA_PROMOTORA', 'ANULACAO', 'TRANSFERENCIA', 'AJUSTE_CONTAGEM'];
+const SO_SUPERVISAO = ['ENTREGA_PROMOTORA', 'ANULACAO', 'TRANSFERENCIA'];
 // tipo-unknown: valor lido da base, normalizado aqui
 const norm = (s: unknown): string => String(s ?? '').trim().toLowerCase();
 
@@ -72,7 +72,7 @@ export const movimentosCupao = definirRecurso({
       const tipo = String(final.tipo ?? '');
       const equipa = veEquipa(pode);
       if (SO_SUPERVISAO.includes(tipo) && !equipa) { erros.tipo = 'Este movimento só o supervisor ou a coordenação podem registar.'; return; }
-      if (tipo === 'TRANSFERENCIA' || tipo === 'AJUSTE_CONTAGEM') { erros.tipo = 'Este tipo de movimento ainda não está disponível.'; return; }
+      if (tipo === 'TRANSFERENCIA') { erros.tipo = 'Este tipo de movimento ainda não está disponível.'; return; }
       let acao;
       try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
       const todos = servicos.store.todos('movimentos_cupao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id);
@@ -142,6 +142,22 @@ export const movimentosCupao = definirRecurso({
         if (vazio(final.motivo)) { erros.motivo = 'Motivo é obrigatório para a perda.'; return; }
         if (saldoAntes < quantidade) { erros.quantidade = `SALDO_INSUFICIENTE: saldo insuficiente para baixar ${quantidade} (saldo: ${saldoAntes}).`; return; }
         delta = -quantidade;
+      } else if (tipo === 'AJUSTE_CONTAGEM') {
+        // Âncora do talão (réplica de ajustar_talao): a promotora confirma o próximo cupão físico X; fica talao_ultimo_usado = X-1 no bloco ativo.
+        if (loja === '') { erros.loja_nome = 'Loja é obrigatória.'; return; }
+        const ultimoDado = Number(final.talao_ultimo_usado);
+        const proximoTalao = ultimoDado + 1;
+        if (!Number.isInteger(ultimoDado) || !/^\d{5}$/.test(String(proximoTalao))) { erros.talao_ultimo_usado = 'Próximo do talão inválido (5 dígitos).'; return; }
+        const daLoja = lidos.filter((m) => m.loja === '' || m.loja === loja);
+        const blocos = blocosDaLoja(daLoja, numerosUsados(daLoja));
+        const ativo = blocos[0];
+        if (!ativo) { erros.loja_nome = 'Sem bloco ativo para esta loja.'; return; }
+        if (proximoTalao < ativo.si || proximoTalao > ativo.sf) { erros.talao_ultimo_usado = `FORA_DO_BLOCO_ATIVO: o próximo do talão (${proximoTalao}) tem de estar dentro do bloco ativo ${ativo.si}-${ativo.sf}.`; return; }
+        const ultimo = ultimoContiguoBloco(ativo, numerosUsados(daLoja));
+        if (proximoTalao <= ultimo) { erros.talao_ultimo_usado = `ABAIXO_DO_ULTIMO: o próximo do talão (${proximoTalao}) tem de ser acima do último usado (${ultimo}).`; return; }
+        quantidade = 0; delta = 0;
+        fixar('serie_inicial', String(ativo.si)); fixar('serie_final', String(ativo.sf));
+        if (vazio(final.talao_nota)) fixar('talao_nota', `talão físico a ${proximoTalao} em ${dataDeLuanda()}`);
       } else if (tipo === 'ANULACAO') {
         delta = -(origem?.saldo_delta ?? 0);
       }

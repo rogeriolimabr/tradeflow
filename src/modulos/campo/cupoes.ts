@@ -88,7 +88,8 @@ export function blocosDaLoja(movimentos: MovimentoCupao[], usados: Set<string>):
   const porSerie = new Map<string, Bloco>();
   for (const b of mapeados.filter((x) => x.quantidade > 0 || x.talao_ultimo_usado > 0 || temConsumos(x))) {
     const k = `${b.si}-${b.sf}`; const ex = porSerie.get(k);
-    if (!ex || forca(b) > forca(ex)) porSerie.set(k, b);
+    const maisRecente = !!ex && forca(b) === 2 && forca(ex) === 2 && tempo(b.ajustado_em || b.entregue_em) >= tempo(ex.ajustado_em || ex.entregue_em); // duas âncoras na mesma série: vale a mais recente
+    if (!ex || forca(b) > forca(ex) || maisRecente) porSerie.set(k, b);
   }
   return [...porSerie.values()].sort((a, b) => {
     const aa = a.talao_ultimo_usado > 0 ? 0 : 1; const ba = b.talao_ultimo_usado > 0 ? 0 : 1;
