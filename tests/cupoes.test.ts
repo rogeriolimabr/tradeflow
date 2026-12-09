@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blocosDaLoja, livresDoBloco, numeroUsadoComAncora, numerosUsados, parseNumerosCupoes, proximosNumerosBloco, saldoPorBloco, saldoPromotora, ultimoContiguoBloco, validarListaCupoes, verificarCupoesTroca, type MovimentoCupao } from '../src/modulos/campo/cupoes.ts';
+import { blocosDaLoja, type Bloco, livresDoBloco, numeroUsadoComAncora, numerosUsados, parseNumerosCupoes, proximosNumerosBloco, saldoPorBloco, saldoPromotora, ultimoContiguoBloco, validarListaCupoes, verificarCupoesTroca, type MovimentoCupao } from '../src/modulos/campo/cupoes.ts';
 
 const ent = (id: string, si: number, sf: number, criado_em: string, extra: Partial<MovimentoCupao> = {}): MovimentoCupao => ({ id, tipo: 'ENTREGA_PROMOTORA', loja: 'L', serie_inicial: si, serie_final: sf, quantidade: sf - si + 1, criado_em, ...extra });
 
@@ -33,28 +33,28 @@ test('blocos: entrega mais recente é a ativa; âncora passa à frente; declara�
   const b = blocosDaLoja([ent('a', 53001, 53099, '2026-12-01'), ent('b', 52801, 52900, '2026-12-06'), ent('z', 51001, 51100, '2026-12-08', { quantidade: 0 })], sem);
   assert.deepEqual(b.map((x) => x.si), [52801, 53001]);
   const anc = blocosDaLoja([ent('a', 53001, 53099, '2026-12-01', { talao_ultimo_usado: 53010 }), ent('b', 52801, 52900, '2026-12-06')], sem);
-  assert.equal(anc[0].si, 53001);
+  assert.equal(anc[0]?.si, 53001);
 });
 
 test('blocos: a mesma série repete-se uma vez, ganha a que tem âncora; qt0 com consumos na série entra', () => {
   const b = blocosDaLoja([ent('a', 51001, 51100, '2026-12-01'), ent('b', 51001, 51100, '2026-12-08', { quantidade: 0, talao_ultimo_usado: 51005 })], new Set());
-  assert.equal(b.length, 1); assert.equal(b[0].talao_ultimo_usado, 51005);
+  assert.equal(b.length, 1); assert.equal(b[0]?.talao_ultimo_usado, 51005);
   const q0 = blocosDaLoja([ent('c', 50201, 50300, '2026-12-02', { quantidade: 0 })], new Set(['50210']));
   assert.equal(q0.length, 1);
 });
 
 test('âncora: último contíguo, usado até à âncora, livres só depois dela', () => {
-  const [b] = blocosDaLoja([ent('a', 53101, 53200, '2026-12-01', { talao_ultimo_usado: 53179 })], new Set());
+  const b = blocosDaLoja([ent('a', 53101, 53200, '2026-12-01', { talao_ultimo_usado: 53179 })], new Set())[0] as Bloco;
   assert.equal(ultimoContiguoBloco(b, new Set()), 53179);
   assert.equal(numeroUsadoComAncora('53108', [b], new Set()), true);
   assert.equal(numeroUsadoComAncora('53180', [b], new Set()), false);
   assert.equal(livresDoBloco(b, new Set()).length, 21);
-  const [s] = blocosDaLoja([ent('a', 100, 110, '2026-12-01')], new Set());
+  const s = blocosDaLoja([ent('a', 100, 110, '2026-12-01')], new Set())[0] as Bloco;
   assert.equal(ultimoContiguoBloco(s, new Set(['103', '105', '200'])), 105);
 });
 
 test('livres: retira usados e reservados, com buracos', () => {
-  const [b] = blocosDaLoja([ent('a', 50001, 50005, '2026-12-01')], new Set());
+  const b = blocosDaLoja([ent('a', 50001, 50005, '2026-12-01')], new Set())[0] as Bloco;
   assert.deepEqual(livresDoBloco(b, new Set(['50002']), new Set(['50004'])), ['50001', '50003', '50005']);
 });
 

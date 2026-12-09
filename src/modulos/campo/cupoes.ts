@@ -8,6 +8,7 @@ export type MovimentoCupao = {
 };
 export type Bloco = { id: string; si: number; sf: number; quantidade: number; talao_ultimo_usado: number; entregue_em: string; ajustado_em: string };
 
+// tipo-unknown: texto livre do utilizador ou da base, normalizado aqui
 const soDigitos = (v: unknown): string => String(v ?? '').replace(/\D/g, '');
 const tempo = (s: string | undefined): number => { const t = new Date(s || 0).getTime(); return Number.isFinite(t) ? t : 0; };
 const ehInteiro = (s: string): boolean => s.length > 0 && s.split('').every((c) => c >= '0' && c <= '9');
@@ -25,15 +26,16 @@ export function parseNumerosCupoes(entrada: unknown): string[] {
   const tokens: string[] = [];
   for (const f of fichas) {
     const partes = f.split('-');
-    if (partes.length === 2 && partes[0].length === 5 && partes[1].length === 5 && ehInteiro(partes[0]) && ehInteiro(partes[1])) tokens.push(partes[0], 'a', partes[1]);
+    const p0 = partes[0] ?? ''; const p1 = partes[1] ?? '';
+    if (partes.length === 2 && p0.length === 5 && p1.length === 5 && ehInteiro(p0) && ehInteiro(p1)) tokens.push(p0, 'a', p1);
     else for (const p of partes) if (p) tokens.push(p);
   }
   const numeros: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const t = tokens[i]; const baixo = t.toLowerCase();
-    if ((baixo === 'a' || baixo === 'e') && i > 0 && i < tokens.length - 1 && ehInteiro(tokens[i - 1]) && ehInteiro(tokens[i + 1])) {
+    const t = tokens[i] ?? ''; const baixo = t.toLowerCase();
+    if ((baixo === 'a' || baixo === 'e') && i > 0 && i < tokens.length - 1 && ehInteiro(tokens[i - 1] ?? '') && ehInteiro(tokens[i + 1] ?? '')) {
       if (baixo === 'a') {
-        const ini = parseInt(tokens[i - 1], 10); const fim = parseInt(tokens[i + 1], 10);
+        const ini = parseInt(tokens[i - 1] ?? '', 10); const fim = parseInt(tokens[i + 1] ?? '', 10);
         for (let n = Math.min(ini, fim) + 1; n <= Math.max(ini, fim); n++) numeros.push(String(n));
         i++;
       }
@@ -137,9 +139,9 @@ export function proximosNumerosBloco(blocos: Bloco[], usados: Set<string>, reser
   const uniao = new Set<string>();
   for (const lv of livres.values()) lv.forEach((n) => uniao.add(n));
   let seguinte: Bloco | null = null;
-  if (recomendado) for (let j = blocos.indexOf(recomendado) + 1; j < blocos.length; j++) if ((livres.get(blocos[j]) ?? []).length) { seguinte = blocos[j]; break; }
+  if (recomendado) for (const c of blocos.slice(blocos.indexOf(recomendado) + 1)) if ((livres.get(c) ?? []).length) { seguinte = c; break; }
   const nome = (b: Bloco): string => `${b.si}-${b.sf}`;
-  return { bloco: recomendado ?? blocos[0], bloco_seguinte: seguinte, numeros, bloco_esgotado: numeros.length < quantidade, restantes: uniao.size,
+  return { bloco: recomendado ?? blocos[0] ?? null, bloco_seguinte: seguinte, numeros, bloco_esgotado: numeros.length < quantidade, restantes: uniao.size,
     passou_bloco: recomendado && seguinteUsado ? { de: nome(recomendado), para: nome(seguinteUsado) } : null };
 }
 

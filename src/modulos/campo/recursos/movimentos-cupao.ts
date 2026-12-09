@@ -1,0 +1,165 @@
+import type { Valor } from '../../../nucleo/tipos.ts';
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { dataDeLuanda, veEquipa } from '../regras.js';
+import { blocosDaLoja, numerosUsados, saldoPorBloco, saldoPromotora, validarListaCupoes, verificarCupoesTroca, type MovimentoCupao } from '../cupoes.ts';
+
+const TIPOS = [op('ENTREGA_PROMOTORA', 'Entrega à promotora', 'azul'), op('ENTREGA_CONSUMIDOR', 'Entrega ao consumidor', 'verde'), op('DEVOLUCAO', 'Devolução', 'roxo'),
+  op('TRANSFERENCIA', 'Transferência', 'amarelo'), op('ANULACAO', 'Anulação', 'vermelho'), op('PERDA', 'Perda', 'cinza'), op('AJUSTE_CONTAGEM', 'Ajuste de contagem', 'roxo')];
+// Só o servidor mexe nestes campos.
+const SO_SERVIDOR = ['numero_registro', 'sequencia', 'acao_nome', 'promotora_nome', 'saldo_delta', 'saldo_apos', 'autor_id', 'autor_nome', 'entregue_por_id', 'entregue_por_nome',
+  'autorizado_por_id', 'autorizado_por_nome', 'anula_registro', 'data', 'hora'];
+const SO_SUPERVISAO = ['ENTREGA_PROMOTORA', 'ANULACAO', 'TRANSFERENCIA', 'AJUSTE_CONTAGEM'];
+// tipo-unknown: valor lido da base, normalizado aqui
+const norm = (s: unknown): string => String(s ?? '').trim().toLowerCase();
+
+/**
+ * Razão de cupões (réplica de MovimentoCupao e cupoesCampo do Base44): só se acrescenta, nunca se edita nem se arquiva; o número de registo,
+ * o efeito no saldo (saldo_delta), o saldo depois, o autor e a hora vêm do servidor. Entrega à promotora, anulação (e, mais tarde,
+ * transferência e ajuste) só a supervisão. Entrega ao consumidor exige venda da ação, número livre dentro de um bloco da loja e saldo no
+ * bloco; devolução e perda exigem motivo e a perda exige saldo; anular reverte o efeito sem apagar o original, uma só vez.
+ */
+export const movimentosCupao = definirRecurso({
+  nome: 'movimentos_cupao',
+  rotulo: 'Movimentos de cupões',
+  singular: 'Movimento de cupões',
+  icone: 'etiqueta',
+  campoTitulo: 'numero_registro',
+  ordemPadrao: '-criado_em',
+  descricao: 'Razão dos cupões: entregas, trocas, devoluções, perdas e anulações, com o saldo de cada promotora.',
+  campos: [
+    { nome: 'numero_registro', rotulo: 'Registo', tipo: 'texto', max: 40, somenteLeitura: true, lista: true },
+    { nome: 'sequencia', rotulo: 'Sequência', tipo: 'numero', min: 0, somenteLeitura: true },
+    { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', obrigatorio: true, lista: true, filtro: true },
+    { nome: 'acao_nome', rotulo: 'Nome da ação', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'loja_nome', rotulo: 'Loja', tipo: 'texto', max: 200, lista: true, filtro: true },
+    { nome: 'promotora_id', rotulo: 'Promotora', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
+    { nome: 'promotora_nome', rotulo: 'Nome da promotora', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'tipo', rotulo: 'Tipo', tipo: 'enum', opcoes: TIPOS, obrigatorio: true, lista: true, filtro: true },
+    { nome: 'saldo_delta', rotulo: 'Efeito no saldo', tipo: 'numero', somenteLeitura: true, lista: true },
+    { nome: 'quantidade', rotulo: 'Quantidade', tipo: 'numero', min: 0, lista: true },
+    { nome: 'saldo_apos', rotulo: 'Saldo depois', tipo: 'numero', somenteLeitura: true },
+    { nome: 'serie_inicial', rotulo: 'Série inicial', tipo: 'texto', max: 20 },
+    { nome: 'serie_final', rotulo: 'Série final', tipo: 'texto', max: 20 },
+    { nome: 'cupao_numero', rotulo: 'Número(s) do cupão', tipo: 'texto', max: 500 },
+    { nome: 'venda_id', rotulo: 'Venda', tipo: 'ref', ref: 'vendas' },
+    { nome: 'autor_id', rotulo: 'Autor (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'entregue_por_id', rotulo: 'Entregue por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'entregue_por_nome', rotulo: 'Entregue por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'motivo', rotulo: 'Motivo', tipo: 'texto', max: 1000 },
+    { nome: 'transferencia_id', rotulo: 'Transferência', tipo: 'texto', max: 64 },
+    { nome: 'transferencia_par_id', rotulo: 'Movimento par', tipo: 'texto', max: 64 },
+    { nome: 'autorizado_por_id', rotulo: 'Autorizado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'autorizado_por_nome', rotulo: 'Autorizado por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'anula_registro', rotulo: 'Registo anulado', tipo: 'texto', max: 40, somenteLeitura: true },
+    { nome: 'anula_movimento_id', rotulo: 'Movimento anulado', tipo: 'ref', ref: 'movimentos_cupao' },
+    { nome: 'prova_entrega_uri', rotulo: 'Prova de entrega', tipo: 'texto', max: 500 },
+    { nome: 'talao_ultimo_usado', rotulo: 'Último usado no talão', tipo: 'numero', min: 0 },
+    { nome: 'talao_nota', rotulo: 'Nota do talão', tipo: 'texto', max: 500 },
+    { nome: 'data', rotulo: 'Dia', tipo: 'data', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'hora', rotulo: 'Hora', tipo: 'texto', max: 5, somenteLeitura: true },
+  ],
+  escopo: (r, { usuario, pode }) => veEquipa(pode) || (!!usuario.colaborador_id && r.promotora_id === usuario.colaborador_id),
+  distribuicoes: [{ titulo: 'Movimentos por tipo', campo: 'tipo' }],
+  regras: {
+    antesDeGravar(ctx) {
+      const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
+      if (atual) { erros.tipo = 'Um movimento de cupões não se altera: acrescenta-se outro (anulação, devolução, ajuste).'; return; }
+      const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
+      for (const k of SO_SERVIDOR) fixar(k, null);
+      const tipo = String(final.tipo ?? '');
+      const equipa = veEquipa(pode);
+      if (SO_SUPERVISAO.includes(tipo) && !equipa) { erros.tipo = 'Este movimento só o supervisor ou a coordenação podem registar.'; return; }
+      if (tipo === 'TRANSFERENCIA' || tipo === 'AJUSTE_CONTAGEM') { erros.tipo = 'Este tipo de movimento ainda não está disponível.'; return; }
+      let acao;
+      try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
+      const todos = servicos.store.todos('movimentos_cupao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id);
+      const lidos: MovimentoCupao[] = todos.map((r) => ({ id: String(r.id), tipo: String(r.tipo), loja: norm(r.loja_nome), serie_inicial: String(r.serie_inicial ?? ''), serie_final: String(r.serie_final ?? ''),
+        quantidade: Number(r.quantidade) || 0, cupao_numero: String(r.cupao_numero ?? ''), promotora_id: String(r.promotora_id ?? ''), saldo_delta: Number(r.saldo_delta) || 0,
+        anula_movimento_id: String(r.anula_movimento_id ?? ''), talao_ultimo_usado: Number(r.talao_ultimo_usado) || 0, criado_em: String(r.criado_em ?? ''), talao_ajustado_em: String(r.talao_ajustado_em ?? '') }));
+
+      // Quem é a promotora: quem não vê a equipa só mexe nos seus cupões.
+      let origem: MovimentoCupao | undefined;
+      if (tipo === 'ANULACAO') {
+        if (vazio(final.anula_movimento_id)) { erros.anula_movimento_id = 'Indique o movimento a anular.'; return; }
+        const alvo = todos.find((r) => r.id === final.anula_movimento_id);
+        if (!alvo) { erros.anula_movimento_id = 'Movimento não encontrado nesta ação.'; return; }
+        if (alvo.tipo === 'ANULACAO') { erros.anula_movimento_id = 'Não é possível anular uma anulação.'; return; }
+        if (lidos.some((m) => m.tipo === 'ANULACAO' && m.anula_movimento_id === alvo.id)) { erros.anula_movimento_id = 'Este movimento já foi anulado.'; return; }
+        if (vazio(final.motivo)) { erros.motivo = 'Motivo da anulação é obrigatório.'; return; }
+        origem = lidos.find((m) => m.id === alvo.id);
+        fixar('promotora_id', (alvo.promotora_id ?? null) as Valor); fixar('loja_nome', (alvo.loja_nome ?? null) as Valor);
+        fixar('quantidade', Number(alvo.quantidade) || 0); fixar('anula_registro', (alvo.numero_registro ?? null) as Valor);
+      } else if (!equipa) {
+        if (!usuario.colaborador_id) { erros.promotora_id = 'O seu acesso não está ligado a uma ficha de colaborador. Peça ao gestor para o ligar.'; return; }
+        fixar('promotora_id', usuario.colaborador_id);
+      }
+      if (vazio(final.promotora_id)) { erros.promotora_id = 'Promotora é obrigatória.'; return; }
+      let pessoa;
+      try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.promotora_id)); } catch { erros.promotora_id = 'Pessoa inexistente.'; return; }
+      const pid = String(final.promotora_id);
+      const saldoAntes = saldoPromotora(lidos, [pid]);
+      const loja = norm(final.loja_nome);
+      let quantidade = Math.floor(Number(final.quantidade) || 0);
+      let delta = 0;
+
+      if (tipo === 'ENTREGA_PROMOTORA') {
+        if (loja === '') { erros.loja_nome = 'Loja é obrigatória.'; return; }
+        if (quantidade <= 0) { erros.quantidade = 'Quantidade tem de ser maior que zero.'; return; }
+        delta = quantidade;
+        fixar('entregue_por_id', usuario.id); fixar('entregue_por_nome', usuario.nome);
+      } else if (tipo === 'ENTREGA_CONSUMIDOR') {
+        if (vazio(final.cupao_numero)) { erros.cupao_numero = 'Número do cupão é obrigatório.'; return; }
+        const venda = vazio(final.venda_id) ? null : servicos.store.todos('vendas').find((v) => v.id === final.venda_id && v.empresa_id === usuario.empresa_id && !v.arquivado);
+        if (!venda || venda.acao_id !== final.acao_id) { erros.venda_id = 'CUPOM_SEM_VENDA: a venda registada não foi encontrada nesta ação.'; return; }
+        const lista = validarListaCupoes(final.cupao_numero, Math.max(1, quantidade || 1));
+        if ('erro' in lista) { erros.cupao_numero = lista.erro; return; }
+        quantidade = lista.numeros.length;
+        const daLoja = lidos.filter((m) => m.loja === '' || m.loja === loja);
+        const usados = numerosUsados(daLoja);
+        const blocos = blocosDaLoja(daLoja, usados);
+        const veredito = verificarCupoesTroca(blocos, usados, lista.numeros);
+        const fora = veredito.find((v) => v.fora_bloco);
+        if (fora) { erros.cupao_numero = `CUPAO_FORA_DO_BLOCO: o cupão ${fora.numero} não pertence a nenhum bloco desta loja.`; return; }
+        const usado = veredito.find((v) => v.usado);
+        if (usado) { erros.cupao_numero = `O cupão ${usado.numero} já foi usado.`; return; }
+        // Saldo do bloco específico da promotora (cada intervalo de entrega é independente).
+        const doBloco = saldoPorBloco(lidos.filter((m) => m.promotora_id === pid));
+        for (const n of lista.numeros) {
+          const b = doBloco.find((x) => Number(n) >= Number(x.serie_inicial) && Number(n) <= Number(x.serie_final));
+          if (!b || b.saldo <= 0) { erros.cupao_numero = `SALDO_INSUFICIENTE: sem saldo no bloco ${b ? `${b.serie_inicial}-${b.serie_final}` : '?'} (saldo atual: ${b ? b.saldo : 0}).`; return; }
+        }
+        fixar('cupao_numero', lista.numeros.join(' '));
+        delta = -quantidade;
+      } else if (tipo === 'DEVOLUCAO') {
+        if (quantidade <= 0) { erros.quantidade = 'Quantidade inválida.'; return; }
+        if (vazio(final.motivo)) { erros.motivo = 'Motivo é obrigatório para a devolução.'; return; }
+        delta = quantidade;
+      } else if (tipo === 'PERDA') {
+        if (quantidade <= 0) { erros.quantidade = 'Quantidade inválida.'; return; }
+        if (vazio(final.motivo)) { erros.motivo = 'Motivo é obrigatório para a perda.'; return; }
+        if (saldoAntes < quantidade) { erros.quantidade = `SALDO_INSUFICIENTE: saldo insuficiente para baixar ${quantidade} (saldo: ${saldoAntes}).`; return; }
+        delta = -quantidade;
+      } else if (tipo === 'ANULACAO') {
+        delta = -(origem?.saldo_delta ?? 0);
+      }
+      if (tipo === 'ENTREGA_PROMOTORA') { // o intervalo, quando vem, tem de fazer sentido e bater com a quantidade
+        const si = Number(final.serie_inicial); const sf = Number(final.serie_final);
+        if (!vazio(final.serie_inicial) || !vazio(final.serie_final)) {
+          if (!Number.isInteger(si) || !Number.isInteger(sf) || si <= 0 || sf < si) { erros.serie_final = 'A série tem de ser um intervalo válido (inicial ≤ final).'; return; }
+        }
+      }
+      const sequencia = todos.reduce((m, r) => Math.max(m, Number(r.sequencia) || 0), 0) + 1;
+      const ano = dataDeLuanda().slice(0, 4);
+      fixar('sequencia', sequencia); fixar('numero_registro', `CUP-${ano}-${String(sequencia).padStart(4, '0')}`);
+      fixar('acao_nome', String(acao.nome ?? '')); fixar('promotora_nome', String(pessoa.nome ?? ''));
+      fixar('quantidade', quantidade); fixar('saldo_delta', delta); fixar('saldo_apos', Math.round((saldoAntes + delta) * 100) / 100);
+      fixar('autor_id', usuario.id); fixar('autor_nome', usuario.nome);
+      if (tipo === 'ANULACAO') { fixar('autorizado_por_id', usuario.id); fixar('autorizado_por_nome', usuario.nome); }
+      fixar('data', dataDeLuanda()); fixar('hora', new Date(Date.now() + 3600000).toISOString().slice(11, 16));
+    },
+    antesDeArquivar({ falhar }) { falhar(422, 'Um movimento de cupões não se arquiva: anula-se com outro movimento.'); },
+  },
+});
