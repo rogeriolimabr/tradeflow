@@ -108,3 +108,12 @@ test('razão imutável: não se edita nem se arquiva; transferência e ajuste ai
   assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'movimentos_cupao', String(e.id))));
   for (const tipo of ['TRANSFERENCIA', 'AJUSTE_CONTAGEM']) assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo, promotora_id: ana.id, quantidade: 1 })).detalhes?.erros?.tipo);
 });
+
+test('o número de registo não repete entre ações da mesma empresa', () => {
+  const { t, acao, ana, entrega, periodo } = cenario();
+  const e1 = entrega(5);
+  const outra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra', ...periodo });
+  const e2 = t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: outra.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: ana.id, loja_nome: 'K', quantidade: 5 });
+  assert.notEqual(e1.numero_registro, e2.numero_registro);
+  assert.equal(acao.id === outra.id, false);
+});

@@ -145,13 +145,14 @@ export const movimentosCupao = definirRecurso({
       } else if (tipo === 'ANULACAO') {
         delta = -(origem?.saldo_delta ?? 0);
       }
-      if (tipo === 'ENTREGA_PROMOTORA') { // o intervalo, quando vem, tem de fazer sentido e bater com a quantidade
+      if (tipo === 'ENTREGA_PROMOTORA') { // o intervalo, quando vem, tem de ser válido (inicial ≤ final)
         const si = Number(final.serie_inicial); const sf = Number(final.serie_final);
         if (!vazio(final.serie_inicial) || !vazio(final.serie_final)) {
           if (!Number.isInteger(si) || !Number.isInteger(sf) || si <= 0 || sf < si) { erros.serie_final = 'A série tem de ser um intervalo válido (inicial ≤ final).'; return; }
         }
       }
-      const sequencia = todos.reduce((m, r) => Math.max(m, Number(r.sequencia) || 0), 0) + 1;
+      // O número de registo é único por empresa (índice da base), por isso a sequência conta todos os movimentos da empresa.
+      const sequencia = servicos.store.todos('movimentos_cupao').filter((r) => r.empresa_id === usuario.empresa_id).reduce((m, r) => Math.max(m, Number(r.sequencia) || 0), 0) + 1;
       const ano = dataDeLuanda().slice(0, 4);
       fixar('sequencia', sequencia); fixar('numero_registro', `CUP-${ano}-${String(sequencia).padStart(4, '0')}`);
       fixar('acao_nome', String(acao.nome ?? '')); fixar('promotora_nome', String(pessoa.nome ?? ''));
