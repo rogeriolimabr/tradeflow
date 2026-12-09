@@ -58,10 +58,13 @@ test('trava: tipo de operação e de registo só aceitam os valores conhecidos (
 test('trava: data e hora são carimbadas pelo servidor, nunca pelo telemóvel, e não mudam depois', () => {
   const t = cenario();
   try {
-    const v = t.r.criar(t.promotor1, 'reabastecimentos', { ...t.base, data: '2020-01-01', hora: '03:33' });
+    // Hora do telemóvel 12 h desfasada da hora UTC atual: nunca coincide com a do servidor (UTC ou Luanda, UTC+1),
+    // ao contrário de uma hora fixa, que falhava quando o teste corria exatamente a essa hora.
+    const horaTelemovel = `${String((new Date().getUTCHours() + 12) % 24).padStart(2, '0')}:33`;
+    const v = t.r.criar(t.promotor1, 'reabastecimentos', { ...t.base, data: '2020-01-01', hora: horaTelemovel });
     assert.notEqual(v.data, '2020-01-01');
     assert.match(String(v.hora), /^\d{2}:\d{2}$/);
-    assert.notEqual(v.hora, '03:33');
+    assert.notEqual(v.hora, horaTelemovel);
     const e = t.r.atualizar(t.promotor1, 'reabastecimentos', v.id, { quantidade_reposta: 5, data: '2020-01-01' });
     assert.equal(e.data, v.data);
     assert.equal(e.quantidade_reposta, 5);
