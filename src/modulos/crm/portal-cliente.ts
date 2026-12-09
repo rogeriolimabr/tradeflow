@@ -81,3 +81,14 @@ export function contaVisivelPortal(acesso: Extract<AcessoPortal, { ok: true }>, 
     notas_internas_ocultas: true, modulos_visiveis: acesso.configurados, permitir_acoes: false, permitir_exportar: false,
   };
 }
+
+/** Query do HTTP (só texto) → pedido do portal: `preview=true` e `review=true` viram booleanos; só chaves conhecidas passam. */
+export function pedidoDoPortal(query: Record<string, string | undefined>): PedidoPortal & { modulo?: string } {
+  const p: PedidoPortal & { modulo?: string } = {};
+  if (query.modulo) p.modulo = query.modulo;
+  if (query.modo) p.modo = query.modo;
+  if (query.conta_id) p.conta_id = query.conta_id;
+  if (query.preview === 'true') p.preview = true;
+  if (query.review === 'true') p.review = true;
+  return p;
+}
