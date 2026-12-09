@@ -1,7 +1,7 @@
 // TNAVa — navegação por módulos: filtro por permissão, módulo do endereço, menu do módulo e módulo ativo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modulosVisiveis, moduloDoCaminho, gruposDoModulo, moduloAtivo, destinoDoModuloUnico } from '../src/nucleo/modulos-navegacao.ts';
+import { modulosVisiveis, moduloDoCaminho, gruposDoModulo, moduloAtivo, destinoDoModuloUnico, menuDoModulo } from '../src/nucleo/modulos-navegacao.ts';
 import '../src/nucleo/registro.ts';
 import { MODULOS } from '../src/modulos/index.js';
 import { definirModulo } from '../src/nucleo/definir.ts';
@@ -68,4 +68,20 @@ test('entrada direta: só com um módulo visível, na primeira tela dele; senão
   assert.equal(destinoDoModuloUnico([], grupos, modulos), null);
   // um módulo visível mas sem telas no menu: sem destino
   assert.equal(destinoDoModuloUnico(modulosVisiveis(u, modulos, pode(['funcoes'])), grupos, modulos), null);
+});
+
+test('menu dentro do módulo: só as telas dele, mais «Geral» com o que não pertence a nenhum módulo (sem o início e sem repetir)', () => {
+  const grupos = [
+    { rotulo: null, itens: [{ href: '/' }, { href: '/r/clientes' }] },
+    { rotulo: 'B', itens: [{ href: '/r/lojas' }] },
+    { rotulo: 'Sistema', itens: [{ href: '/conta' }, { href: '/relatorios' }] },
+    { rotulo: 'Operação', itens: [{ href: '/conta' }] },
+  ];
+  assert.deepEqual(menuDoModulo(grupos, 'a', modulos), [
+    { rotulo: null, itens: [{ href: '/r/clientes' }] },
+    { rotulo: 'Geral', itens: [{ href: '/conta' }, { href: '/relatorios' }] },
+  ]);
+  assert.deepEqual(menuDoModulo(grupos, 'b', modulos).map((g) => g.rotulo), ['B', 'Geral']);
+  // sem telas gerais, não há grupo «Geral»
+  assert.deepEqual(menuDoModulo([{ rotulo: 'B', itens: [{ href: '/r/lojas' }] }], 'b', modulos), [{ rotulo: 'B', itens: [{ href: '/r/lojas' }] }]);
 });

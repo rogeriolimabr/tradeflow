@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut } from 'lucide-react';
+import { LayoutGrid, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { icone } from '@/components/recurso/icones';
 import { useSessao } from '@/components/app/sessao';
 import { useNavegacao } from '@/components/app/use-navegacao';
+import { useModulos } from '@/components/app/use-modulos';
 import { rotuloPapel } from '@/nucleo/registro';
 import { cn } from '@/lib/utils';
 
@@ -16,7 +17,9 @@ const SUBTITULO = { campo: 'Trabalho de campo', equipa: 'Acompanhamento da equip
 export function MenuLateral({ aoNavegar }) {
   const caminho = usePathname();
   const { usuario, sair } = useSessao();
-  const { perfil, grupos } = useNavegacao();
+  const { perfil, grupos: todos } = useNavegacao();
+  const { visiveis, ativo, menuAtivo } = useModulos();
+  const grupos = menuAtivo ?? todos;
   const ativo = (href) => (href === '/' ? caminho === '/' : caminho === href || caminho.startsWith(`${href}/`));
 
   return (
@@ -26,9 +29,16 @@ export function MenuLateral({ aoNavegar }) {
         <span className="bg-primary text-primary-foreground grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold" aria-hidden="true">TF</span>
         <div className="min-w-0 leading-tight">
           <p className="font-semibold">TradeFlow</p>
-          <p className="text-muted-foreground truncate text-xs">{SUBTITULO[perfil]}</p>
+          <p className="text-muted-foreground truncate text-xs">{ativo ? ativo.rotulo : SUBTITULO[perfil]}</p>
         </div>
       </div>
+      {visiveis.length > 1 && (
+        <div className="border-b border-dashed p-3">
+          <Link href="/" onClick={aoNavegar} className="hover:bg-accent focus-visible:ring-ring flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:outline-none">
+            <LayoutGrid className="text-muted-foreground size-4" aria-hidden="true" />Módulos
+          </Link>
+        </div>
+      )}
       <nav className="flex-1 overflow-y-auto p-3" aria-label="Navegação principal">
         {grupos.map((g) => (
           <div key={g.rotulo ?? 'inicio'} className="mb-4">

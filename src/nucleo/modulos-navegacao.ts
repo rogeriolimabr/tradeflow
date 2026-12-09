@@ -62,3 +62,15 @@ export function destinoDoModuloUnico<I extends ItemMenu>(visiveis: readonly Cart
   if (visiveis.length !== 1) return null;
   return gruposDoModulo(grupos, visiveis[0]!.nome, modulos)[0]?.itens[0]?.href ?? null;
 }
+
+/**
+ * Menu de quem está dentro de um módulo: as telas do módulo e, num grupo «Geral», as telas que não pertencem a nenhum
+ * módulo (conta, histórico, relatórios…), para nada ficar inacessível. O início (`/`) sai: volta-se pelo botão «Módulos».
+ */
+export function menuDoModulo<I extends ItemMenu>(grupos: readonly GrupoMenu<I>[], nomeModulo: string, modulos: readonly ModuloMinimo[]): GrupoMenu<I>[] {
+  const vistos = new Set<string>();
+  const gerais = grupos
+    .flatMap((g) => g.itens)
+    .filter((i) => i.href !== '/' && moduloDoCaminho(i.href, modulos) === null && !vistos.has(i.href) && vistos.add(i.href));
+  return [...gruposDoModulo(grupos, nomeModulo, modulos), ...(gerais.length ? [{ rotulo: 'Geral', itens: gerais }] : [])];
+}
