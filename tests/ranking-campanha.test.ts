@@ -39,3 +39,14 @@ test('trava: só campanhas MAIS_ATIVO, da própria empresa e para quem pode ler'
     assert.deepEqual(t.ler(t.promotor1), []); // promotor lê campanhas; sem atividade, ranking vazio
   } finally { t.fechar(); }
 });
+
+test('T40k: serviço organizacao.ranking devolve as linhas e traduz erros em HTTP', () => {
+  const t = cenario();
+  try {
+    t.ficha(t.ativo.id, '2026-12-02');
+    const org = t.organizacao;
+    assert.equal(org.ranking(t.gestor1, { campanha_id: t.camp.id }).linhas[0]?.user_id, t.ativo.id);
+    assert.throws(() => org.ranking(t.gestor1, {}), (e: Error & { status?: number }) => e.status === 422);
+    assert.throws(() => org.ranking(t.gestor1, { campanha_id: 'x' }), (e: Error & { status?: number }) => e.status === 404);
+  } finally { t.fechar(); }
+});
