@@ -121,10 +121,16 @@ test('trava: check-in fora da janela só com autorização aprovada; ação que 
   const { t, acao, ana, promotor } = cenario();
   try {
     t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { checkin_inicio: '00:00', checkin_fim: '00:01' });
-    const hoje = new Date(Date.now() + 3600000).toISOString().slice(0, 10);
     if (new Date(Date.now() + 3600000).toISOString().slice(11, 16) > '00:16') {
       assert.ok(erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id })).detalhes?.erros?.acao_id);
-      const a = t.registros.criar(promotor, 'autorizacoes_checkin', { acao_id: acao.id, data: hoje, tipo: 'CHECKIN_FORA_HORARIO', motivo: 'Trânsito' });
+      // a recusa já deixou um pedido pendente automático (e uma 2.ª tentativa não cria outro)
+      const auto = t.registros.filtrar(t.gestor1, 'autorizacoes_checkin', { acao_id: String(acao.id) });
+      assert.equal(auto.length, 1);
+      assert.equal(auto[0]?.status, 'PENDENTE');
+      erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id }));
+      assert.equal(t.registros.filtrar(t.gestor1, 'autorizacoes_checkin', { acao_id: String(acao.id) }).length, 1);
+      const a = auto[0];
+      assert.ok(a);
       assert.ok(erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id })).status >= 400);
       t.registros.executarAcao(t.gestor1, 'autorizacoes_checkin', String(a.id), 'aprovar');
       assert.equal(t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id }).colaborador_id, ana.id);

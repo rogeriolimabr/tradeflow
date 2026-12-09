@@ -103,7 +103,20 @@ export const presencasAcao = definirRecurso({
       const autorizado = servicos.store.todos('autorizacoes_checkin').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.status === 'APROVADO'
         && r.tipo === 'CHECKIN_FORA_HORARIO' && r.acao_id === final.acao_id && r.colaborador_id === final.colaborador_id && r.data === hoje);
       const ava = avaliarCheckin({ janela: janelaDoDia(acao, hoje), hora, permitirForaHorario: acao.permitir_fora_horario === true || acao.permitir_fora_horario === 1, autorizado });
-      if (!ava.ok) { erros.acao_id = ava.erro; return; }
+      if (!ava.ok) {
+        // Pedido automático à supervisão (uma vez por pessoa, ação e dia): o check-in recusado deixa o pedido pendente.
+        const pendente = servicos.store.todos('autorizacoes_checkin').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.status === 'PENDENTE'
+          && r.tipo === 'CHECKIN_FORA_HORARIO' && r.acao_id === final.acao_id && r.colaborador_id === final.colaborador_id && r.data === hoje);
+        let aviso = '';
+        if (!pendente) {
+          try {
+            servicos.registros.criar(usuario, 'autorizacoes_checkin', { acao_id: final.acao_id, data: hoje, tipo: 'CHECKIN_FORA_HORARIO', hora_tentativa: hora, motivo: 'Pedido automático: check-in recusado fora do horário.' },
+              { porServico: true, definir: { colaborador_id: final.colaborador_id } });
+            aviso = ' Foi enviado um pedido de autorização à supervisão.';
+          } catch { /* o pedido é auxiliar: a recusa do check-in mantém-se */ }
+        } else aviso = ' Já há um pedido de autorização pendente.';
+        erros.acao_id = ava.erro + aviso; return;
+      }
       for (const k of SO_SERVIDOR) fixar(k, null);
       fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? ''));
       fixar('data', hoje); fixar('status', 'CHECKIN'); fixar('checkin_em', new Date().toISOString());
