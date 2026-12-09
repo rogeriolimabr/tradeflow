@@ -9,7 +9,7 @@ const TIPOS = [op('ENTREGA_PROMOTORA', 'Entrega à promotora', 'azul'), op('ENTR
   op('TRANSFERENCIA', 'Transferência', 'amarelo'), op('ANULACAO', 'Anulação', 'vermelho'), op('PERDA', 'Perda', 'cinza'), op('AJUSTE_CONTAGEM', 'Ajuste de contagem', 'roxo')];
 // Só o servidor mexe nestes campos.
 const SO_SERVIDOR = ['numero_registro', 'sequencia', 'acao_nome', 'promotora_nome', 'saldo_delta', 'saldo_apos', 'autor_id', 'autor_nome', 'entregue_por_id', 'entregue_por_nome',
-  'autorizado_por_id', 'autorizado_por_nome', 'anula_registro', 'data', 'hora'];
+  'autorizado_por_id', 'autorizado_por_nome', 'anula_registro', 'transferencia_id', 'transferencia_par_id', 'destino_promotora_nome', 'data', 'hora'];
 const SO_SUPERVISAO = ['ENTREGA_PROMOTORA', 'ANULACAO', 'TRANSFERENCIA'];
 // tipo-unknown: valor lido da base, normalizado aqui
 const norm = (s: unknown): string => String(s ?? '').trim().toLowerCase();
@@ -49,8 +49,10 @@ export const movimentosCupao = definirRecurso({
     { nome: 'entregue_por_id', rotulo: 'Entregue por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'entregue_por_nome', rotulo: 'Entregue por', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'motivo', rotulo: 'Motivo', tipo: 'texto', max: 1000 },
-    { nome: 'transferencia_id', rotulo: 'Transferência', tipo: 'texto', max: 64 },
-    { nome: 'transferencia_par_id', rotulo: 'Movimento par', tipo: 'texto', max: 64 },
+    { nome: 'destino_promotora_id', rotulo: 'Promotora de destino', tipo: 'ref', ref: 'colaboradores' },
+    { nome: 'destino_promotora_nome', rotulo: 'Nome do destino', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'transferencia_id', rotulo: 'Transferência', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'transferencia_par_id', rotulo: 'Movimento par', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'autorizado_por_id', rotulo: 'Autorizado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'autorizado_por_nome', rotulo: 'Autorizado por', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'anula_registro', rotulo: 'Registo anulado', tipo: 'texto', max: 40, somenteLeitura: true },
@@ -66,13 +68,15 @@ export const movimentosCupao = definirRecurso({
   regras: {
     antesDeGravar(ctx) {
       const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
+      if (!vazio(ctx.definir?.transferencia_par_id)) return; // par do destino criado pelo servidor em aoCriar: todos os campos vêm de `definir`
       if (atual) { erros.tipo = 'Um movimento de cupões não se altera: acrescenta-se outro (anulação, devolução, ajuste).'; return; }
       const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
       for (const k of SO_SERVIDOR) fixar(k, null);
       const tipo = String(final.tipo ?? '');
       const equipa = veEquipa(pode);
       if (SO_SUPERVISAO.includes(tipo) && !equipa) { erros.tipo = 'Este movimento só o supervisor ou a coordenação podem registar.'; return; }
-      if (tipo === 'TRANSFERENCIA') { erros.tipo = 'Este tipo de movimento ainda não está disponível.'; return; }
+      const destinoId = String(final.destino_promotora_id ?? '');
+      if (tipo !== 'TRANSFERENCIA') fixar('destino_promotora_id', null);
       let acao;
       try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
       const todos = servicos.store.todos('movimentos_cupao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id);
@@ -158,6 +162,18 @@ export const movimentosCupao = definirRecurso({
         quantidade = 0; delta = 0;
         fixar('serie_inicial', String(ativo.si)); fixar('serie_final', String(ativo.sf));
         if (vazio(final.talao_nota)) fixar('talao_nota', `talão físico a ${proximoTalao} em ${dataDeLuanda()}`);
+      } else if (tipo === 'TRANSFERENCIA') {
+        // Par de movimentos (origem −q, destino +q) com o mesmo transferencia_id; o par do destino cria-se em aoCriar. Só a supervisão (travado acima).
+        if (destinoId === '') { erros.destino_promotora_id = 'Origem e destino são obrigatórios.'; return; }
+        if (destinoId === pid) { erros.destino_promotora_id = 'Origem e destino não podem ser iguais.'; return; }
+        let destino;
+        try { destino = servicos.registros.obterNoEscopo(usuario, 'colaboradores', destinoId); } catch { erros.destino_promotora_id = 'Pessoa de destino inexistente.'; return; }
+        if (quantidade <= 0) { erros.quantidade = 'Quantidade inválida.'; return; }
+        if (saldoAntes < quantidade) { erros.quantidade = `SALDO_INSUFICIENTE: a promotora de origem não tem saldo suficiente (saldo: ${saldoAntes}).`; return; }
+        delta = -quantidade;
+        fixar('destino_promotora_nome', String(destino.nome ?? '')); fixar('transferencia_id', globalThis.crypto.randomUUID());
+        fixar('autorizado_por_id', usuario.id); fixar('autorizado_por_nome', usuario.nome);
+        if (vazio(final.motivo)) fixar('motivo', 'Transferência autorizada');
       } else if (tipo === 'ANULACAO') {
         delta = -(origem?.saldo_delta ?? 0);
       }
@@ -176,6 +192,19 @@ export const movimentosCupao = definirRecurso({
       fixar('autor_id', usuario.id); fixar('autor_nome', usuario.nome);
       if (tipo === 'ANULACAO') { fixar('autorizado_por_id', usuario.id); fixar('autorizado_por_nome', usuario.nome); }
       fixar('data', dataDeLuanda()); fixar('hora', new Date(Date.now() + 3600000).toISOString().slice(11, 16));
+    },
+    aoCriar({ registro, usuario, servicos }) {
+      if (registro.tipo !== 'TRANSFERENCIA' || !vazio(registro.transferencia_par_id)) return; // o par do destino já traz o par: não repete
+      const destinoId = String(registro.destino_promotora_id ?? '');
+      const saldoDestino = saldoPromotora(servicos.store.todos('movimentos_cupao').filter((r) => !r.arquivado && r.empresa_id === registro.empresa_id && r.acao_id === registro.acao_id)
+        .map((r) => ({ id: String(r.id), tipo: String(r.tipo), loja: '', promotora_id: String(r.promotora_id ?? ''), saldo_delta: Number(r.saldo_delta) || 0 })), [destinoId]);
+      const quantidade = Number(registro.quantidade) || 0; const sequencia = Number(registro.sequencia) + 1;
+      const par = servicos.registros.criar(usuario, 'movimentos_cupao', { acao_id: registro.acao_id, tipo: 'TRANSFERENCIA' }, { porServico: true, definir: {
+        sequencia, numero_registro: `CUP-${String(registro.numero_registro).split('-')[1]}-${String(sequencia).padStart(4, '0')}`, acao_nome: registro.acao_nome, loja_nome: registro.loja_nome,
+        promotora_id: destinoId, promotora_nome: registro.destino_promotora_nome, quantidade, saldo_delta: quantidade, saldo_apos: Math.round((saldoDestino + quantidade) * 100) / 100,
+        motivo: registro.motivo, transferencia_id: registro.transferencia_id, transferencia_par_id: registro.id, autor_id: registro.autor_id, autor_nome: registro.autor_nome,
+        autorizado_por_id: registro.autorizado_por_id, autorizado_por_nome: registro.autorizado_por_nome, data: registro.data, hora: registro.hora } });
+      registro.transferencia_par_id = par.id as string;
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um movimento de cupões não se arquiva: anula-se com outro movimento.'); },
   },

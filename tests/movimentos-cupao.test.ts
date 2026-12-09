@@ -101,12 +101,12 @@ test('anulação: só supervisão, motivo, não anula anulação nem duas vezes;
   assert.equal(t.registros.obter(t.gestor1, 'movimentos_cupao', String(e.id)).id, e.id); // o original continua
 });
 
-test('razão imutável: não se edita nem se arquiva; transferência ainda recusada', () => {
+test('razão imutável: não se edita nem se arquiva; a promotora não regista transferência', () => {
   const { t, acao, ana, entrega } = cenario();
   const e = entrega(10);
   assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'movimentos_cupao', String(e.id), { quantidade: 99 })));
   assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'movimentos_cupao', String(e.id))));
-  for (const tipo of ['TRANSFERENCIA']) assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo, promotora_id: ana.id, quantidade: 1 })).detalhes?.erros?.tipo);
+  assert.ok(erroDe(() => t.registros.criar({ ...t.promotor1, colaborador_id: String(ana.id) }, 'movimentos_cupao', { acao_id: acao.id, tipo: 'TRANSFERENCIA', quantidade: 1 })).detalhes?.erros?.tipo);
 });
 
 test('o número de registo não repete entre ações da mesma empresa', () => {
@@ -120,6 +120,7 @@ test('o número de registo não repete entre ações da mesma empresa', () => {
 
 test('ajuste de contagem: âncora do talão no bloco ativo, acima do último usado, sem mexer no saldo', () => {
   const { t, acao, ana, promotor, entrega, venda } = cenario();
+  // tipo-unknown: campos livres de teste
   const ajuste = (extra: Record<string, unknown>, quem = t.gestor1) => t.registros.criar(quem, 'movimentos_cupao', { acao_id: acao.id, tipo: 'AJUSTE_CONTAGEM', promotora_id: ana.id, loja_nome: 'Kero Kilamba', ...extra });
   assert.ok(erroDe(() => ajuste({ talao_ultimo_usado: 50009 })).detalhes?.erros?.loja_nome); // sem bloco
   entrega(100);
@@ -136,4 +137,26 @@ test('ajuste de contagem: âncora do talão no bloco ativo, acima do último usa
   assert.ok(erroDe(() => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', loja_nome: 'Kero Kilamba', venda_id: v.id, cupao_numero: '50010', quantidade: 1 })).detalhes?.erros?.cupao_numero);
   const ok = t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', loja_nome: 'Kero Kilamba', venda_id: v.id, cupao_numero: '50020', quantidade: 1 });
   assert.equal(ok.saldo_apos, 99);
+});
+
+test('transferência: só supervisão, origem≠destino, saldo; cria o par (−q na origem, +q no destino) com o mesmo id', () => {
+  const { t, acao, ana, promotor, entrega } = cenario();
+  const rui = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rui', funcao: 'PROMOTOR' });
+  entrega(10);
+  // tipo-unknown: campos livres de teste
+  const transf = (extra: Record<string, unknown>, quem = t.gestor1) => t.registros.criar(quem, 'movimentos_cupao', { acao_id: acao.id, tipo: 'TRANSFERENCIA', promotora_id: ana.id, destino_promotora_id: rui.id, loja_nome: 'Kero Kilamba', quantidade: 4, ...extra });
+  assert.ok(erroDe(() => transf({}, promotor)).detalhes?.erros?.tipo);
+  assert.ok(erroDe(() => transf({ destino_promotora_id: ana.id })).detalhes?.erros?.destino_promotora_id);
+  assert.ok(erroDe(() => transf({ destino_promotora_id: null })).detalhes?.erros?.destino_promotora_id);
+  assert.ok(erroDe(() => transf({ quantidade: 0 })).detalhes?.erros?.quantidade);
+  assert.ok(erroDe(() => transf({ quantidade: 11 })).detalhes?.erros?.quantidade); // sem saldo
+  const o = transf({ transferencia_par_id: 'x', saldo_delta: 99 });
+  assert.equal(o.saldo_delta, -4); assert.equal(o.saldo_apos, 6); assert.equal(o.motivo, 'Transferência autorizada'); assert.equal(o.autorizado_por_nome, 'Gestor 1');
+  // tipo-unknown: resposta genérica da listagem
+  const lista = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
+  const par = lista.find((r) => r.id === o.transferencia_par_id);
+  assert.ok(par); assert.equal(par.promotora_id, rui.id); assert.equal(par.saldo_delta, 4); assert.equal(par.saldo_apos, 4); assert.equal(par.transferencia_id, o.transferencia_id); assert.equal(par.transferencia_par_id, o.id);
+  // o saldo do destino já permite devolver/perder
+  const perda = t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'PERDA', promotora_id: rui.id, loja_nome: 'Kero Kilamba', quantidade: 4, motivo: 'danificado' });
+  assert.equal(perda.saldo_apos, 0);
 });
