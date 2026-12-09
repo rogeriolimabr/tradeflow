@@ -55,3 +55,23 @@ test('auditoria (T53q): a atribuição e a troca de carteira ficam registadas co
     assert.equal(depois.filter((e) => e.alteracoes && typeof e.alteracoes === 'object' && 'vendedor_id' in e.alteracoes).length, 2);
   } finally { t.fechar(); }
 });
+
+test('supervisor da carteira (T53r): chefia ativa da empresa; trocar só a administração', () => {
+  const t = ambiente();
+  try {
+    const agora = new Date().toISOString();
+    const base = { empresa_id: t.emp1.id, criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 };
+    const sup = t.store.inserir('colaboradores', { ...base, nome: 'Supervisor Ativo', funcao: 'SUPERVISOR', status: 'ATIVO' });
+    const sup2 = t.store.inserir('colaboradores', { ...base, nome: 'Supervisor Dois', funcao: 'SUPERVISOR', status: 'ATIVO' });
+    const vend = t.store.inserir('colaboradores', { ...base, nome: 'Vendedor R', funcao: 'VENDEDOR', status: 'ATIVO' });
+    const inativo = t.store.inserir('colaboradores', { ...base, nome: 'Supervisor Inativo', funcao: 'SUPERVISOR', status: 'INATIVO' });
+    const cli = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão R', telefone: '923000012', empresa_id: t.emp1.id });
+    // vendedor não é chefia; inativo e inexistente recusados
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { supervisor_id: vend.id })).status >= 400);
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { supervisor_id: inativo.id })).status >= 400);
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { supervisor_id: 'nao-existe' })).status >= 400);
+    assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { supervisor_id: sup.id }).supervisor_id, sup.id);
+    assert.equal(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { supervisor_id: sup2.id })).status, 403);
+    assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { supervisor_id: sup2.id }).supervisor_id, sup2.id);
+  } finally { t.fechar(); }
+});
