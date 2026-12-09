@@ -21,6 +21,7 @@ const texto = (v: string | number | boolean | null | undefined) => (v == null ? 
 /** Data (AAAA-MM-DD) dentro do período, inclusive nos dois extremos. */
 export function dentroDoPeriodo(data: string | number | boolean | null | undefined, c: CampanhaRecolha): boolean {
   const d = texto(data).slice(0, 10);
+  // nosemgrep: regex_dos — regex fixa de tamanho constante (AAAA-MM-DD)
   return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= c.data_inicio && d <= c.data_fim;
 }
 
