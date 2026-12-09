@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,6 +13,8 @@ import { useSessao } from '@/components/app/sessao';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { CATALOGO_PERMISSOES, RECURSOS } from '@/nucleo/registro';
+import { MODULOS } from '@/modulos/index.js';
+import { estadoDaSecao, marcarSecao, secoesPorModulo } from '@/nucleo/permissoes-modulos';
 import { pode } from '@/nucleo/permissoes';
 import { alternarPermissao, CAPACIDADE_GERIR_FUNCOES } from '@/nucleo/rbac';
 import { lerPermissoes } from '@/modulos/acesso/regras';
@@ -48,7 +50,9 @@ export function PaginaFuncoes() {
   if (erro) return <ErroCarga erro={erro} aoTentar={recarregar} />;
 
   const alterado = atual ? JSON.stringify(mapa) !== JSON.stringify(lerPermissoes(atual.permissoes)) : false;
-  const catalogo = Object.entries(CATALOGO_PERMISSOES).sort(([a], [b]) => rotuloDe(a).localeCompare(rotuloDe(b), 'pt'));
+  // Só se concede o que se tem: o servidor recusa o resto.
+  const concede = (a: string, c: string): boolean => pode(usuario, a, c);
+  const secoes = secoesPorModulo(MODULOS, CATALOGO_PERMISSOES).map((sec) => ({ ...sec, chaves: [...sec.chaves].sort((a, b) => rotuloDe(a).localeCompare(rotuloDe(b), 'pt')) }));
 
   async function gravar() {
     if (!atual) return;
@@ -79,26 +83,44 @@ export function PaginaFuncoes() {
             <Card className="gap-4">
               <CardHeader className=""><CardTitle className="">{String(atual.nome)}</CardTitle></CardHeader>
               <CardContent className="flex flex-col gap-4">
-                <ul className="flex flex-col divide-y">
-                  {catalogo.map(([chave, acoes]) => (
-                    <li key={chave} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
-                      <span className="text-sm font-medium">{rotuloDe(chave)}</span>
-                      <span className="flex flex-wrap gap-4">
-                        {acoes.map((a) => {
-                          const ligada = (mapa[chave] ?? []).includes(a);
-                          // Só se concede o que se tem: o servidor recusa o resto.
-                          const livre = ligada || pode(usuario, a, chave);
-                          const id = `perm-${chave}-${a}`;
-                          return (
-                            <label key={a} htmlFor={id} className="flex min-h-8 items-center gap-2 text-sm">
-                              <Checkbox className="" id={id} checked={ligada} disabled={!livre} onCheckedChange={(v: boolean | 'indeterminate') => setMapa((m) => alternarPermissao(m, chave, a, v === true))} />{a}
-                            </label>
-                          );
-                        })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex flex-col gap-2">
+                  {secoes.map((sec) => {
+                    const estado = estadoDaSecao(mapa, sec.chaves, CATALOGO_PERMISSOES, concede);
+                    const idSec = `perm-modulo-${sec.modulo}`;
+                    return (
+                      <details key={sec.modulo} className="rounded-md border" open={estado !== 'nenhuma'}>
+                        <summary className="flex min-h-10 cursor-pointer items-center gap-3 px-3 text-sm font-semibold">
+                          <Checkbox
+                            className="" id={idSec} aria-label={`Marcar tudo de ${sec.rotulo}`}
+                            checked={estado === 'todas' ? true : estado === 'algumas' ? 'indeterminate' : false}
+                            onClick={(e: MouseEvent) => e.stopPropagation()}
+                            onCheckedChange={() => setMapa((m) => marcarSecao(m, sec.chaves, CATALOGO_PERMISSOES, estado !== 'todas', concede))}
+                          />
+                          {sec.rotulo}
+                        </summary>
+                        <ul className="flex flex-col divide-y border-t px-3">
+                          {sec.chaves.map((chave) => (
+                            <li key={chave} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between">
+                              <span className="text-sm font-medium">{rotuloDe(chave)}</span>
+                              <span className="flex flex-wrap gap-4">
+                                {(CATALOGO_PERMISSOES[chave] ?? []).map((a) => {
+                                  const ligada = (mapa[chave] ?? []).includes(a);
+                                  const livre = ligada || concede(a, chave);
+                                  const id = `perm-${chave}-${a}`;
+                                  return (
+                                    <label key={a} htmlFor={id} className="flex min-h-8 items-center gap-2 text-sm">
+                                      <Checkbox className="" id={id} checked={ligada} disabled={!livre} onCheckedChange={(v: boolean | 'indeterminate') => setMapa((m) => alternarPermissao(m, chave, a, v === true))} />{a}
+                                    </label>
+                                  );
+                                })}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    );
+                  })}
+                </div>
                 <div className="flex justify-end">
                   <Button size="default" variant="default" className="" onClick={gravar} disabled={!alterado || gravando}>{gravando ? 'A gravar…' : 'Gravar'}</Button>
                 </div>
