@@ -154,8 +154,14 @@ test('transferência: só supervisão, origem≠destino, saldo; cria o par (−q
   assert.equal(o.saldo_delta, -4); assert.equal(o.saldo_apos, 6); assert.equal(o.motivo, 'Transferência autorizada'); assert.equal(o.autorizado_por_nome, 'Gestor 1');
   // tipo-unknown: resposta genérica da listagem
   const lista = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
-  const par = lista.find((r) => r.id === o.transferencia_par_id);
+  const par = lista.find((r) => r.transferencia_id === o.transferencia_id && r.id !== o.id);
   assert.ok(par); assert.equal(par.promotora_id, rui.id); assert.equal(par.saldo_delta, 4); assert.equal(par.saldo_apos, 4); assert.equal(par.transferencia_id, o.transferencia_id); assert.equal(par.transferencia_par_id, o.id);
+  // simulação não grava o par; anular uma metade é recusado
+  const antes = lista.length;
+  t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'TRANSFERENCIA', promotora_id: ana.id, destino_promotora_id: rui.id, loja_nome: 'Kero Kilamba', quantidade: 1 }, { simular: true });
+  // tipo-unknown: resposta genérica da listagem
+  assert.equal((t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: unknown[] }).itens.length, antes);
+  assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ANULACAO', anula_movimento_id: o.id, motivo: 'engano' })).detalhes?.erros?.anula_movimento_id);
   // o saldo do destino já permite devolver/perder
   const perda = t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'PERDA', promotora_id: rui.id, loja_nome: 'Kero Kilamba', quantidade: 4, motivo: 'danificado' });
   assert.equal(perda.saldo_apos, 0);

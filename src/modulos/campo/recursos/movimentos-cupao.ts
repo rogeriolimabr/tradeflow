@@ -68,7 +68,7 @@ export const movimentosCupao = definirRecurso({
   regras: {
     antesDeGravar(ctx) {
       const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
-      if (!vazio(ctx.definir?.transferencia_par_id)) return; // par do destino criado pelo servidor em aoCriar: todos os campos vêm de `definir`
+      if (!vazio(ctx.definir?.transferencia_par_id)) return; // par do destino criado pelo servidor em depois: todos os campos vêm de `definir`
       if (atual) { erros.tipo = 'Um movimento de cupões não se altera: acrescenta-se outro (anulação, devolução, ajuste).'; return; }
       const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
       for (const k of SO_SERVIDOR) fixar(k, null);
@@ -90,6 +90,7 @@ export const movimentosCupao = definirRecurso({
         if (vazio(final.anula_movimento_id)) { erros.anula_movimento_id = 'Indique o movimento a anular.'; return; }
         const alvo = todos.find((r) => r.id === final.anula_movimento_id);
         if (!alvo) { erros.anula_movimento_id = 'Movimento não encontrado nesta ação.'; return; }
+        if (alvo.tipo === 'TRANSFERENCIA') { erros.anula_movimento_id = 'Uma transferência não se anula por metades: registe uma transferência em sentido contrário.'; return; }
         if (alvo.tipo === 'ANULACAO') { erros.anula_movimento_id = 'Não é possível anular uma anulação.'; return; }
         if (lidos.some((m) => m.tipo === 'ANULACAO' && m.anula_movimento_id === alvo.id)) { erros.anula_movimento_id = 'Este movimento já foi anulado.'; return; }
         if (vazio(final.motivo)) { erros.motivo = 'Motivo da anulação é obrigatório.'; return; }
@@ -193,7 +194,9 @@ export const movimentosCupao = definirRecurso({
       if (tipo === 'ANULACAO') { fixar('autorizado_por_id', usuario.id); fixar('autorizado_por_nome', usuario.nome); }
       fixar('data', dataDeLuanda()); fixar('hora', new Date(Date.now() + 3600000).toISOString().slice(11, 16));
     },
-    aoCriar({ registro, usuario, servicos }) {
+    // Depois de gravar a origem, dentro da mesma transação (e nunca numa simulação): se algo falhar, nada fica gravado.
+    depois({ acao, registro, usuario, servicos }) {
+      if (acao !== 'criar') return;
       if (registro.tipo !== 'TRANSFERENCIA' || !vazio(registro.transferencia_par_id)) return; // o par do destino já traz o par: não repete
       const destinoId = String(registro.destino_promotora_id ?? '');
       const saldoDestino = saldoPromotora(servicos.store.todos('movimentos_cupao').filter((r) => !r.arquivado && r.empresa_id === registro.empresa_id && r.acao_id === registro.acao_id)
@@ -204,7 +207,7 @@ export const movimentosCupao = definirRecurso({
         promotora_id: destinoId, promotora_nome: registro.destino_promotora_nome, quantidade, saldo_delta: quantidade, saldo_apos: Math.round((saldoDestino + quantidade) * 100) / 100,
         motivo: registro.motivo, transferencia_id: registro.transferencia_id, transferencia_par_id: registro.id, autor_id: registro.autor_id, autor_nome: registro.autor_nome,
         autorizado_por_id: registro.autorizado_por_id, autorizado_por_nome: registro.autorizado_por_nome, data: registro.data, hora: registro.hora } });
-      registro.transferencia_par_id = par.id as string;
+      void par;
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um movimento de cupões não se arquiva: anula-se com outro movimento.'); },
   },
