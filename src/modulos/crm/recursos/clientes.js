@@ -1,6 +1,6 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { vazio, chaveBusca } from '../../../nucleo/texto.ts';
-import { FUNCOES_CAMPO } from '../../organizacao/opcoes.js';
+import { FUNCOES_CAMPO, FUNCOES_CHEFIA } from '../../organizacao/opcoes.js';
 import { TIPO_CLIENTE, STATUS_CLIENTE, ORIGEM } from '../opcoes.js';
 import { temIdentificador, procurarCliente } from '../regras.js';
 import { exigirFuncaoEquipa } from '../../organizacao/regras.ts';
@@ -25,6 +25,7 @@ export const crmClientes = definirRecurso({
     { nome: 'email', rotulo: 'E-mail', tipo: 'email' },
     { nome: 'instagram', rotulo: 'Instagram', tipo: 'texto', max: 60 },
     { nome: 'vendedor_id', rotulo: 'Vendedor', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: ['VENDEDOR', ...FUNCOES_CAMPO, 'SUPERVISOR'] }, filtro: true },
+    { nome: 'supervisor_id', rotulo: 'Supervisor da carteira', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: FUNCOES_CHEFIA }, filtro: true },
     { nome: 'loja_id', rotulo: 'É a loja (PDV)', tipo: 'ref', ref: 'lojas', ajuda: 'Se o cliente é um PDV do TradeFlow, ligue-o à loja em vez de duplicar.' },
     { nome: 'provincia', rotulo: 'Província', tipo: 'texto', max: 40, secao: 'Morada' },
     { nome: 'municipio', rotulo: 'Município', tipo: 'texto', max: 60, lista: true, filtro: false, busca: true, secao: 'Morada' },
@@ -67,6 +68,14 @@ export const crmClientes = definirRecurso({
         if (!resp || (empresaCli && resp.empresa_id !== empresaCli)) erros.vendedor_id = 'Responsável inexistente ou de outra empresa.';
         else if (resp.status !== 'ATIVO') erros.vendedor_id = 'Responsável com acesso não ativo.';
         else if (atual && !vazio(atual.vendedor_id) && !ehAdmin(usuario)) throw Object.assign(new Error('Só a administração atribui a carteira a outro responsável.'), { status: 403 });
+      }
+      // T53r: o supervisor da carteira é chefia ativa da mesma empresa; trocá-lo só pela administração.
+      if (!vazio(final.supervisor_id) && final.supervisor_id !== (atual?.supervisor_id ?? null)) {
+        const sup = servicos.store.obter('colaboradores', String(final.supervisor_id));
+        const empresaCli = atual?.empresa_id ?? entrada?.empresa_id;
+        if (!sup || (empresaCli && sup.empresa_id !== empresaCli)) erros.supervisor_id = 'Supervisor inexistente ou de outra empresa.';
+        else if (sup.status !== 'ATIVO' || !FUNCOES_CHEFIA.includes(sup.funcao)) erros.supervisor_id = 'O supervisor tem de ser chefia com acesso ativo.';
+        else if (atual && !vazio(atual.supervisor_id) && !ehAdmin(usuario)) throw Object.assign(new Error('Só a administração troca o supervisor da carteira.'), { status: 403 });
       }
       if (!['telefone', 'nif'].some((k) => !vazio(final[k])) || erros.telefone || erros.nif) return;
       const empresa = atual?.empresa_id ?? entrada?.empresa_id;
