@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 const TRANCADOS = {
-  'docs/REGRAS-PERMANENTES.md': '6bb45ce948a08ad6d81a4329e6ac955cceab6342fe3de425aec4edaa2237f151',
+  'docs/REGRAS-PERMANENTES.md': '12741f9fb361473d83304346cfa20f0e43f781b195a6795f89e65d068d767d29', // P8 acrescentada com autorização do dono em 08/12/2026 (docs/AUTORIZACOES.md)
   'scripts/regras.js': '6c00acb5ed355069896425d5bd6bcf4ef401caca011536388196cd3b363e9dfb', // atualizado com autorização do dono em 07/12/2026 (docs/AUTORIZACOES.md)
 };
 

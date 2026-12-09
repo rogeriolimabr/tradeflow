@@ -30,3 +30,11 @@ nem fazem parte da aplicação em produção (pior caso: a verificação demorar
 Alterado: só `.github/workflows/auditoria-diaria.yml`. Os dois ficheiros continuam a ser analisados por todas as outras
 regras do Semgrep; apenas a regra `ajinabraham.njsscan.dos.regex_dos.regex_dos` é ignorada neles. Nenhum ficheiro trancado
 foi alterado e nenhuma impressão SHA-256 mudou.
+
+## 08/12/2026 — Regra P8: achados vão para Issues do GitHub (autorizado por Rogerio Lima, mudança única)
+Pedido do dono: "Controle achados por Issues no Github, defina isso como regra permanente para nada ficar perdido."
+Pergunta: acrescentar a regra P8 ("todo achado vira Issue no GitHub") ao `docs/REGRAS-PERMANENTES.md`? Resposta: **"Sim"**.
+
+Alterado (só acréscimo; nenhuma regra foi removida nem enfraquecida):
+- `docs/REGRAS-PERMANENTES.md`: nova secção P8; P7 passa a proteger também a P8 ("P1–P6 nem P8").
+- `scripts/guardiao-regras.js`: impressão SHA-256 do ficheiro atualizada para a nova versão.

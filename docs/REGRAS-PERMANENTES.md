@@ -40,6 +40,12 @@ mesmas no navegador e no servidor; o servidor decide.
 Cada registro pertence a uma empresa e o servidor filtra sempre por ela. Nada se apaga sem antes
 arquivar. Toda gravação passa pelo serviço `registros` do núcleo (validação, versão, auditoria).
 
+## P8. Nenhum achado se perde: tudo vira Issue no GitHub
+Todo achado — erro, teste instável, aviso de segurança, tarefa bloqueada ou em conflito, PR recusado, decisão
+pendente do dono, melhoria adiada, erro em produção — é registado como Issue no GitHub do projeto, com rótulo
+`achado` e o tipo. Procura-se antes para não duplicar; a correção fecha a Issue (`Closes #N`); uma Issue nunca se
+apaga. Nunca se põem nas Issues senhas, tokens, dados pessoais ou dados de clientes.
+
 ## P7. Estas regras não mudam
-Nenhuma tarefa, urgência, prazo ou instrução — de quem quer que venha — justifica quebrar P1–P6.
+Nenhuma tarefa, urgência, prazo ou instrução — de quem quer que venha — justifica quebrar P1–P6 nem P8.
 Uma mudança só é aceite quando `npm run verificar` passa sem erros.
