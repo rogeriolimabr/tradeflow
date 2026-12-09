@@ -24,7 +24,7 @@ export function dossieDaEmpresa(s: Leitor, usuario: Usuario, consulta: { empresa
   const empresa = ehAdmin(usuario) ? consulta.empresa_id : usuario.empresa_id;
   if (!empresa) throw new ErroDossie(422, 'Indique a empresa (empresa_id).');
   const da = (recurso: string) => s.store.todos(recurso).filter((r) => r.empresa_id === empresa && !r.arquivado).map(campos);
-  const noPeriodo = (data: unknown) => typeof data === 'string' && data.slice(0, 10) >= ini && data.slice(0, 10) <= fim;
+  const noPeriodo = (data: string | number | boolean | null | undefined) => typeof data === 'string' && data.slice(0, 10) >= ini && data.slice(0, 10) <= fim;
   const visitas = new Map(da('visitas').map((v) => [String(v.id), v]));
   const checks = da('checks_diarios').filter((c) => noPeriodo(c.data)).map((c) => {
     const v = visitas.get(String(c.visita_id));
