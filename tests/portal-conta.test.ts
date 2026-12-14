@@ -132,3 +132,21 @@ test('T58f/T58g: portalPedidos e portalEntregas devolvem só os dos clientes da 
     assert.equal(erroDe(() => crm.portalEntregas(cliente)).status, 403);
   } finally { t.fechar(); }
 });
+
+test('T58n: portalLojas devolve só os clientes da conta, sem contactos nem dados internos', () => {
+  const { t, outra, conta, cliente } = preparar();
+  try {
+    t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Meu', codigo: 'S1', telefone: '923000701', nif: '999', email: 'a@b.ao', observacoes: 'interno', municipio: 'Viana', latitude: -8.9, longitude: 13.3, empresa_id: t.emp1.id, conta_contratante_id: conta.id });
+    t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Alheio', telefone: '923000702', empresa_id: t.emp1.id, conta_contratante_id: outra.id });
+    type Linhas = Record<string, unknown>[]; // tipo-unknown: linhas do portal, só lidas nos testes
+    // tipo-unknown: o serviço é lido do ambiente de teste, que não declara tipos
+    const crm = (t as unknown as { crm: { portalLojas: (u: object, p?: object) => { lojas: Linhas } } }).crm;
+    t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { modulos_visiveis: 'lojas' });
+    const l = crm.portalLojas(cliente).lojas;
+    assert.equal(l.length, 1); assert.equal(l[0]?.nome, 'Salão Meu'); assert.equal(l[0]?.cidade, 'Viana'); assert.equal(l[0]?.gps_confirmado, true);
+    for (const k of ['telefone', 'nif', 'email', 'observacoes', 'vendedor_id', 'latitude']) assert.ok(!(k in (l[0] ?? {})), k);
+    assert.equal(crm.portalLojas(t.admin, { preview: true, conta_id: outra.id }).lojas[0]?.nome, 'Salão Alheio');
+    t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { modulos_visiveis: 'stock' });
+    assert.equal(erroDe(() => crm.portalLojas(cliente)).status, 403);
+  } finally { t.fechar(); }
+});

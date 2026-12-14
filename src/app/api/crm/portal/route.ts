@@ -15,5 +15,6 @@ export const GET = rota((ctx) => {
   // T58f/T58g: pedidos e entregas da conta, pelo mesmo caminho.
   if (modulo === 'pedidos') return { ...ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, modulo }), ...ctx.servicos.crm.portalPedidos(ctx.usuario, pedido) };
   if (modulo === 'entregas') return { ...ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, modulo }), ...ctx.servicos.crm.portalEntregas(ctx.usuario, pedido) };
+  if (modulo === 'lojas') return { ...ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, modulo }), ...ctx.servicos.crm.portalLojas(ctx.usuario, pedido) };
   return ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, ...(modulo ? { modulo } : {}) });
 });

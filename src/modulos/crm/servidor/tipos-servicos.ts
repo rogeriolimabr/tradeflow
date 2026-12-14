@@ -7,6 +7,7 @@ export type ServicosCrmPortal = {
   portalConta(usuario: Usuario, pedido?: PedidoPortal & { modulo?: string }): { conta: Record<string, string | boolean | string[] | null | undefined> | null; modulos: string[]; preview: boolean };
   portalPedidos(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; pedidos: Array<Record<string, string | null | undefined>> };
   portalEntregas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; entregas: Array<Record<string, string | null | undefined>> };
+  portalLojas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; lojas: Array<Record<string, string | boolean | null | undefined>> };
   portalVendas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; valores_ocultos: boolean; vendas: Array<Record<string, string | number | null | undefined>> };
   portalMarketing(usuario: Usuario, pedido?: PedidoPortal & PedidoMarketing): { conta_id: string; sub: string; itens: LinhaMarketing[]; totais: Record<string, number>; fuso: string };
 };

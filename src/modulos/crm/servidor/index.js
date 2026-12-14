@@ -111,6 +111,18 @@ export function criarServidorCrm({ store, registros }) {
     return { conta_id: conta.id, entregas };
   }
 
+  /**
+   * Portal · módulo lojas (T58n, réplica de portalLegacy.lojas): os clientes (PDV) da conta. Só código, nome, tipo, morada, cidade,
+   * situação e se o GPS está confirmado; nunca telefone, NIF, e-mail, vendedor, supervisor, coordenadas nem observações.
+   */
+  function portalLojas(usuario, pedido = {}) {
+    const { conta } = portalConta(usuario, { ...pedido, modulo: 'lojas' });
+    const lojas = store.todos('crm_clientes')
+      .filter((c) => !c.arquivado && c.conta_contratante_id === conta.id)
+      .sort((a, b) => String(a.nome ?? '').localeCompare(String(b.nome ?? '')))
+      .map((c) => ({ codigo: c.codigo ?? null, nome: c.nome, tipo: c.tipo ?? null, endereco: c.endereco ?? null, cidade: c.municipio ?? null, status: c.status, gps_confirmado: c.latitude != null && c.longitude != null }));
+    return { conta_id: conta.id, lojas };
+  }
 
   /**
    * Portal, módulo marketing (réplica de portalMarketing): autoriza por portalConta (módulo `marketing`), lê só campanhas, publicações
@@ -132,5 +144,5 @@ export function criarServidorCrm({ store, registros }) {
     }
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalMarketing } };
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing } };
 }
