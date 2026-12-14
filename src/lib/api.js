@@ -124,6 +124,7 @@ export const organizacao = {
   ranking: (q) => api(`/organizacao/ranking${consulta(q)}`),
   dossie: (q) => api(`/organizacao/dossie${consulta(q)}`),
   minhaCarteira: (q) => api(`/organizacao/minha-carteira${consulta(q)}`),
+  pedirRecarga: (dados) => api('/organizacao/minha-carteira/recarga', { metodo: 'POST', corpo: dados }),
   carteiraPrimeiroMes: (dados) => api('/organizacao/carteira-primeiro-mes', { metodo: 'POST', corpo: dados }),
   debitarCarteiras: () => api('/organizacao/debitar-carteiras', { metodo: 'POST' }),
 };

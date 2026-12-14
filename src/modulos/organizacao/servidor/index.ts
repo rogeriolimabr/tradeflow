@@ -8,6 +8,7 @@ import { rankingDaCampanha, ErroRanking } from '../ranking-campanha.ts';
 import { candidatarVideo, ErroCandidatura } from '../candidatura-servidor.ts';
 import { minhaCarteira, ErroCarteira, type MinhaCarteira } from '../carteira-servidor.ts';
 import { debitarCarteiras, type DebitoGeral } from '../carteira-debito.ts';
+import { pedirRecarga, type RecargaPedida, type PedidoRecarga } from '../carteira-recarga.ts';
 import { abrirCarteiraPrimeiroMes, type PrimeiroMes } from '../carteira-primeiro-mes.ts';
 
 type Nucleo = Parameters<typeof rankingDaCampanha>[0] & Parameters<typeof candidatarVideo>[0] & Parameters<typeof minhaCarteira>[0] & Parameters<typeof debitarCarteiras>[0] & Parameters<typeof abrirCarteiraPrimeiroMes>[0];
@@ -15,6 +16,7 @@ type Nucleo = Parameters<typeof rankingDaCampanha>[0] & Parameters<typeof candid
 export type ServicosOrganizacao = { ranking(usuario: Usuario, consulta?: { campanha_id?: string }): { campanha_id: string; linhas: LinhaRanking[] };
   dossie(usuario: Usuario, consulta?: { empresa_id?: string; data_inicio?: string; data_fim?: string }): Dossie;
   minhaCarteira(usuario: Usuario, consulta?: { cliente_id?: string }): MinhaCarteira;
+  pedirRecarga(usuario: Usuario, pedido: PedidoRecarga): RecargaPedida;
   debitarCarteiras(usuario: Usuario): DebitoGeral;
   carteiraPrimeiroMes(usuario: Usuario, entrada: { cliente_id: string }): PrimeiroMes;
   candidatarVideo(usuario: Usuario, entrada: { post_id: string; campanha_id: string }): { ok: true; participacao: Record<string, string | number | boolean | null | undefined> } };
@@ -63,6 +65,15 @@ export function criarServidorOrganizacao(nucleo: Nucleo) {
       throw e;
     }
   }
+  /** Pedido de recarga pelo cliente: nasce PENDENTE, só o administrador aprova. */
+  function pedirRecargaServico(usuario: Usuario, pedido: PedidoRecarga) {
+    try {
+      return pedirRecarga(nucleo, usuario, pedido);
+    } catch (e) {
+      if (e instanceof ErroCarteira) throw new ErroHttp(e.status, e.message);
+      throw e;
+    }
+  }
   /** Débito diário de todas as carteiras (debitoDiarioWallets): só o administrador. */
   function debitarCarteirasServico(usuario: Usuario) {
     try {
@@ -81,5 +92,5 @@ export function criarServidorOrganizacao(nucleo: Nucleo) {
       throw e;
     }
   }
-  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo: candidatarVideoServico, minhaCarteira: minhaCarteiraServico, debitarCarteiras: debitarCarteirasServico, carteiraPrimeiroMes: carteiraPrimeiroMesServico } };
+  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo: candidatarVideoServico, minhaCarteira: minhaCarteiraServico, pedirRecarga: pedirRecargaServico, debitarCarteiras: debitarCarteirasServico, carteiraPrimeiroMes: carteiraPrimeiroMesServico } };
 }
