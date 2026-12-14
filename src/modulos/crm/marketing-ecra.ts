@@ -1,7 +1,7 @@
 /** Regras puras do ecrã de Marketing (só lê e resume; o servidor decide tudo o que se grava). */
 export type CampanhaEcra = { id: string; nome: string; status: string; orcamento_previsto: number; orcamento_executado: number; influencer_ids?: string | null; arquivado?: boolean };
 export type InfluencerEcra = { id: string; nome: string; fee_acordado: number; arquivado?: boolean };
-export type PublicacaoEcra = { id: string; campanha_id: string; status: string; aprovada: boolean; arquivado?: boolean };
+export type PublicacaoEcra = { id: string; campanha_id: string; status: string; aprovada: boolean; arquivado?: boolean; canal?: string | null };
 
 export type ResumoCampanha = {
   id: string; nome: string; status: string; previsto: number; executado: number;
@@ -37,4 +37,9 @@ export function resumirCampanhas(campanhas: CampanhaEcra[], influencers: Influen
 export function totaisAtivas(resumos: ResumoCampanha[]): { campanhas: number; previsto: number; executado: number; porAprovar: number } {
   const ativas = resumos.filter((r) => r.status === 'ATIVA');
   return { campanhas: ativas.length, previsto: ativas.reduce((s, r) => s + r.previsto, 0), executado: ativas.reduce((s, r) => s + r.executado, 0), porAprovar: ativas.reduce((s, r) => s + r.porAprovar, 0) };
+}
+
+/** Publicações da campanha em que o botão Aprovar aparece: as mesmas da ação `aprovar` do servidor (não arquivada, não aprovada, não cancelada). */
+export function publicacoesParaAprovar(campanhaId: string, publicacoes: PublicacaoEcra[]): PublicacaoEcra[] {
+  return publicacoes.filter((p) => p.campanha_id === campanhaId && !p.arquivado && p.aprovada !== true && p.status !== 'CANCELADA');
 }

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
@@ -9,14 +11,14 @@ import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { formatarKz } from '@/nucleo/texto';
-import { resumirCampanhas, totaisAtivas, type CampanhaEcra, type InfluencerEcra, type PublicacaoEcra } from '@/modulos/crm/marketing-ecra';
+import { publicacoesParaAprovar, resumirCampanhas, totaisAtivas, type CampanhaEcra, type InfluencerEcra, type PublicacaoEcra } from '@/modulos/crm/marketing-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type Lista<T> = { itens: T[] };
 
 /**
  * Marketing (réplica de Marketing.jsx): campanhas com orçamento, influenciadores e publicações por aprovar.
- * Só mostra; criar, editar e aprovar continuam nos recursos (só a administração) e o servidor decide tudo.
+ * Aprovar publicação chama a ação `aprovar` do recurso; o servidor decide a permissão e as travas (cancelada, já aprovada).
  */
 export function PaginaMarketing() {
   const camps = useCarregar(() => recursos.listar('crm_campanhas', { limite: 100 }), []) as Carga<Lista<CampanhaEcra>>;
@@ -26,6 +28,10 @@ export function PaginaMarketing() {
   const pronto = camps.dados && infs.dados && pubs.dados;
   const resumos = pronto ? resumirCampanhas(camps.dados!.itens, infs.dados!.itens, pubs.dados!.itens) : [];
   const t = totaisAtivas(resumos);
+  const aprovar = async (id: string) => {
+    try { await recursos.acao('crm_publicacoes', id, 'aprovar'); toast.success('Publicação aprovada.'); pubs.recarregar(); }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível aprovar.'); }
+  };
   const recarregar = () => { camps.recarregar(); infs.recarregar(); pubs.recarregar(); };
 
   return (
@@ -53,6 +59,16 @@ export function PaginaMarketing() {
                   executado {formatarKz(r.executado)} de {formatarKz(r.previsto)} · publicações {r.publicacoes} ({r.publicadas} publicadas, {r.aprovadas} aprovadas, {r.porAprovar} por aprovar)
                 </p>
                 {r.influencers.length > 0 && <p className="text-muted-foreground mt-1 text-xs">Influenciadores: {r.influencers.join(', ')} · fees {formatarKz(r.feeTotal)}</p>}
+                {publicacoesParaAprovar(r.id, pubs.dados!.itens).length > 0 && (
+                  <ul className="mt-2 grid gap-1">
+                    {publicacoesParaAprovar(r.id, pubs.dados!.itens).map((p) => (
+                      <li key={p.id} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="min-w-0 truncate">{p.canal || 'Publicação'} · {p.status}</span>
+                        <Button size="sm" variant="outline" className="" onClick={() => aprovar(p.id)}>Aprovar</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>

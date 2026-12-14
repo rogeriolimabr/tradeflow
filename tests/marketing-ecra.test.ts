@@ -1,7 +1,7 @@
 // T59 — regras puras do ecrã de Marketing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resumirCampanhas, totaisAtivas, type CampanhaEcra } from '../src/modulos/crm/marketing-ecra.ts';
+import { publicacoesParaAprovar, resumirCampanhas, totaisAtivas, type CampanhaEcra } from '../src/modulos/crm/marketing-ecra.ts';
 
 const infs = [{ id: 'i1', nome: 'Ana', fee_acordado: 50000 }, { id: 'i2', nome: 'Rui', fee_acordado: 30000 }, { id: 'i3', nome: 'Velho', fee_acordado: 9, arquivado: true }];
 const camps: CampanhaEcra[] = [
@@ -34,4 +34,14 @@ test('sem previsto a % é 0 e nunca passa de 100', () => {
 test('totais só das campanhas ativas', () => {
   const t = totaisAtivas(resumirCampanhas(camps, infs, pubs));
   assert.deepEqual(t, { campanhas: 1, previsto: 200000, executado: 50000, porAprovar: 1 });
+});
+
+test('aprovar: só publicações da campanha, não aprovadas, não canceladas nem arquivadas', () => {
+  assert.deepEqual(publicacoesParaAprovar('c1', pubs).map((p) => p.id), ['p2']);
+  assert.deepEqual(publicacoesParaAprovar('c2', pubs), []);
+});
+
+test('aprovar: publicada mas não aprovada ainda pode ser aprovada (igual ao servidor)', () => {
+  const lista = [{ id: 'p9', campanha_id: 'c1', status: 'PUBLICADA', aprovada: false }];
+  assert.deepEqual(publicacoesParaAprovar('c1', lista).map((p) => p.id), ['p9']);
 });
