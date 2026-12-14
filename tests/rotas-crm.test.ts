@@ -76,3 +76,23 @@ test('trava: outra empresa e supervisão fora da carteira não mexem na rota', (
     assert.ok(erroDe(() => t.registros.atualizar(t.promotor1, 'crm_rotas', String(outra.id), { nome: 'Alheia' })).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava: paragem da rota herda data e vendedor, sem prospeto repetido nem visita ativa noutra rota; rota fixa depois de executada', () => {
+  const t = ambiente();
+  try {
+    const c = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Rota', telefone: '923000111', status: 'PROSPECT', empresa_id: t.emp1.id });
+    const r = rota(t, t.gestor1, { data: '2026-12-16' });
+    const tarefa = (extra: Record<string, unknown> = {}) => t.registros.criar(t.gestor1, 'crm_tarefas_prospeccao', { cliente_id: c.id, empresa_id: t.emp1.id, rota_id: r.id, ...extra }); // tipo-unknown: valores de campo variados
+    assert.ok(erroDe(() => tarefa({ data: '2026-12-17' })).detalhes?.erros.data);
+    assert.ok(erroDe(() => tarefa({ vendedor_user_id: 'u-p1' })).detalhes?.erros.vendedor_user_id);
+    const p = tarefa();
+    assert.equal(p.data, '2026-12-16'); assert.equal(p.vendedor_user_id, 'u-g1');
+    assert.ok(erroDe(() => tarefa()).status === 409);
+    const r2 = rota(t, t.gestor1, { data: '2026-12-16' });
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'crm_tarefas_prospeccao', { cliente_id: c.id, empresa_id: t.emp1.id, rota_id: r2.id })).status === 409);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_tarefas_prospeccao', String(p.id), { rota_id: r2.id })).detalhes?.erros.rota_id);
+    t.registros.atualizar(t.gestor1, 'crm_tarefas_prospeccao', String(p.id), { status: 'CONCLUIDA' });
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_rotas', String(r.id), { data: '2026-12-18' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'crm_tarefas_prospeccao', { cliente_id: c.id, empresa_id: t.emp1.id, rota_id: 'nao-existe' })).status === 404);
+  } finally { t.fechar(); }
+});

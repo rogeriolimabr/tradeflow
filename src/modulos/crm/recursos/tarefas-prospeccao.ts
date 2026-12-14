@@ -26,6 +26,7 @@ export const crmTarefasProspeccao = definirRecurso({
     { nome: 'cliente_nome', rotulo: 'Nome do prospeto', tipo: 'texto', max: 120, somenteLeitura: true, lista: true, busca: true },
     { nome: 'vendedor_user_id', rotulo: 'Vendedor (utilizador)', tipo: 'texto', max: 64, lista: false, filtro: true, ajuda: 'Só quem vê todas as tarefas atribui a outro vendedor.' },
     { nome: 'vendedor_nome', rotulo: 'Vendedor', tipo: 'texto', max: 120, somenteLeitura: true, lista: true },
+    { nome: 'rota_id', rotulo: 'Rota', tipo: 'ref', ref: 'crm_rotas', filtro: true, ajuda: 'Paragem de uma rota: a data e o vendedor são os da rota.' },
     { nome: 'data', rotulo: 'Data', tipo: 'data', lista: true, filtro: true },
     { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'PLANEADA', lista: true, filtro: true },
     { nome: 'objetivo', rotulo: 'Objetivo', tipo: 'texto', max: 500 },
@@ -46,6 +47,8 @@ export const crmTarefasProspeccao = definirRecurso({
       const verTodos = pode(usuario, 'ver_todos', 'crm_tarefas_prospeccao');
       if (atual) {
         if ('cliente_id' in valores && valores.cliente_id !== atual.cliente_id) erros.cliente_id = 'O prospeto da tarefa não muda.';
+        if ('rota_id' in valores && (valores.rota_id ?? null) !== (atual.rota_id ?? null)) erros.rota_id = 'A rota da paragem não muda.';
+        fixar('rota_id', atual.rota_id ? String(atual.rota_id) : null);
         fixar('cliente_id', String(atual.cliente_id)); fixar('cliente_nome', String(atual.cliente_nome ?? '')); fixar('is_teste', Boolean(atual.is_teste));
         if (!verTodos && atual.vendedor_user_id !== usuario.id) falhar(403, 'Visita fora da carteira.');
         // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
@@ -57,6 +60,20 @@ export const crmTarefasProspeccao = definirRecurso({
         if (String(cliente.empresa_id ?? '') !== String(final.empresa_id ?? cliente.empresa_id)) return falhar(403, 'O prospeto é de outra empresa.');
         fixar('cliente_nome', String(cliente.nome ?? ''));
         fixar('is_teste', false);
+        if (!vazio(final.rota_id)) {
+          const rota = servicos.store.obter('crm_rotas', String(final.rota_id));
+          if (!rota || rota.empresa_id !== cliente.empresa_id) return falhar(404, 'Rota não encontrada.');
+          if (rota.status_execucao === 'CONCLUIDA') return falhar(409, 'Rota concluída: não aceita novas paragens.');
+          if (!pode(usuario, 'ver_todos', 'crm_rotas') && rota.vendedor_user_id !== usuario.id) return falhar(403, 'Rota fora da carteira atribuída.');
+          if (!vazio(final.data) && final.data !== rota.data) { erros.data = 'A data da paragem é a da rota.'; return; }
+          fixar('data', String(rota.data));
+          if (vazio(final.vendedor_user_id)) fixar('vendedor_user_id', String(rota.vendedor_user_id ?? usuario.id));
+          else if (final.vendedor_user_id !== rota.vendedor_user_id) { erros.vendedor_user_id = 'O vendedor da paragem é o da rota.'; return; }
+          const noMesmoDia = servicos.store.todos('crm_tarefas_prospeccao').find((t) => t.empresa_id === cliente.empresa_id && !t.arquivado && t.cliente_id === cliente.id && t.data === rota.data
+            && ['PLANEADA', 'EM_ROTA', 'CHECKIN'].includes(String(t.status)) && (t.rota_id ?? '') !== String(rota.id));
+          if (noMesmoDia) return falhar(409, 'Prospeto com visita ativa nesta data' + (noMesmoDia.rota_id ? ' noutra rota.' : '.'));
+          if (servicos.store.todos('crm_tarefas_prospeccao').some((t) => !t.arquivado && t.rota_id === rota.id && t.cliente_id === cliente.id)) return falhar(409, 'Prospeto repetido na rota.');
+        }
         if (vazio(final.vendedor_user_id)) fixar('vendedor_user_id', usuario.id);
         // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         else if (!verTodos && final.vendedor_user_id !== usuario.id) { erros.vendedor_user_id = 'Só quem vê todas as tarefas atribui a outro vendedor.'; return; }

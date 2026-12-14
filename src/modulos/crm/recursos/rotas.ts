@@ -67,6 +67,8 @@ export const crmRotas = definirRecurso({
         if (atual.status_execucao === 'INICIADA' && (final.data !== atual.data || final.vendedor_user_id !== atual.vendedor_user_id)) {
           erros.data = 'Rota já iniciada: a data e o responsável não mudam.';
         }
+        const executadas = servicos.store.todos('crm_tarefas_prospeccao').some((t) => !t.arquivado && t.rota_id === atual.id && ['CHECKIN', 'CONCLUIDA'].includes(String(t.status)));
+        if (executadas && (final.data !== atual.data || final.vendedor_user_id !== atual.vendedor_user_id)) erros.data = 'Existem visitas já executadas nesta rota: a data e o responsável não mudam.';
         if (final.vendedor_user_id !== atual.vendedor_user_id && !verTodos) erros.vendedor_user_id = 'Só quem vê todas as rotas muda o responsável.';
       } else {
         if (servicos.store.todos('crm_rotas').some((r) => r.empresa_id === empresa && r.request_id === final.request_id)) erros.request_id = 'Esta rota já foi registada.';
