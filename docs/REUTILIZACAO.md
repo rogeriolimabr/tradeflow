@@ -167,3 +167,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 14/12/2026 — Plano de ação, banco de perguntas e pesquisa do consumidor (T46)
 - Entidades PlanoAcaoPesquisa/BancoPerguntaPesquisa/PesquisaConsumidor e função pesquisaConsumidorCampo do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias em campo/pesquisa-extra.ts, recursos no padrão do módulo campo.
+
+## 14/12/2026 — Selos e performance (T47)
+- selosCampo.ts, performanceCampo.ts e entidades SeloConquistaCampo/EventoPerformanceCampo do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias em campo/selos.ts, recursos no padrão do módulo campo.
