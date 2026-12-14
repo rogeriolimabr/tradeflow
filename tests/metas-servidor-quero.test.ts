@@ -11,8 +11,7 @@ function cenario() {
   const venda = (id: string, vendedor: string) => t.store.inserir('quero_vendas', { ...base, id, numero: `VD-${id}`, pedido_id: `p-${id}`, vendedor_id: vendedor, data: '2026-12-02T10:00:00Z', valor_reconhecido: 0, valor_cancelado: 0, valor_liquido: 0, status: 'CONFIRMADA' });
   const evento = (venda_id: string, tipo: string, valor: number, data_hora: string, n: string) => t.store.inserir('quero_eventos_venda', { ...base, venda_id, tipo, valor, data_hora, mes: data_hora.slice(0, 7), request_id: `EV:${n}` });
   const meta = (user_id: string, valor_meta: number, status = 'ATIVA', periodo = '2026-12') => t.store.inserir('quero_metas_comerciais', { ...base, user_id, periodo, tipo: 'VENDAS', valor_meta, unidade: 'Kz', status, is_teste: 0 });
-  const vendedor1 = { id: 'u-v1', nome: 'Vendedor 1', papel: 'vendedor', ativo: true, empresa_id: t.emp1.id };
-  return { ...t, venda, evento, meta, vendedor1 };
+  return { ...t, venda, evento, meta };
 }
 
 test('trava: eventos entram no mês de Luanda, com cumprimento só da meta ativa', () => {
@@ -30,7 +29,7 @@ test('trava: eventos entram no mês de Luanda, com cumprimento só da meta ativa
   } finally { t.fechar(); }
 });
 
-test('trava: vendedor só vê as suas; promotor não apura; mês inválido recusa; outra empresa não entra', () => {
+test('trava: gestão filtra por vendedor; promotor não apura; mês inválido recusa; outra empresa não entra', () => {
   const t = cenario();
   try {
     t.venda('a', 'u-v1'); t.venda('b', 'u-v2');
@@ -39,8 +38,10 @@ test('trava: vendedor só vê as suas; promotor não apura; mês inválido recus
     t.store.inserir('quero_eventos_venda', { empresa_id: t.emp2.id, criado_em: 'x', atualizado_em: 'x', arquivado: 0, versao: 1, venda_id: 'a', tipo: 'RECONHECIMENTO', valor: 5000, data_hora: '2026-12-02T10:00:00Z', mes: '2026-12', request_id: 'EV:outra' });
     const doGestor = apuramentoDeMetas(t, t.gestor1, { mes: '2026-12' });
     assert.equal(doGestor.total, 800);
-    const meu = apuramentoDeMetas(t, t.vendedor1, { mes: '2026-12', vendedor_id: 'u-v2' }); // o filtro do pedido é ignorado
-    assert.deepEqual(meu.vendedores.map((v) => v.user_id), ['u-v1']);
+    const filtrado = apuramentoDeMetas(t, t.gestor1, { mes: '2026-12', vendedor_id: 'u-v2' });
+    assert.deepEqual(filtrado.vendedores.map((v) => v.user_id), ['u-v2']);
+    const supervisor = { id: 'u-s1', nome: 'Supervisor 1', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    assert.equal(apuramentoDeMetas(t, supervisor, { mes: '2026-12' }).total, 800);
     assert.throws(() => apuramentoDeMetas(t, t.promotor1, {}), (e: Error) => (e as Error & { status?: number }).status === 403);
     assert.throws(() => apuramentoDeMetas(t, t.gestor1, { mes: '12/2026' }), (e: Error) => e instanceof ErroMeta && e.status === 400);
   } finally { t.fechar(); }
