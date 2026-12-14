@@ -44,7 +44,7 @@ export function PaginaMetas() {
             {dados.vendedores.map((v) => (
               <li key={v.user_id} className="bg-card rounded-xl border p-3">
                 <div className="flex items-baseline justify-between gap-3">
-                  <p className="min-w-0 truncate font-medium">{v.user_id}</p>
+                  <p className="min-w-0 truncate font-medium">{v.nome ?? v.user_id}</p>
                   <p className="font-semibold tabular-nums">{formatarKz(v.resultado)}</p>
                 </div>
                 <div className="bg-muted mt-2 h-2 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={larguraBarra(v.cumprimento_percent)}>

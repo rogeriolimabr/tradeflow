@@ -73,3 +73,18 @@ test('T60f: vendedor (função do cadastro da equipa) só apura as suas metas, m
     assert.equal(r.total, 100); // pediu u-v2, recebe só o seu
   } finally { t.fechar(); }
 });
+
+test('T60g: o apuramento traz o nome do vendedor (cadastro da equipa ativo, senão utilizador, senão null)', () => {
+  const t = cenario();
+  try {
+    t.venda('a', 'u-v1'); t.venda('b', t.promotor1.id); t.venda('c', 'u-v3');
+    t.evento('a', 'RECONHECIMENTO', 100, '2026-12-02T10:00:00Z', '1');
+    t.evento('b', 'RECONHECIMENTO', 200, '2026-12-02T10:00:00Z', '2');
+    t.evento('c', 'RECONHECIMENTO', 300, '2026-12-02T10:00:00Z', '3');
+    t.store.inserir('cadastros_equipa', { id: 'c-n', matricula: 'MN', empresa_id: t.emp1.id, criado_em: 'x', atualizado_em: 'x', arquivado: 0, versao: 1, nome: 'Ana Vendedora', email: 'ana@x.ao', funcao: 'VENDEDOR', estado_acesso: 'ATIVO', user_id: 'u-v1' });
+    const r = apuramentoDeMetas(t, t.gestor1, { mes: '2026-12' });
+    const nome = (id: string) => r.vendedores.find((v) => v.user_id === id)?.nome;
+    assert.equal(nome('u-v1'), 'Ana Vendedora');
+    assert.equal(nome('u-v3'), null); // sem cadastro nem utilizador: o ecrã mostra o id
+  } finally { t.fechar(); }
+});

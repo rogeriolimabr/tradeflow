@@ -12,7 +12,8 @@ type Campos = { [campo: string]: string | number | boolean | null | undefined };
 const campos = (r: Registro): Campos => r as unknown as Campos; // tipo-unknown: o registo genérico não declara os campos de cada recurso
 const TIPOS = ['RECONHECIMENTO', 'DEVOLUCAO_RECEBIDA', 'CANCELAMENTO_VENDA'] as const;
 
-export type ResultadoApuramento = { mes: string; ambiente_teste: boolean; vendedores: ApuramentoVendedor[]; total: number };
+export type VendedorApurado = ApuramentoVendedor & { nome: string | null };
+export type ResultadoApuramento = { mes: string; ambiente_teste: boolean; vendedores: VendedorApurado[]; total: number };
 
 /**
  * Metas do mês (AAAA-MM, Luanda) da empresa do utilizador. Só perfis de venda/gestão; o vendedor só vê as suas.
@@ -43,7 +44,12 @@ export function apuramentoDeMetas(s: Leitor, usuario: Usuario, consulta: { mes?:
     id: String(m.id), user_id: String(m.user_id), periodo: String(m.periodo), tipo: String(m.tipo), valor_meta: Number(m.valor_meta ?? 0),
     unidade: String(m.unidade ?? ''), status: String(m.status), is_teste: m.is_teste === true || m.is_teste === 1,
   }));
-  return { mes, ambiente_teste: ambienteTeste, ...apurarMetas(eventos, metas, mes, ambienteTeste, alvo) };
+  const apurado = apurarMetas(eventos, metas, mes, ambienteTeste, alvo);
+  // Nome de cada vendedor: cadastro da equipa ativo da empresa (T53), senão o nome do utilizador; sem nome fica null (o ecrã mostra o id).
+  const nomes = new Map(daEmpresa('cadastros_equipa').filter((c) => c.estado_acesso === 'ATIVO' && c.user_id).map((c) => [String(c.user_id), String(c.nome ?? '').trim()]));
+  const nomeDe = (id: string): string | null => nomes.get(id) || String(s.store.obter('usuarios', id)?.nome ?? '').trim() || null;
+  const vendedores = apurado.vendedores.map((v) => ({ ...v, nome: nomeDe(v.user_id) }));
+  return { mes, ambiente_teste: ambienteTeste, ...apurado, vendedores };
 }
 
 export { ErroMeta };
