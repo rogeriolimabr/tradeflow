@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import { conjuntoPorFuncao, errosPergunta, errosPesquisa, avaliarResposta, perguntasDoConjunto } from '../src/modulos/campo/pesquisa-semanal.ts';
 
-type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
+type ErroApi = { status: number; message?: string; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
 const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
 
@@ -32,7 +32,7 @@ test('regras puras: conjunto por função, blocos obrigatórios, opções e pont
   const ok = avaliarResposta(ps, { a: 'correu bem', c: 'Kero' }, 2);
   assert.equal(ok.erro, null);
   assert.equal(ok.respondidas, 2); assert.equal(ok.total, 3); assert.equal(ok.aproveitamento, 67); assert.equal(ok.pontos, 4);
-  const todas = [{ funcao_alvo: 'CAMPO' }, { funcao_alvo: 'SUPERVISOR' }, { funcao_alvo: 'PROMOTOR', tema: 'TRADEFLOW' }, { funcao_alvo: 'CAMPO', versao: 'anterior' }];
+  const todas = [{ funcao_alvo: 'CAMPO' }, { funcao_alvo: 'SUPERVISOR' }, { funcao_alvo: 'PROMOTOR', tema: 'TRADEFLOW' }, { funcao_alvo: 'CAMPO', versao_pergunta: 'anterior' }];
   assert.equal(perguntasDoConjunto(todas, 'CAMPO', 'PROMOTOR').length, 2);
 });
 
@@ -66,5 +66,29 @@ test('trava: pergunta herda a semana, opções só em OPCAO, pesquisa fixa, não
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'perguntas_pesquisa_semanal', String(q.id), { pesquisa_id: 'outra' })).detalhes?.erros?.pesquisa_id);
     assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'X?', funcao_alvo: 'CAMPO' })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'perguntas_pesquisa_semanal', String(q.id))).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: resposta pelo conjunto da função, blocos obrigatórios, uma por pessoa, imutável', () => {
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W50', titulo: 'Reflexão', pontos_por_acerto: 3 });
+    const mk = (enunciado: string, bloco: number, extra: Record<string, string> = {}) => t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado, funcao_alvo: 'CAMPO', bloco, ...extra });
+    const q1 = mk('O que correu bem?', 1); const q3 = mk('Que lojas visitaste?', 3); const q6 = mk('Qual loja amanhã?', 6, { tipo_resposta: 'OPCAO', opcoes: '["Kero","Shoprite"]' });
+    t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'Pergunta só da supervisão?', funcao_alvo: 'SUPERVISOR', bloco: 1 });
+    const ficha = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const user = { ...t.promotor1, colaborador_id: ficha.id };
+    const resp = (o: Record<string, string>) => ({ pesquisa_id: p.id, respostas_json: JSON.stringify(o) });
+    assert.match(String(erroDe(() => t.registros.criar(user, 'respostas_pesquisa_semanal', resp({ [String(q1.id)]: 'correu bem', [String(q3.id)]: 'Kero' }))).message), /Amanhã/);
+    assert.ok(erroDe(() => t.registros.criar(user, 'respostas_pesquisa_semanal', resp({ [String(q1.id)]: 'correu bem', [String(q6.id)]: 'Outra loja' }))).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(user, 'respostas_pesquisa_semanal', { pesquisa_id: p.id, respostas_json: 'x' })).detalhes?.erros?.respostas_json);
+    const r = t.registros.criar(user, 'respostas_pesquisa_semanal', { ...resp({ [String(q1.id)]: 'correu bem', [String(q6.id)]: 'Kero' }), pontos_ganhos: 99, funcao_alvo: 'SUPERVISOR' });
+    assert.equal(r.funcao_alvo, 'CAMPO');
+    assert.equal(r.acertos, 2); assert.equal(r.total, 3); assert.equal(r.aproveitamento, 67); assert.equal(r.pontos_ganhos, 6); // blocos 1 e 6 × 3 pontos
+    assert.equal(r.colaborador_nome, 'Ana'); assert.ok(r.data);
+    assert.ok(erroDe(() => t.registros.criar(user, 'respostas_pesquisa_semanal', resp({ [String(q1.id)]: 'outra vez', [String(q6.id)]: 'Kero' }))).status >= 400);
+    assert.ok(erroDe(() => t.registros.atualizar(user, 'respostas_pesquisa_semanal', String(r.id), { respostas_json: '{}' })).status >= 400);
+    const mot = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rui', funcao: 'MOTORISTA' });
+    assert.equal(erroDe(() => t.registros.criar({ ...t.promotor1, id: 'u-m', colaborador_id: mot.id }, 'respostas_pesquisa_semanal', resp({ [String(q1.id)]: 'correu bem' }))).status, 403);
   } finally { t.fechar(); }
 });

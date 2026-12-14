@@ -48,10 +48,11 @@ export function errosPesquisa(p: { semana: string | null; titulo: string | null;
 export interface PerguntaResp { id: string; bloco: number; opcoes: string[]; tipoResposta: string }
 
 /** Perguntas do conjunto da pessoa; as do tema TRADEFLOW valem também para a função exata. Só a versão atual conta. */
-// tipo-unknown: linhas dos recursos, só se leem funcao_alvo, tema e versao
-export function perguntasDoConjunto<T extends { funcao_alvo?: unknown; tema?: unknown; versao?: unknown }>(todas: T[], conjunto: ConjuntoPesquisa, funcao: string | null): T[] {
-  return todas.filter((p) => {
-    if (p.versao && p.versao !== 'atual') return false;
+// tipo-unknown: linhas dos recursos, só se leem funcao_alvo, tema e versao_pergunta
+export function perguntasDoConjunto<T extends object>(todas: T[], conjunto: ConjuntoPesquisa, funcao: string | null): T[] {
+  return todas.filter((linha) => {
+    const p = linha as Record<string, unknown>; // tipo-unknown: linhas dos recursos, só se leem alguns campos
+    if (p.versao_pergunta && p.versao_pergunta !== 'atual') return false;
     if (String(p.tema ?? '').toUpperCase() === 'TRADEFLOW') return p.funcao_alvo === conjunto || (funcao !== null && p.funcao_alvo === funcao);
     return p.funcao_alvo === conjunto;
   });

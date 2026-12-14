@@ -161,3 +161,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 14/12/2026 — Stock e preços de loja (T45)
 - Regras de estoqueCampo.ts e entidades ContagemStockCampo/PrecoLojaCampo/PedidoReposicaoLoja do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias e recursos no padrão do módulo campo, sem dependência nova.
+
+## 14/12/2026 — Pesquisa semanal (T46)
+- Regras de pesquisaFuncao.ts e da função pesquisaCampo, entidades PesquisaSemanalCampo/PerguntaPesquisaSemanal/RespostaPesquisaSemanal do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias e recursos no padrão do módulo campo, sem dependência nova.
