@@ -3,8 +3,36 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
 import { erroAlterarExecucao, valorAnteriorExecucao } from '../execucao-roteiro.ts';
+import { erroEvidenciaPasso, erroRespostaPasso, listaDeTextosJson, passoVisivel, pontosDoPasso } from '../itens-roteiro.ts';
 
 const SO_SERVIDOR = ['pessoa_nome', 'pontos_ganhos', 'iniciado_em', 'concluido_em', 'corrigido', 'corrigido_em', 'corrigido_por_nome', 'valor_anterior'];
+
+type Registo = Record<string, unknown>;
+const verdadeiro = (v: unknown) => v === true || v === 1;
+const textos = (v: unknown) => listaDeTextosJson(typeof v === 'string' ? v : null) ?? [];
+
+/**
+ * Ao concluir (réplica de execucaoCampo/concluir): a resposta cumpre o tipo do passo, o passo anterior de que depende já está
+ * concluído por esta pessoa, a evidência exigida existe (foto ou pendência declarada). Devolve [campo, erro] ou, se tudo certo,
+ * os pontos do passo e a resposta em texto (síntese da opção, lista ou número quando o texto está vazio).
+ */
+function concluirPasso(item: Registo, final: Registo, todas: Registo[]): { campo: string; erro: string } | { pontos: number; resposta: string | null } {
+  const opcoes = textos(item.opcoes);
+  const lista = listaDeTextosJson(final.resposta_lista as string | null);
+  if (lista === null) return { campo: 'resposta_lista', erro: 'As respostas (lista) têm de ser uma lista JSON de textos.' };
+  const numero = final.resposta_numero == null || final.resposta_numero === '' ? null : Number(final.resposta_numero);
+  const erroResp = erroRespostaPasso({ campo_tipo: item.campo_tipo as string, tipo: item.tipo as string, opcoes, obrigatorio: verdadeiro(item.obrigatorio) },
+    { resposta: final.resposta as string | null, resposta_opcao: final.resposta_opcao as string | null, resposta_numero: Number.isFinite(numero) ? numero : null, resposta_lista: lista });
+  if (erroResp) return { campo: 'resposta', erro: erroResp };
+  if (item.depende_de_id) {
+    const feito = todas.some((x) => x.acao_id === final.acao_id && (x.colaborador_id ?? null) === (final.colaborador_id ?? null) && x.roteiro_item_id === item.depende_de_id && verdadeiro(x.concluido));
+    if (!feito) return { campo: 'roteiro_item_id', erro: 'Conclua a atividade anterior obrigatória antes desta.' };
+  }
+  const erroEv = erroEvidenciaPasso({ exigida: verdadeiro(item.evidencia_obrigatoria), fotoId: final.evidencia_foto_id as string | null, pendente: final.evidencia_pendente as string | null });
+  if (erroEv) return { campo: 'evidencia_foto_id', erro: erroEv };
+  const texto = String(final.resposta ?? '').trim() || String(final.resposta_opcao ?? '').trim() || lista.join(', ') || (numero !== null && Number.isFinite(numero) ? String(numero) : '');
+  return { pontos: pontosDoPasso(Number(item.pontos ?? 0)), resposta: texto || null };
+}
 
 /**
  * Execução de um passo do roteiro da ação (réplica de ExecucaoRoteiroCampo do Base44): ação, passo e envio (request_id, único)
@@ -32,6 +60,7 @@ export const execucoesRoteiroCampo = definirRecurso({
     { nome: 'concluido', rotulo: 'Concluído', tipo: 'booleano', padrao: false, lista: true, filtro: true },
     { nome: 'pontos_ganhos', rotulo: 'Pontos ganhos', tipo: 'numero', padrao: 0, somenteLeitura: true },
     { nome: 'evidencia_foto_id', rotulo: 'Foto de evidência', tipo: 'ref', ref: 'fotos_acao' },
+    { nome: 'evidencia_pendente', rotulo: 'Evidência pendente', tipo: 'enum', opcoes: [op('FOTO_NA_FILA', 'Foto na fila', 'amarelo'), op('SEM_FOTO_DECLARADA', 'Sem foto declarada', 'vermelho')] },
     { nome: 'iniciado_em', rotulo: 'Iniciado em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'concluido_em', rotulo: 'Concluído em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'request_id', rotulo: 'Identificador do envio', tipo: 'texto', obrigatorio: true, max: 64, oculto: true },
@@ -60,7 +89,15 @@ export const execucoesRoteiroCampo = definirRecurso({
         if (concluidoAntes) {
           fixar('corrigido', true); fixar('corrigido_em', agora); fixar('corrigido_por_nome', usuario.nome ?? null);
           fixar('valor_anterior', valorAnteriorExecucao(atual as never));
-        } else if (final.concluido === true || final.concluido === 1) fixar('concluido_em', agora);
+        } else if (verdadeiro(final.concluido)) {
+          const item = servicos.store.todos('itens_roteiro_acao').find((r) => r.id === atual.roteiro_item_id && r.empresa_id === usuario.empresa_id);
+          if (item) {
+            const r = concluirPasso(item, { ...final, acao_id: atual.acao_id, colaborador_id: atual.colaborador_id }, servicos.store.todos('execucoes_roteiro_campo'));
+            if ('erro' in r) { erros[r.campo] = r.erro; return; }
+            fixar('pontos_ganhos', r.pontos); fixar('resposta', r.resposta);
+          }
+          fixar('concluido_em', agora);
+        }
         return;
       }
       const e = fixarColaborador(ctx);
@@ -72,12 +109,20 @@ export const execucoesRoteiroCampo = definirRecurso({
         try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { pessoa = null; }
         if (!pessoa) { erros.colaborador_id = 'Pessoa inexistente.'; return; }
       }
+      const item = servicos.store.todos('itens_roteiro_acao').find((r) => r.id === final.roteiro_item_id && !r.arquivado && r.empresa_id === usuario.empresa_id);
+      if (!item || String(item.acao_id) !== String(final.acao_id) || !passoVisivel(textos(item.publico), pessoa ? String(pessoa.funcao ?? '') : null)) { erros.roteiro_item_id = 'Atividade não encontrada nesta ação.'; return; }
       const repetido = servicos.store.todos('execucoes_roteiro_campo').some((x) => x.acao_id === final.acao_id && x.roteiro_item_id === final.roteiro_item_id && (x.colaborador_id ?? null) === (final.colaborador_id ?? null));
       if (repetido) { erros.roteiro_item_id = 'Este passo já foi registado para esta pessoa; atualize o registo existente.'; return; }
       for (const k of SO_SERVIDOR) fixar(k, k === 'pontos_ganhos' ? 0 : k === 'corrigido' ? false : null);
       fixar('pessoa_nome', pessoa ? String(pessoa.nome ?? '') : usuario.nome ?? null);
+      fixar('roteiro_titulo', String(item.titulo ?? ''));
       fixar('iniciado_em', agora);
-      if (final.concluido === true || final.concluido === 1) fixar('concluido_em', agora);
+      if (verdadeiro(final.concluido)) {
+        const r = concluirPasso(item, final, servicos.store.todos('execucoes_roteiro_campo'));
+        if ('erro' in r) { erros[r.campo] = r.erro; return; }
+        fixar('pontos_ganhos', r.pontos); fixar('resposta', r.resposta);
+        fixar('concluido_em', agora);
+      }
       fixar('motivo_correcao', null);
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um passo executado não se arquiva.'); },

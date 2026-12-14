@@ -12,28 +12,66 @@ test('trava: passo único por pessoa, horas e nome do servidor, concluído só a
   try {
     const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
     const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
-    const base = { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: 'p1', roteiro_titulo: 'Montar expositor' };
+    const item = (titulo: string) => String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo, pontos: 3 }).id);
+    const [i1, i2, i9] = [item('Montar expositor'), item('Fotografar'), item('Limpar')];
+    const base = { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: i1 };
     const e = t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { ...base, request_id: 'r1', resposta: 'ok', pessoa_nome: 'X', pontos_ganhos: 99, concluido_em: '2020-01-01T00:00:00Z' });
     assert.equal(e.pessoa_nome, 'Ana');
+    assert.equal(e.roteiro_titulo, 'Montar expositor');
     assert.equal(e.pontos_ganhos, 0);
     assert.ok(e.iniciado_em);
     assert.ok(!e.concluido_em);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { ...base, request_id: 'r1' })).status >= 400);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { ...base, request_id: 'r2' })).detalhes?.erros?.roteiro_item_id);
-    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { ...base, roteiro_item_id: 'p2', request_id: 'r3', acao_id: 'nao-existe' })).detalhes?.erros?.acao_id);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { ...base, roteiro_item_id: i2, request_id: 'r3', acao_id: 'nao-existe' })).detalhes?.erros?.acao_id);
     const c = t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e.id), { concluido: true });
     assert.ok(c.concluido_em);
+    assert.equal(c.pontos_ganhos, 3);
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e.id), { resposta: 'novo' })).detalhes?.erros?.motivo_correcao);
     const f = t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e.id), { resposta: 'novo', motivo_correcao: 'Erro de digitação' });
     assert.equal(f.corrigido, true);
     assert.ok(String(f.valor_anterior).includes('ok'));
     // a promotora não corrige o seu passo concluído
     const pr = { ...t.promotor1, colaborador_id: String(ana.id) };
-    const meu = t.registros.criar(pr, 'execucoes_roteiro_campo', { acao_id: acao.id, roteiro_item_id: 'p9', request_id: 'r9', concluido: true });
+    const meu = t.registros.criar(pr, 'execucoes_roteiro_campo', { acao_id: acao.id, roteiro_item_id: i9, request_id: 'r9', concluido: true });
     assert.equal(meu.colaborador_id, ana.id);
+    assert.equal(meu.pontos_ganhos, 3);
     const e2 = erroDe(() => t.registros.atualizar(pr, 'execucoes_roteiro_campo', String(meu.id), { resposta: 'outra', motivo_correcao: 'Quero mudar' }));
     assert.equal(e2.status, 422);
     assert.ok(e2.detalhes?.erros?.motivo_correcao);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'execucoes_roteiro_campo', String(e.id))).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: ao concluir, o passo tem de existir na ação, cumprir a resposta, a dependência e a evidência; pontos do passo', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const outra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Verão' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const novo = (d: Record<string, unknown>) => String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, ...d }).id);
+    const a = novo({ titulo: 'Escolher', campo_tipo: 'OPCAO', opcoes: '["Sim","Não"]', obrigatorio: true, pontos: 4 });
+    const b = novo({ titulo: 'Depois', depende_de_id: a, pontos: 2 });
+    const f = novo({ titulo: 'Foto', evidencia_obrigatoria: true });
+    const so = novo({ titulo: 'Só supervisão', publico: '["SUPERVISOR"]' });
+    const cria = (n: number, d: Record<string, unknown>) => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, request_id: `q${n}`, concluido: true, ...d });
+    assert.ok(erroDe(() => cria(1, { roteiro_item_id: 'nao-existe' })).detalhes?.erros?.roteiro_item_id);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: outra.id, colaborador_id: ana.id, request_id: 'qo', roteiro_item_id: a })).detalhes?.erros?.roteiro_item_id);
+    assert.ok(erroDe(() => cria(2, { roteiro_item_id: so })).detalhes?.erros?.roteiro_item_id);
+    assert.ok(erroDe(() => cria(3, { roteiro_item_id: a })).detalhes?.erros?.resposta);
+    assert.ok(erroDe(() => cria(4, { roteiro_item_id: a, resposta_opcao: 'Talvez' })).detalhes?.erros?.resposta);
+    assert.ok(erroDe(() => cria(5, { roteiro_item_id: b })).detalhes?.erros?.roteiro_item_id);
+    assert.ok(erroDe(() => cria(6, { roteiro_item_id: f })).detalhes?.erros?.evidencia_foto_id);
+    const pend = cria(7, { roteiro_item_id: f, evidencia_pendente: 'SEM_FOTO_DECLARADA' });
+    assert.equal(pend.pontos_ganhos, 0);
+    const ok = cria(8, { roteiro_item_id: a, resposta_opcao: 'Sim' });
+    assert.equal(ok.pontos_ganhos, 4);
+    assert.equal(ok.resposta, 'Sim');
+    assert.equal(cria(9, { roteiro_item_id: b }).pontos_ganhos, 2);
+    // passo por concluir: concluir mais tarde também valida e pontua
+    const rascunho = t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, request_id: 'q10', roteiro_item_id: novo({ titulo: 'Tarde', obrigatorio: true, campo_tipo: 'TEXTO', pontos: 6 }) });
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(rascunho.id), { concluido: true })).detalhes?.erros?.resposta);
+    const fim = t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(rascunho.id), { concluido: true, resposta: 'feito' });
+    assert.equal(fim.pontos_ganhos, 6);
   } finally { t.fechar(); }
 });
