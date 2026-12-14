@@ -3,6 +3,7 @@
 import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { ehAdmin } from '../../../nucleo/papel.ts';
 import { procurarCliente } from '../regras.js';
+import { consultaMarketing, ErroMarketingPortal } from '../portal-marketing.ts';
 import { acessoPortal, moduloPermitido, contaVisivelPortal } from '../portal-cliente.ts';
 
 /** Papel do utilizador → função que o portal entende. */
@@ -110,5 +111,26 @@ export function criarServidorCrm({ store, registros }) {
     return { conta_id: conta.id, entregas };
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas } };
+
+  /**
+   * Portal, módulo marketing (réplica de portalMarketing): autoriza por portalConta (módulo `marketing`), lê só campanhas, publicações
+   * ou influenciadores da conta e do ambiente dela, sem arquivados, e devolve só colunas públicas (nunca orçamento nem fee).
+   */
+  function portalMarketing(usuario, pedido = {}) {
+    const { sub, status, aprovada, campanha_id, id, pesquisa, ...acesso } = pedido;
+    const base = portalConta(usuario, { ...acesso, modulo: 'marketing' });
+    const contaId = base.conta.id;
+    const teste = base.conta.is_teste === true;
+    const recurso = { campanhas: 'crm_campanhas', publicacoes: 'crm_publicacoes', influencers: 'crm_influencers' }[sub ?? 'publicacoes'];
+    if (!recurso) throw new ErroHttp(400, 'Consulta de marketing inválida');
+    const da = (r) => store.todos(r).filter((l) => !l.arquivado && l.conta_contratante_id === contaId && (l.is_teste === true) === teste);
+    try {
+      return { conta_id: contaId, ...consultaMarketing({ sub, status, aprovada, campanha_id, id, pesquisa }, da(recurso), da('crm_campanhas')) };
+    } catch (e) {
+      if (e instanceof ErroMarketingPortal) throw new ErroHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalMarketing } };
 }

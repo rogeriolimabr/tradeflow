@@ -1,12 +1,14 @@
 // Tipo do serviço crm.portalConta para as rotas (o servidor do CRM é JavaScript).
 import type { Usuario } from '../../../nucleo/tipos.ts';
 import type { PedidoPortal } from '../portal-cliente.ts';
+import type { LinhaMarketing, PedidoMarketing } from '../portal-marketing.ts';
 
 export type ServicosCrmPortal = {
   portalConta(usuario: Usuario, pedido?: PedidoPortal & { modulo?: string }): { conta: Record<string, string | boolean | string[] | null | undefined> | null; modulos: string[]; preview: boolean };
   portalPedidos(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; pedidos: Array<Record<string, string | null | undefined>> };
   portalEntregas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; entregas: Array<Record<string, string | null | undefined>> };
   portalVendas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; valores_ocultos: boolean; vendas: Array<Record<string, string | number | null | undefined>> };
+  portalMarketing(usuario: Usuario, pedido?: PedidoPortal & PedidoMarketing): { conta_id: string; sub: string; itens: LinhaMarketing[]; totais: Record<string, number>; fuso: string };
 };
 
 declare module '../../../nucleo/tipos.ts' {
