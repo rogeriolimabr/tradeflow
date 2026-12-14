@@ -27,6 +27,13 @@ test('trava: passo único por pessoa, horas e nome do servidor, concluído só a
     const f = t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e.id), { resposta: 'novo', motivo_correcao: 'Erro de digitação' });
     assert.equal(f.corrigido, true);
     assert.ok(String(f.valor_anterior).includes('ok'));
+    // a promotora não corrige o seu passo concluído
+    const pr = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const meu = t.registros.criar(pr, 'execucoes_roteiro_campo', { acao_id: acao.id, roteiro_item_id: 'p9', request_id: 'r9', concluido: true });
+    assert.equal(meu.colaborador_id, ana.id);
+    const e2 = erroDe(() => t.registros.atualizar(pr, 'execucoes_roteiro_campo', String(meu.id), { resposta: 'outra', motivo_correcao: 'Quero mudar' }));
+    assert.equal(e2.status, 422);
+    assert.ok(e2.detalhes?.erros?.motivo_correcao);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'execucoes_roteiro_campo', String(e.id))).status >= 400);
   } finally { t.fechar(); }
 });
