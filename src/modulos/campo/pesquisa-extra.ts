@@ -1,0 +1,38 @@
+// Plano de ação, banco de perguntas e pesquisa do consumidor (PlanoAcaoPesquisa, BancoPerguntaPesquisa, PesquisaConsumidor do Base44).
+import { errosPergunta } from './pesquisa-semanal.ts';
+
+export const FUNCOES_BANCO = ['ESCRITORIO_GESTAO', 'SUPERVISOR', 'CAMPO', 'CONSUMIDOR', 'COORDENADOR'] as const;
+/** A pesquisa do consumidor guarda no máximo 10 perguntas e 10 respostas (como o Base44). */
+export const MAX_PERGUNTAS_CONSUMIDOR = 10;
+
+/** Plano de ação: título obrigatório (≤200) e, se houver, e-mail do responsável com forma válida. */
+export function errosPlano(p: { titulo: string | null; responsavelEmail: string | null }): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!p.titulo || !p.titulo.trim()) e.titulo = 'Indica o título do plano.';
+  else if (p.titulo.trim().length > 200) e.titulo = 'O título tem no máximo 200 letras.';
+  if (p.responsavelEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.responsavelEmail.trim())) e.responsavel_email = 'E-mail do responsável inválido.';
+  return e;
+}
+
+/** Pergunta do banco: as regras da pergunta semanal mais o dia da rotação (0 = fora da rotação, 1 = segunda … 7 = domingo). */
+export function errosBanco(p: { enunciado: string | null; bloco: number | null; tipoResposta: string | null; opcoes: string[]; diaSemana: number | null }): Record<string, string> {
+  const e = errosPergunta(p);
+  if (p.diaSemana !== null && !(Number.isInteger(p.diaSemana) && p.diaSemana >= 0 && p.diaSemana <= 7)) e.dia_semana = 'O dia da semana vai de 0 (fora da rotação) a 7.';
+  return e;
+}
+
+export interface ItemConsumidor { id: string; resposta: string }
+
+/** Pesquisa do consumidor: nome obrigatório, todas as perguntas respondidas (por id ou, sem id, pela posição), idade 1–120 se dada. */
+export function errosConsumidor(p: { nome: string | null; perguntas: { id: string }[]; respostas: ItemConsumidor[]; idade: number | null }): { campo: string; mensagem: string } | null {
+  if (!p.perguntas.length || !p.respostas.length) return { campo: 'perguntas_json', mensagem: 'Perguntas e respostas são obrigatórias.' };
+  if (p.perguntas.length > MAX_PERGUNTAS_CONSUMIDOR) return { campo: 'perguntas_json', mensagem: `No máximo ${MAX_PERGUNTAS_CONSUMIDOR} perguntas.` };
+  if (!p.nome || !p.nome.trim()) return { campo: 'consumidor_nome', mensagem: 'O nome do consumidor é obrigatório.' };
+  const faltam = p.perguntas.filter((q, i) => {
+    const r = p.respostas.find((x) => x.id && x.id === q.id) ?? p.respostas[i];
+    return !r || !r.resposta.trim();
+  }).length;
+  if (faltam) return { campo: 'respostas_json', mensagem: `Falta responder a ${faltam} pergunta(s).` };
+  if (p.idade !== null && !(Number.isInteger(p.idade) && p.idade >= 1 && p.idade <= 120)) return { campo: 'consumidor_idade', mensagem: 'A idade vai de 1 a 120.' };
+  return null;
+}

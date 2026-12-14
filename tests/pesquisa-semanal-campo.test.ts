@@ -92,3 +92,67 @@ test('trava: resposta pelo conjunto da função, blocos obrigatórios, uma por p
     assert.equal(erroDe(() => t.registros.criar({ ...t.promotor1, id: 'u-m', colaborador_id: mot.id }, 'respostas_pesquisa_semanal', resp({ [String(q1.id)]: 'correu bem' }))).status, 403);
   } finally { t.fechar(); }
 });
+
+test('regras puras: plano de ação, banco de perguntas e pesquisa do consumidor', async () => {
+  const { errosPlano, errosBanco, errosConsumidor } = await import('../src/modulos/campo/pesquisa-extra.ts');
+  assert.ok(errosPlano({ titulo: ' ', responsavelEmail: null }).titulo);
+  assert.ok(errosPlano({ titulo: 'x'.repeat(201), responsavelEmail: null }).titulo);
+  assert.ok(errosPlano({ titulo: 'Ok', responsavelEmail: 'sem-arroba' }).responsavel_email);
+  assert.deepEqual(errosPlano({ titulo: 'Ok', responsavelEmail: 'a@b.ao' }), {});
+  assert.ok(errosBanco({ enunciado: 'x?', bloco: 1, tipoResposta: 'TEXTO', opcoes: [], diaSemana: 8 }).dia_semana);
+  assert.deepEqual(errosBanco({ enunciado: 'x?', bloco: 1, tipoResposta: 'TEXTO', opcoes: [], diaSemana: 0 }), {});
+  const p = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: [], respostas: [], idade: null })?.campo, 'perguntas_json');
+  assert.equal(errosConsumidor({ nome: ' ', perguntas: p, respostas: [{ id: 'a', resposta: 'x' }], idade: null })?.campo, 'consumidor_nome');
+  assert.match(errosConsumidor({ nome: 'Rosa', perguntas: p, respostas: [{ id: 'a', resposta: 'sim' }, { id: 'b', resposta: ' ' }], idade: null })?.mensagem ?? '', /1 pergunta/);
+  assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: p, respostas: [{ id: '', resposta: 'sim' }, { id: '', resposta: 'não' }], idade: 130 })?.campo, 'consumidor_idade');
+  assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: p, respostas: [{ id: '', resposta: 'sim' }, { id: '', resposta: 'não' }], idade: 30 }), null);
+});
+
+test('trava: plano de ação só da gestão, origem fixa e título obrigatório', () => {
+  const u = ambiente();
+  try {
+    assert.ok(erroDe(() => u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: ' ' })).detalhes?.erros?.titulo);
+    assert.ok(erroDe(() => u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Reforçar formação', responsavel_email: 'x' })).detalhes?.erros?.responsavel_email);
+    assert.ok(erroDe(() => u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Reforçar formação', origem_resposta_id: 'nao-existe' })).detalhes?.erros?.origem_resposta_id);
+    const pl = u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Reforçar formação', prioridade: 'ALTA' });
+    assert.equal(pl.status, 'ABERTO');
+    assert.equal(u.registros.atualizar(u.gestor1, 'planos_acao_pesquisa', String(pl.id), { status: 'CONCLUIDO' }).status, 'CONCLUIDO');
+    assert.ok(erroDe(() => u.registros.criar(u.promotor1, 'planos_acao_pesquisa', { titulo: 'X' })).status >= 400);
+    assert.ok(erroDe(() => u.registros.arquivar(u.gestor1, 'planos_acao_pesquisa', String(pl.id))).status >= 400);
+  } finally { u.fechar(); }
+});
+
+test('trava: banco de perguntas (função CONSUMIDOR, opções, dia da rotação) só da gestão', () => {
+  const t = ambiente();
+  try {
+    const b = t.registros.criar(t.gestor1, 'banco_perguntas_pesquisa', { enunciado: ' Gostou do produto? ', funcao_alvo: 'CONSUMIDOR', tipo_resposta: 'OPCAO', opcoes: '["Sim","Não"]', dia_semana: 3 });
+    assert.equal(b.enunciado, 'Gostou do produto?'); assert.equal(b.ativo, true);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'banco_perguntas_pesquisa', { enunciado: 'X?', funcao_alvo: 'CONSUMIDOR', tipo_resposta: 'OPCAO', opcoes: '["só uma"]' })).detalhes?.erros?.opcoes);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'banco_perguntas_pesquisa', { enunciado: 'X?', funcao_alvo: 'CAMPO', opcoes: 'x' })).detalhes?.erros?.opcoes);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'banco_perguntas_pesquisa', { enunciado: 'X?', funcao_alvo: 'CAMPO', dia_semana: 9 })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'banco_perguntas_pesquisa', { enunciado: 'X?', funcao_alvo: 'OUTRA' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'banco_perguntas_pesquisa', { enunciado: 'X?', funcao_alvo: 'CAMPO' })).status >= 400);
+    assert.equal(t.registros.atualizar(t.gestor1, 'banco_perguntas_pesquisa', String(b.id), { ativo: false }).ativo, false);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'banco_perguntas_pesquisa', String(b.id))).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: pesquisa do consumidor — nome, respostas completas, ação existente, imutável', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Degustação Kero' });
+    const ficha = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const user = { ...t.promotor1, colaborador_id: ficha.id };
+    const base = { acao_id: acao.id, consumidor_nome: 'Rosa', perguntas_json: '[{"id":"a","enunciado":"Gostou?"},{"id":"b","enunciado":"Compra?"}]', respostas_json: '[{"id":"a","resposta":"Sim"},{"id":"b","resposta":"Talvez"}]' };
+    assert.ok(erroDe(() => t.registros.criar(user, 'pesquisas_consumidor', { ...base, acao_id: 'nao-existe' })).detalhes?.erros?.acao_id);
+    assert.ok(erroDe(() => t.registros.criar(user, 'pesquisas_consumidor', { ...base, consumidor_nome: ' ' })).detalhes?.erros?.consumidor_nome);
+    assert.ok(erroDe(() => t.registros.criar(user, 'pesquisas_consumidor', { ...base, respostas_json: '[{"id":"a","resposta":"Sim"}]' })).detalhes?.erros?.respostas_json);
+    assert.ok(erroDe(() => t.registros.criar(user, 'pesquisas_consumidor', { ...base, perguntas_json: 'x' })).detalhes?.erros?.perguntas_json);
+    assert.ok(erroDe(() => t.registros.criar(user, 'pesquisas_consumidor', { ...base, consumidor_idade: 200 })).status >= 400);
+    const r = t.registros.criar(user, 'pesquisas_consumidor', { ...base, consumidor_idade: 31, colaborador_nome: 'Fraude', data: '2020-01-01' });
+    assert.equal(r.acao_nome, 'Degustação Kero'); assert.equal(r.colaborador_nome, 'Ana'); assert.notEqual(r.data, '2020-01-01');
+    assert.ok(erroDe(() => t.registros.atualizar(user, 'pesquisas_consumidor', String(r.id), { observacoes: 'x' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'pesquisas_consumidor', String(r.id))).status >= 400);
+  } finally { t.fechar(); }
+});
