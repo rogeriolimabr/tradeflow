@@ -30,7 +30,7 @@ export const tarefasDiariasCampo = definirRecurso({
     { nome: 'data', rotulo: 'Dia', tipo: 'data', lista: true, filtro: true },
     { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'PENDENTE', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'concluida_em', rotulo: 'Concluída em', tipo: 'dataHora', somenteLeitura: true },
-    { nome: 'origem', rotulo: 'Origem', tipo: 'enum', opcoes: ORIGENS, padrao: 'MANUAL', lista: true, filtro: true },
+    { nome: 'origem', rotulo: 'Origem', tipo: 'enum', opcoes: ORIGENS, lista: true, filtro: true },
     { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', filtro: true },
     { nome: 'criado_por_id', rotulo: 'Criada por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'criado_por_nome', rotulo: 'Criada por', tipo: 'texto', max: 200, somenteLeitura: true },
