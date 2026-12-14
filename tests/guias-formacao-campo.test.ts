@@ -49,3 +49,44 @@ test('trava: slide do guia com título, funções válidas, passos e bloqueios l
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'guias_slide_campo', s.id)).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava: mensagem do supervisor com remetente do servidor, só os dois a leem, destinatário marca lida uma vez', () => {
+  const t = ambiente();
+  try {
+    const sup = { ...t.gestor1, id: 'u-s1', nome: 'Sup 1', email: 's1@x.ao' };
+    const prom = { ...t.promotor1, email: 'p1@x.ao' };
+    const outro = { ...t.promotor1, id: 'u-p2', nome: 'Promotor 2', email: 'p2@x.ao' };
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal' });
+    assert.ok(erroDe(() => t.registros.criar(sup, 'mensagens_supervisor_campo', { acao_id: acao.id, texto: ' ' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(sup, 'mensagens_supervisor_campo', { acao_id: 'nada', texto: 'Olá' })).status >= 400);
+    const m = t.registros.criar(sup, 'mensagens_supervisor_campo', { acao_id: acao.id, texto: ' Passe pela loja 3 ', para_user_id: 'u-p1', de_nome: 'Falso', de_user_id: 'x' });
+    assert.equal(m.texto, 'Passe pela loja 3'); assert.equal(m.de_user_id, 'u-s1'); assert.equal(m.de_nome, 'Sup 1'); assert.equal(m.acao_nome, 'Natal'); assert.equal(m.lida_em, null);
+    assert.equal(t.registros.listar(prom, 'mensagens_supervisor_campo', {}).itens?.length, 1);
+    assert.equal(t.registros.listar(outro, 'mensagens_supervisor_campo', {}).itens?.length, 0);
+    assert.ok(erroDe(() => t.registros.atualizar(sup, 'mensagens_supervisor_campo', m.id, { lida_em: '2020-01-01T00:00:00Z' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.atualizar(prom, 'mensagens_supervisor_campo', m.id, { texto: 'Outra' })).status >= 400);
+    const lida = t.registros.atualizar(prom, 'mensagens_supervisor_campo', m.id, { lida_em: '2020-01-01T00:00:00Z' });
+    assert.ok(lida.lida_em && !String(lida.lida_em).startsWith('2020'));
+    assert.equal(t.registros.atualizar(prom, 'mensagens_supervisor_campo', m.id, {}).lida_em, lida.lida_em);
+    assert.ok(erroDe(() => t.registros.arquivar(sup, 'mensagens_supervisor_campo', m.id)).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: indicação de treinamento com e-mail válido, quem indicou do servidor, só quem recebe a marca vista uma vez', () => {
+  const t = ambiente();
+  try {
+    const gestor = { ...t.gestor1, email: 'g1@x.ao' };
+    const prom = { ...t.promotor1, email: 'p1@x.ao' };
+    assert.ok(erroDe(() => t.registros.criar(gestor, 'indicacoes_treinamento_campo', { email: 'sem-arroba', treinamento_titulo: 'Cowbell' })).detalhes?.erros?.email);
+    assert.ok(erroDe(() => t.registros.criar(gestor, 'indicacoes_treinamento_campo', { email: 'p1@x.ao', treinamento_titulo: ' ' })).detalhes?.erros?.treinamento_titulo);
+    assert.ok(erroDe(() => t.registros.criar(prom, 'indicacoes_treinamento_campo', { email: 'p1@x.ao', treinamento_titulo: 'X' })).status >= 400);
+    const i = t.registros.criar(gestor, 'indicacoes_treinamento_campo', { email: ' P1@X.ao ', treinamento_titulo: ' Cowbell ', indicado_por_nome: 'Falso', visto: true });
+    assert.equal(i.email, 'p1@x.ao'); assert.equal(i.treinamento_titulo, 'Cowbell'); assert.equal(i.indicado_por_id, 'u-g1'); assert.equal(i.indicado_por_nome, 'Gestor 1'); assert.equal(i.visto, false);
+    assert.equal(t.registros.listar(prom, 'indicacoes_treinamento_campo', {}).itens?.length, 1);
+    assert.ok(erroDe(() => t.registros.atualizar(gestor, 'indicacoes_treinamento_campo', i.id, { visto: true })).status >= 400);
+    assert.ok(erroDe(() => t.registros.atualizar(prom, 'indicacoes_treinamento_campo', i.id, { motivo: 'x' })).status >= 400);
+    const v = t.registros.atualizar(prom, 'indicacoes_treinamento_campo', i.id, { visto: true, visto_em: '2020-01-01T00:00:00Z' });
+    assert.equal(v.visto, true); assert.ok(v.visto_em && !String(v.visto_em).startsWith('2020'));
+    assert.equal(t.registros.atualizar(prom, 'indicacoes_treinamento_campo', i.id, { visto: false }).visto, true);
+  } finally { t.fechar(); }
+});
