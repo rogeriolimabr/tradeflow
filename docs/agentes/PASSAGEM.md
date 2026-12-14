@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-14 · T40p (faixa B) · PR (ver título 'T40p') · pronto (verificar passou) · ecrã `/votacao` das campanhas de vídeo (lista por votos, Votar, mensagem do servidor). 2 testes. Falta (T40): folga semanal e ponto extra sem fonte, IA da apresentação. Próxima [B]: T53, T60, T62 ou T54 (ecrãs).
 - 2026-12-14 · T50h (faixa C) · PR (ver título 'T50h') · pronto (verificar passou) · configuração do campo: navegação, definições do sistema (valor por tipo, log automático) e log imutável, esquema 660, 3 testes. Falta (T50): PlaybookExecucao, ecrãs. Próxima [C]: T50 (resto), T51 ou T49.
 - 2026-12-14 · T43e (faixa C) · PR (ver título 'T43e') · parcial (verificar a correr) · `mecanicas_voucher` (esquema 660, uma ativa por ação, só gestão) e regras puras da tabela Cowbell (vouchers por embalagem, parseValorKz, mapearProduto). 3 testes. Falta (T43): FaturaTroca (número normalizado/match, estado, foto hash) e ParticipanteVoucher, ecrãs. Próxima [C]: T43 (resto), T42 (ecrãs) ou T44.
 - 2026-12-14 · T50g (faixa C) · PR (ver título 'T50g') · pronto (verificar a correr) · corrige #282: `nosemgrep` no falso positivo de senha em guias-slide-campo.ts e supervisor com 'editar' em indicacoes_treinamento_campo (marcar vistas as que recebe). Próxima [C]: T50 (resto), T51 ou T49.
