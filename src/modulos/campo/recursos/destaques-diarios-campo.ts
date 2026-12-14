@@ -63,6 +63,18 @@ export const destaquesDiariosCampo = definirRecurso({
       fixar('motivo', String(final.motivo).trim()); fixar('pontos', pontosDoDestaque(final.pontos));
       fixar('origem', 'MANUAL'); fixar('criado_por_nome', String(usuario.nome ?? '')); fixar('data_hora', new Date().toISOString());
     },
+    // Os pontos do destaque da promotora entram no ranking como evento (idempotente por destaque). A loja não tem pessoa, logo não pontua.
+    depois({ acao, registro, usuario, servicos }) {
+      if (acao !== 'criar' || registro.tipo !== 'PROMOTORA' || vazio(registro.colaborador_id)) return;
+      const pontos = Number(registro.pontos ?? 0);
+      if (!(pontos > 0)) return;
+      try {
+        servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'DESTAQUE_DIA', pontos, motivo: String(registro.motivo ?? ''), chave_idempotencia: `DESTAQUE:${registro.id}` }, {
+          porServico: true,
+          definir: { colaborador_id: registro.colaborador_id, acao_id: registro.acao_id ?? null, origem_id: String(registro.id) },
+        });
+      } catch { /* o ranking é auxiliar: nunca impede o destaque */ }
+    },
     antesDeArquivar({ falhar }) { falhar(422, 'Um destaque do dia não se arquiva; corrija-o.'); },
   },
 });

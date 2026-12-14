@@ -128,6 +128,20 @@ export const execucoesRoteiroCampo = definirRecurso({
       }
       fixar('motivo_correcao', null);
     },
+    // Passo concluído pela primeira vez → pontos do item entram no ranking (idempotente por execução; correções não repetem).
+    depois({ acao, registro, atual, usuario, servicos }) {
+      if (acao !== 'criar' && acao !== 'editar') return;
+      const agora = registro.concluido === true || registro.concluido === 1;
+      const antes = !!atual && (atual.concluido === true || atual.concluido === 1);
+      const pontos = Number(registro.pontos_ganhos ?? 0);
+      if (!agora || antes || !(pontos > 0) || vazio(registro.colaborador_id)) return;
+      try {
+        servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'PASSO_ROTEIRO', pontos, motivo: String(registro.roteiro_titulo ?? ''), chave_idempotencia: `ROTEIRO:${registro.id}` }, {
+          porServico: true,
+          definir: { colaborador_id: registro.colaborador_id, acao_id: registro.acao_id, origem_id: String(registro.id) },
+        });
+      } catch { /* o ranking é auxiliar: nunca impede o passo */ }
+    },
     antesDeArquivar({ falhar }) { falhar(422, 'Um passo executado não se arquiva.'); },
   },
 });
