@@ -188,3 +188,6 @@ Sem biblioteca externa: réplica das regras de PedidoAcessoCampo e ContaSemPerfi
 
 ## 14/12/2026 — TV TradeFlow (T51)
 Sem biblioteca externa: réplica das regras de CanalTVTradeFlow, ConteudoTVCowbell e AnuncioTVCowbell (Base44, só leitura) sobre o padrão de recursos do Campo; regras puras em campo/tv.ts.
+
+## 14/12/2026 — Carteira pré-paga (T33)
+- Wallet/Transaction e as funções debitoDiarioWallets, recarregarWallet e aprovarRecarga do Base44 (só leitura); nada externo a reutilizar. **Decisão:** recursos próprios no módulo Organização, regras puras testáveis em carteira.ts; sem agendador (como as outras rotinas).
