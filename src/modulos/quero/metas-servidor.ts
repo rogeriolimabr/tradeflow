@@ -19,8 +19,10 @@ export type ResultadoApuramento = { mes: string; ambiente_teste: boolean; vended
  * O vendedor de cada evento vem da venda; o ambiente (teste/real) vem do vendedor e é o do utilizador que consulta.
  */
 export function apuramentoDeMetas(s: Leitor, usuario: Usuario, consulta: { mes?: string; vendedor_id?: string } = {}, agora = new Date().toISOString()): ResultadoApuramento {
-  s.registros.exigir(usuario, 'ler', 'quero_metas_comerciais');
-  const funcao = ehAdmin(usuario) ? 'ADMIN' : String(usuario.papel ?? '').toUpperCase();
+  // O papel VENDEDOR vem do cadastro da equipa (o papel de acesso do vendedor é `promotor`): cadastro ativo e associado a este utilizador.
+  const vendedorPeloCadastro = !ehAdmin(usuario) && s.store.todos('cadastros_equipa').some((c) => !c.arquivado && (c.empresa_id ?? null) === (usuario.empresa_id ?? null) && campos(c).user_id === usuario.id && campos(c).funcao === 'VENDEDOR' && campos(c).estado_acesso === 'ATIVO');
+  if (!vendedorPeloCadastro) s.registros.exigir(usuario, 'ler', 'quero_metas_comerciais'); // o vendedor só vê as suas (alvo fixado abaixo)
+  const funcao = ehAdmin(usuario) ? 'ADMIN' : vendedorPeloCadastro ? 'VENDEDOR' : String(usuario.papel ?? '').toUpperCase();
   const alvo = alvoDoApuramento(funcao, usuario.id, consulta.vendedor_id?.trim() || undefined);
   const mes = validarMes(consulta.mes?.trim() || undefined, agora);
   const empresa = usuario.empresa_id ?? null;

@@ -57,3 +57,19 @@ test('serviço quero.apurarMetasMes devolve o apuramento e traduz erros em HTTP'
     assert.throws(() => t.quero.apurarMetasMes(t.gestor1, { mes: 'x' }), (e: Error & { status?: number }) => e.status === 400);
   } finally { t.fechar(); }
 });
+
+test('T60f: vendedor (função do cadastro da equipa) só apura as suas metas, mesmo pedindo outro vendedor', () => {
+  const t = cenario();
+  try {
+    t.venda('a', t.promotor1.id); t.venda('b', 'u-v2');
+    t.evento('a', 'RECONHECIMENTO', 100, '2026-12-02T10:00:00Z', '1');
+    t.evento('b', 'RECONHECIMENTO', 700, '2026-12-02T10:00:00Z', '2');
+    const cad = (estado: string, funcao = 'VENDEDOR') => ({ matricula: `M${estado}`, empresa_id: t.emp1.id, criado_em: 'x', atualizado_em: 'x', arquivado: 0, versao: 1, nome: 'V', email: `v-${estado}@x.ao`, funcao, estado_acesso: estado, user_id: t.promotor1.id });
+    assert.throws(() => apuramentoDeMetas(t, t.promotor1, { mes: '2026-12' }), (e: Error & { status?: number }) => e.status === 403); // sem cadastro: continua recusado
+    t.store.inserir('cadastros_equipa', { id: 'c-inativo', ...cad('INATIVO') });
+    assert.throws(() => apuramentoDeMetas(t, t.promotor1, { mes: '2026-12' }), (e: Error & { status?: number }) => e.status === 403);
+    t.store.inserir('cadastros_equipa', { id: 'c-ativo', ...cad('ATIVO') });
+    const r = apuramentoDeMetas(t, t.promotor1, { mes: '2026-12', vendedor_id: 'u-v2' });
+    assert.equal(r.total, 100); // pediu u-v2, recebe só o seu
+  } finally { t.fechar(); }
+});
