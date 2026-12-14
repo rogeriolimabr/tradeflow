@@ -2,6 +2,7 @@
 import type { Usuario } from '../../../nucleo/tipos.ts';
 import type { CorpoAnularPedido, CorpoCancelarLote, CorpoReconciliar, CorpoVendaDireta } from '../entradas-http.ts';
 
+// tipo-unknown: resposta dos serviços JS, só passa à rota e daí ao JSON
 export type Resultado = Record<string, unknown> & { _repetido?: boolean };
 
 export type ServicosQuero = {
