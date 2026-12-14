@@ -28,7 +28,7 @@ export const curtidasTv = definirRecurso({
       const fixar = (k: string, v: string | null) => { valores[k] = v; final[k] = v; };
       if (atual) { falhar(422, 'Uma curtida registada não se altera.'); return; }
       if (!usuario.id) { falhar(401, 'Sessão necessária.'); return; }
-      let conteudo: Record<string, unknown>;
+      let conteudo: Record<string, unknown>; // tipo-unknown: registo genérico do armazenamento
       try { conteudo = servicos.registros.obterNoEscopo(usuario, 'conteudos_tv', String(final.conteudo_id ?? '')); } catch { erros.conteudo_id = 'Conteúdo inexistente.'; return; }
       if (conteudo.pendente_aprovacao || !conteudo.ativo) { erros.conteudo_id = 'Só se curte um conteúdo ativo.'; return; }
       const repetida = servicos.store.todos('curtidas_tv').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.user_id === usuario.id && r.conteudo_id === final.conteudo_id);

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { anuncioNaJanela, corValida, enderecoValido, errosAnuncioTv, errosCanalTv, errosConteudoTv, lerVantagensTv, mesmoNomeCanal } from '../src/modulos/campo/tv.ts';
+import { duracaoSessaoTv, anuncioNaJanela, corValida, enderecoValido, errosAnuncioTv, errosCanalTv, errosConteudoTv, lerVantagensTv, mesmoNomeCanal } from '../src/modulos/campo/tv.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -84,5 +84,40 @@ test('trava: anúncio da TV só da gestão, janela de datas válida, autor do se
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'anuncios_tv', { titulo: 'X', mensagem: 'Y', tipo: 'info', exibe_de: '2026-12-10', exibe_ate: '2026-12-01' })).detalhes?.erros?.exibe_ate);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'anuncios_tv', { titulo: 'X', mensagem: 'Y', tipo: 'info', link: 'http://x' })).detalhes?.erros?.link);
     assert.equal(t.registros.atualizar(t.gestor1, 'anuncios_tv', a.id, { ativo: false }).ativo, false);
+  } finally { t.fechar(); }
+});
+
+test('trava: curtida da TV — uma por pessoa e conteúdo, dados do servidor, só o autor retira', () => {
+  const t = ambiente();
+  try {
+    t.registros.criar(t.gestor1, 'canais_tv', { nome: 'Canal A' });
+    const c = t.registros.criar(t.gestor1, 'conteudos_tv', { canal: 'Canal A', categoria: 'COMMERCIAL', titulo: 'Spot' });
+    const pend = t.registros.criar(t.promotor1, 'conteudos_tv', { canal: 'Canal A', categoria: 'EPISODIO', origem_video: 'GALERIA' });
+    const l = t.registros.criar(t.promotor1, 'curtidas_tv', { conteudo_id: c.id, user_nome: 'Outro', categoria: 'X' });
+    assert.equal(l.user_id, 'u-p1'); assert.equal(l.user_nome, 'Promotor 1'); assert.equal(l.categoria, 'COMMERCIAL');
+    assert.equal(erroDe(() => t.registros.criar(t.promotor1, 'curtidas_tv', { conteudo_id: c.id })).status, 409);
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'curtidas_tv', { conteudo_id: pend.id })).detalhes?.erros?.conteudo_id);
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'curtidas_tv', { conteudo_id: 'nada' })).detalhes?.erros?.conteudo_id);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'curtidas_tv', l.id, { categoria: 'Y' })).status >= 400);
+    t.registros.arquivar(t.promotor1, 'curtidas_tv', l.id);
+    assert.ok(t.registros.criar(t.promotor1, 'curtidas_tv', { conteudo_id: c.id }).id);
+  } finally { t.fechar(); }
+});
+
+test('trava: sessão da TV — nasce ativa, heartbeat, encerra com duração, não reabre', () => {
+  assert.equal(duracaoSessaoTv('2026-12-14T10:00:00Z', '2026-12-14T10:01:30Z'), 90);
+  assert.equal(duracaoSessaoTv('2026-12-14T10:00:00Z', '2026-12-14T09:00:00Z'), 0);
+  assert.equal(duracaoSessaoTv('x', 'y'), 0);
+  const t = ambiente();
+  try {
+    const s = t.registros.criar(t.promotor1, 'sessoes_tv', { session_id: 'abc', canal: 'Canal A', status: 'ENCERRADA', duracao_segundos: 99, user_id: 'x' });
+    assert.equal(s.status, 'ATIVA'); assert.equal(s.user_id, 'u-p1'); assert.equal(s.duracao_segundos, 0);
+    assert.equal(erroDe(() => t.registros.criar(t.promotor1, 'sessoes_tv', { session_id: 'abc' })).status, 409);
+    const hb = t.registros.atualizar(t.promotor1, 'sessoes_tv', s.id, { canal: 'Canal B' });
+    assert.equal(hb.status, 'ATIVA'); assert.equal(hb.canal, 'Canal B');
+    const fim = t.registros.atualizar(t.promotor1, 'sessoes_tv', s.id, { status: 'ENCERRADA', duracao_segundos: 5000 });
+    assert.equal(fim.status, 'ENCERRADA'); assert.ok(fim.saiu_em); assert.ok(Number(fim.duracao_segundos) < 5);
+    assert.equal(erroDe(() => t.registros.atualizar(t.promotor1, 'sessoes_tv', s.id, { status: 'ATIVA' })).status, 422);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'sessoes_tv', s.id)).status >= 400);
   } finally { t.fechar(); }
 });
