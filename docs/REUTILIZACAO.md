@@ -185,3 +185,6 @@ Sem biblioteca externa: réplica das regras de PedidoAcessoCampo e ContaSemPerfi
 
 ## 14/12/2026 — Rede social interna (T32)
 - PostRedeSocial/StoryRedeSocial do Base44 (só leitura); nada externo a reutilizar. **Decisão:** recursos próprios no módulo Organização, comentários como recurso à parte (no Base44 vivem dentro do post) para terem autor e hora do servidor.
+
+## 14/12/2026 — TV TradeFlow (T51)
+Sem biblioteca externa: réplica das regras de CanalTVTradeFlow, ConteudoTVCowbell e AnuncioTVCowbell (Base44, só leitura) sobre o padrão de recursos do Campo; regras puras em campo/tv.ts.
