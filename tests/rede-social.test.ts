@@ -78,3 +78,52 @@ test('trava: curtir alterna, uma por pessoa; post removido não se curte', () =>
     assert.equal(erroDe(() => acao(promotor2(t))).status >= 400, true);
   } finally { t.fechar(); }
 });
+
+const story = (t: Amb, quem: Amb['gestor1'], extra: Record<string, unknown> = {}) => // tipo-unknown: valores de campo variados
+  t.registros.criar(quem, 'stories_rede_social', { midia_url: 'mp/s.jpg', empresa_id: t.emp1.id, ...extra });
+
+test('trava: story com mídia obrigatória, autor e expiração de 24 h do servidor', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => story(t, t.promotor1, { midia_url: '' })).detalhes?.erros.midia_url);
+    const s = story(t, t.promotor1, { autor_id: 'x', expira_em: '2000-01-01T00:00:00Z' });
+    assert.equal(s.autor_id, 'u-p1');
+    const h = (Date.parse(String(s.expira_em)) - Date.now()) / 3_600_000;
+    assert.ok(h > 23.9 && h <= 24);
+  } finally { t.fechar(); }
+});
+
+test('trava: só o autor ou a gestão alteram o story; o prazo não se muda', () => {
+  const t = ambiente();
+  try {
+    const s = story(t, t.promotor1);
+    assert.equal(erroDe(() => t.registros.atualizar(promotor2(t), 'stories_rede_social', String(s.id), { legenda: 'x' })).status, 403);
+    const e = t.registros.atualizar(t.promotor1, 'stories_rede_social', String(s.id), { legenda: 'ok', expira_em: '2999-01-01T00:00:00Z' });
+    assert.equal(e.legenda, 'ok'); assert.equal(e.expira_em, s.expira_em);
+  } finally { t.fechar(); }
+});
+
+test('trava: visualizar conta cada pessoa uma vez e não conta o autor', () => {
+  const t = ambiente();
+  try {
+    const s = story(t, t.promotor1); const id = String(s.id);
+    const ver = (q: Amb['gestor1']) => t.registros.executarAcao(q, 'stories_rede_social', id, 'visualizar');
+    ver(t.promotor1); ver(promotor2(t)); ver(promotor2(t)); ver(t.gestor1);
+    assert.equal(JSON.parse(String(t.registros.obter(t.gestor1, 'stories_rede_social', id).visualizacoes)).length, 2);
+  } finally { t.fechar(); }
+});
+
+test('trava: comentário só em post existente da empresa e no feed; imutável; autor do servidor', () => {
+  const t = ambiente();
+  try {
+    const p = post(t, t.gestor1);
+    const com = (extra: Record<string, unknown>) => t.registros.criar(t.promotor1, 'comentarios_rede_social', { empresa_id: t.emp1.id, post_id: p.id, texto: 'Boa!', ...extra }); // tipo-unknown: valores de campo variados
+    const c = com({ autor_id: 'x' });
+    assert.equal(c.autor_id, 'u-p1');
+    assert.ok(erroDe(() => com({ texto: ' ' })).detalhes?.erros.texto);
+    assert.equal(erroDe(() => com({ post_id: 'nao-existe' })).status >= 400, true);
+    assert.equal(erroDe(() => t.registros.atualizar(t.promotor1, 'comentarios_rede_social', String(c.id), { texto: 'x' })).status >= 400, true);
+    t.registros.atualizar(t.gestor1, 'posts_rede_social', String(p.id), { moderacao_status: 'REJEITADO', moderacao_motivo: 'x' });
+    assert.equal(erroDe(() => com({})).status, 409);
+  } finally { t.fechar(); }
+});

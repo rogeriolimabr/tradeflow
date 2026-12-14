@@ -94,3 +94,85 @@ export const postsRedeSocial = definirRecurso({
       } },
   ],
 });
+
+const HORAS_STORY = 24;
+/**
+ * Story (réplica de StoryRedeSocial do Base44): mídia obrigatória, expira 24 h depois de criado (hora do servidor); autor do
+ * servidor; só o autor ou a gestão alteram; depois de expirado deixa de aparecer a quem não é autor nem gestão; a ação
+ * `visualizar` regista cada pessoa uma só vez (o autor não conta).
+ */
+export const storiesRedeSocial = definirRecurso({
+  nome: 'stories_rede_social',
+  rotulo: 'Stories',
+  singular: 'Story',
+  icone: 'camara',
+  campoTitulo: 'legenda',
+  ordemPadrao: '-criado_em',
+  descricao: 'Fotos e vídeos curtos que desaparecem ao fim de 24 horas.',
+  campos: [
+    { nome: 'midia_url', rotulo: 'Mídia', tipo: 'texto', obrigatorio: true, max: 500 },
+    { nome: 'tipo_midia', rotulo: 'Tipo de mídia', tipo: 'enum', opcoes: [op('imagem', 'Imagem'), op('video', 'Vídeo')], padrao: 'imagem' },
+    { nome: 'legenda', rotulo: 'Legenda', tipo: 'texto', max: 300, lista: true },
+    { nome: 'autor_id', rotulo: 'ID do autor', tipo: 'texto', somenteLeitura: true, max: 80 },
+    { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', somenteLeitura: true, max: 120, lista: true },
+    { nome: 'visualizacoes', rotulo: 'Quem viu (JSON)', tipo: 'textoLongo', somenteLeitura: true, max: 20000 },
+    { nome: 'expira_em', rotulo: 'Expira em', tipo: 'dataHora', somenteLeitura: true, lista: true },
+  ],
+  escopo: (r, { usuario, pode }) => pode('arquivar', 'stories_rede_social') || r.autor_id === usuario.id || Date.parse(String(r.expira_em)) > Date.now(),
+  regras: {
+    antesDeGravar({ usuario, atual, valores, final, pode, falhar, definir }) {
+      const fixar = (k: string, v: string | null) => { valores[k] = v; final[k] = v; };
+      if (!atual) {
+        fixar('autor_id', usuario.id); fixar('autor_nome', usuario.nome ?? null); fixar('visualizacoes', null);
+        fixar('expira_em', new Date(Date.now() + HORAS_STORY * 3_600_000).toISOString());
+        return;
+      }
+      if ('visualizacoes' in definir) return; // ação `visualizar` (serviço)
+      if (atual.autor_id !== usuario.id && !pode('arquivar', 'stories_rede_social')) falhar(403, 'Só o autor altera o seu story.');
+      for (const k of ['autor_id', 'autor_nome', 'visualizacoes', 'expira_em']) fixar(k, atual[k] as string | null);
+    },
+  },
+  acoes: [
+    { chave: 'visualizar', rotulo: 'Marcar como visto', icone: 'acao', permissao: 'ler',
+      executar: ({ registro, usuario, servicos }) => {
+        if (Date.parse(String(registro.expira_em)) <= Date.now()) throw Object.assign(new Error('O story já expirou.'), { status: 409 });
+        const ids = lerIds(registro.visualizacoes);
+        if (registro.autor_id === usuario.id || ids.includes(usuario.id)) return { visualizacoes: ids.length };
+        const novos = [...ids, usuario.id];
+        servicos.registros.atualizar(usuario, 'stories_rede_social', String(registro.id), {}, { porServico: true, definir: { visualizacoes: JSON.stringify(novos) } });
+        return { visualizacoes: novos.length };
+      } },
+  ],
+});
+
+/**
+ * Comentário de uma publicação (o Base44 guarda-os dentro do post; aqui é um recurso próprio para ter autor e hora do
+ * servidor): texto obrigatório, post da mesma empresa e ainda no feed; imutável; só o autor ou a gestão arquivam.
+ */
+export const comentariosRedeSocial = definirRecurso({
+  nome: 'comentarios_rede_social',
+  rotulo: 'Comentários',
+  singular: 'Comentário',
+  icone: 'documento',
+  campoTitulo: 'texto',
+  ordemPadrao: 'criado_em',
+  descricao: 'Comentários nas publicações da rede social interna.',
+  campos: [
+    { nome: 'post_id', rotulo: 'Publicação', tipo: 'ref', ref: 'posts_rede_social', obrigatorio: true, filtro: true },
+    { nome: 'texto', rotulo: 'Comentário', tipo: 'textoLongo', obrigatorio: true, max: 1000, lista: true },
+    { nome: 'autor_id', rotulo: 'ID do autor', tipo: 'texto', somenteLeitura: true, max: 80 },
+    { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', somenteLeitura: true, max: 120, lista: true },
+  ],
+  regras: {
+    antesDeGravar({ usuario, atual, valores, final, servicos, falhar }) {
+      if (atual) return falhar(409, 'O comentário não se altera depois de publicado.');
+      const p = servicos.store.obter('posts_rede_social', String(final.post_id));
+      if (!p) return falhar(422, 'Publicação inexistente.');
+      const empresa = String(final.empresa_id ?? usuario.empresa_id ?? '');
+      if (String(p.empresa_id ?? '') !== empresa) return falhar(403, 'A publicação é de outra empresa.');
+      if (p.moderacao_status === 'REJEITADO' || p.arquivado) return falhar(409, 'A publicação foi removida do feed.');
+      valores.autor_id = usuario.id; final.autor_id = usuario.id;
+      valores.autor_nome = usuario.nome ?? null; final.autor_nome = usuario.nome ?? null;
+    },
+  },
+});

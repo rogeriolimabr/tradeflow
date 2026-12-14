@@ -182,3 +182,6 @@ Sem biblioteca externa: réplica das regras de treinamentoProdutosCowbell (Base4
 
 ## 14/12/2026 — Acessos do campo (T49a)
 Sem biblioteca externa: réplica das regras de PedidoAcessoCampo e ContaSemPerfilCampo (Base44) sobre o mesmo padrão dos recursos de campo.
+
+## 14/12/2026 — Rede social interna (T32)
+- PostRedeSocial/StoryRedeSocial do Base44 (só leitura); nada externo a reutilizar. **Decisão:** recursos próprios no módulo Organização, comentários como recurso à parte (no Base44 vivem dentro do post) para terem autor e hora do servidor.
