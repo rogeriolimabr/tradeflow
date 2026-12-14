@@ -1,0 +1,93 @@
+// Regras puras da pesquisa semanal por função (réplica de base44/shared/pesquisaFuncao.ts e da função pesquisaCampo). Não lê nem grava nada.
+
+export type ConjuntoPesquisa = 'ESCRITORIO_GESTAO' | 'SUPERVISOR' | 'CAMPO';
+export const CONJUNTOS: readonly ConjuntoPesquisa[] = ['ESCRITORIO_GESTAO', 'SUPERVISOR', 'CAMPO'];
+export const TIPOS_RESPOSTA = ['TEXTO', 'LOJA', 'OPCAO'] as const;
+export const TIPOS_PERGUNTA = ['DIA', 'CONQUISTA', 'IA', 'LIVRE'] as const;
+
+/** Blocos obrigatórios: 1, 2 e o «amanhã» (6). Só se exigem os que têm perguntas para a pessoa. */
+export const BLOCOS_OBRIGATORIOS: readonly number[] = [1, 2, 6];
+export const BLOCO_AMANHA = 6;
+/** Uma resposta só conta com pelo menos 3 letras (já sem espaços nas pontas) e guarda-se até 2000. */
+export const MIN_RESPOSTA = 3;
+export const MAX_RESPOSTA = 2000;
+
+const ESCRITORIO = new Set(['COORDENADOR', 'GERENTE']);
+const CAMPO = new Set(['PROMOTOR', 'REPOSITOR']);
+
+/** Função do colaborador → conjunto de perguntas. Função vazia ou sem conjunto (ex.: MOTORISTA, OUTRO) ⇒ null (não responde). */
+export function conjuntoPorFuncao(funcao: string | null | undefined): ConjuntoPesquisa | null {
+  const f = String(funcao ?? '').toUpperCase().trim();
+  if (!f) return null;
+  if (f === 'SUPERVISOR') return 'SUPERVISOR';
+  if (CAMPO.has(f)) return 'CAMPO';
+  if (ESCRITORIO.has(f)) return 'ESCRITORIO_GESTAO';
+  return null;
+}
+
+/** Erros de uma pergunta: enunciado obrigatório, bloco 1–6, opções só (e obrigatórias) para OPCAO. */
+export function errosPergunta(p: { enunciado: string | null; bloco: number | null; tipoResposta: string | null; opcoes: string[] }): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!p.enunciado || !p.enunciado.trim()) e.enunciado = 'Escreve a pergunta.';
+  if (p.bloco !== null && !(Number.isInteger(p.bloco) && p.bloco >= 1 && p.bloco <= 6)) e.bloco = 'O bloco vai de 1 a 6.';
+  if (p.tipoResposta === 'OPCAO' && p.opcoes.filter((o) => o.trim()).length < 2) e.opcoes = 'Uma pergunta de opção precisa de pelo menos duas opções.';
+  if (p.tipoResposta !== 'OPCAO' && p.opcoes.length) e.opcoes = 'Só as perguntas de opção têm opções.';
+  return e;
+}
+
+/** Erro da pesquisa: semana e título obrigatórios; data fim não antes da de início; pontos por resposta ≥ 0. */
+export function errosPesquisa(p: { semana: string | null; titulo: string | null; inicio: string | null; fim: string | null; pontos: number | null }): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!p.semana || !p.semana.trim()) e.semana = 'Indica a semana.';
+  if (!p.titulo || !p.titulo.trim()) e.titulo = 'Indica o título.';
+  if (p.inicio && p.fim && p.fim < p.inicio) e.data_fim = 'A data de fim não pode ser antes da de início.';
+  if (p.pontos !== null && !(Number.isFinite(p.pontos) && p.pontos >= 0)) e.pontos_por_acerto = 'Os pontos não podem ser negativos.';
+  return e;
+}
+
+export interface PerguntaResp { id: string; bloco: number; opcoes: string[]; tipoResposta: string }
+
+/** Perguntas do conjunto da pessoa; as do tema TRADEFLOW valem também para a função exata. Só a versão atual conta. */
+// tipo-unknown: linhas dos recursos, só se leem funcao_alvo, tema e versao
+export function perguntasDoConjunto<T extends { funcao_alvo?: unknown; tema?: unknown; versao?: unknown }>(todas: T[], conjunto: ConjuntoPesquisa, funcao: string | null): T[] {
+  return todas.filter((p) => {
+    if (p.versao && p.versao !== 'atual') return false;
+    if (String(p.tema ?? '').toUpperCase() === 'TRADEFLOW') return p.funcao_alvo === conjunto || (funcao !== null && p.funcao_alvo === funcao);
+    return p.funcao_alvo === conjunto;
+  });
+}
+
+export interface ResultadoResposta {
+  erro: { status: number; mensagem: string } | null;
+  detalhe: { pergunta_id: string; bloco: number; resposta: string }[];
+  respondidas: number; total: number; aproveitamento: number; pontos: number;
+}
+
+/**
+ * Valida e pontua uma resposta: cada bloco obrigatório (1, 2, 6) com perguntas precisa de pelo menos uma resposta com ≥3 letras;
+ * pergunta de opção só aceita uma das opções; aproveitamento = respondidas ÷ total; pontos = perguntas dos blocos obrigatórios × pontos por resposta.
+ */
+// tipo-unknown: respostas vindas do cliente, cada uma lida como texto e validada
+export function avaliarResposta(perguntas: PerguntaResp[], dadas: Record<string, unknown>, pontosPorResposta: number): ResultadoResposta {
+  const vazioRes = { detalhe: [], respondidas: 0, total: perguntas.length, aproveitamento: 0, pontos: 0 };
+  if (!perguntas.length) return { ...vazioRes, erro: { status: 400, mensagem: 'Pesquisa sem perguntas para a tua função.' } };
+  const detalhe: ResultadoResposta['detalhe'] = [];
+  const preenchido = new Set<number>();
+  for (const p of perguntas) {
+    const texto = String(dadas[p.id] ?? '').trim();
+    if (texto.length < MIN_RESPOSTA) continue;
+    if (p.tipoResposta === 'OPCAO' && !p.opcoes.includes(texto)) return { ...vazioRes, erro: { status: 400, mensagem: 'Escolhe uma das opções indicadas.' } };
+    preenchido.add(p.bloco);
+    detalhe.push({ pergunta_id: p.id, bloco: p.bloco, resposta: texto.slice(0, MAX_RESPOSTA) });
+  }
+  const blocosComPerguntas = new Set(perguntas.map((p) => p.bloco));
+  for (const b of BLOCOS_OBRIGATORIOS) {
+    if (blocosComPerguntas.has(b) && !preenchido.has(b)) return { ...vazioRes, erro: { status: 400, mensagem: `O bloco ${b === BLOCO_AMANHA ? 'Amanhã' : b} é obrigatório.` } };
+  }
+  const obrigatorias = perguntas.filter((p) => BLOCOS_OBRIGATORIAS_INCLUI(p.bloco)).length;
+  return {
+    erro: null, detalhe, respondidas: detalhe.length, total: perguntas.length,
+    aproveitamento: Math.round((detalhe.length / perguntas.length) * 100), pontos: obrigatorias * pontosPorResposta,
+  };
+}
+const BLOCOS_OBRIGATORIAS_INCLUI = (b: number): boolean => BLOCOS_OBRIGATORIOS.includes(b);

@@ -1,0 +1,70 @@
+// Pesquisa semanal (PesquisaSemanalCampo, PerguntaPesquisaSemanal) do Base44: uma trava, um teste.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import { conjuntoPorFuncao, errosPergunta, errosPesquisa, avaliarResposta, perguntasDoConjunto } from '../src/modulos/campo/pesquisa-semanal.ts';
+
+type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
+
+test('regras puras: conjunto por função, blocos obrigatórios, opções e pontos', () => {
+  assert.equal(conjuntoPorFuncao('promotor'), 'CAMPO');
+  assert.equal(conjuntoPorFuncao('REPOSITOR'), 'CAMPO');
+  assert.equal(conjuntoPorFuncao('SUPERVISOR'), 'SUPERVISOR');
+  assert.equal(conjuntoPorFuncao('GERENTE'), 'ESCRITORIO_GESTAO');
+  assert.equal(conjuntoPorFuncao('MOTORISTA'), null);
+  assert.equal(conjuntoPorFuncao(''), null);
+  assert.ok(errosPergunta({ enunciado: ' ', bloco: 7, tipoResposta: 'OPCAO', opcoes: ['só uma'] }).bloco);
+  assert.ok(errosPergunta({ enunciado: 'x?', bloco: 1, tipoResposta: 'OPCAO', opcoes: ['a'] }).opcoes);
+  assert.ok(errosPergunta({ enunciado: 'x?', bloco: 1, tipoResposta: 'TEXTO', opcoes: ['a', 'b'] }).opcoes);
+  assert.deepEqual(errosPergunta({ enunciado: 'x?', bloco: 6, tipoResposta: 'OPCAO', opcoes: ['a', 'b'] }), {});
+  assert.ok(errosPesquisa({ semana: '2026-W50', titulo: 'T', inicio: '2026-12-10', fim: '2026-12-01', pontos: 2 }).data_fim);
+  assert.ok(errosPesquisa({ semana: '', titulo: '', inicio: null, fim: null, pontos: -1 }).pontos_por_acerto);
+  const ps = [
+    { id: 'a', bloco: 1, opcoes: [], tipoResposta: 'TEXTO' }, { id: 'b', bloco: 3, opcoes: [], tipoResposta: 'TEXTO' },
+    { id: 'c', bloco: 6, opcoes: ['Kero', 'Shoprite'], tipoResposta: 'OPCAO' },
+  ];
+  assert.equal(avaliarResposta([], {}, 2).erro?.status, 400);
+  assert.match(avaliarResposta(ps, { a: 'correu bem', b: 'visitei' }, 2).erro?.mensagem ?? '', /Amanhã/);
+  assert.match(avaliarResposta(ps, { a: 'ok', c: 'Kero' }, 2).erro?.mensagem ?? '', /obrigatório/); // «ok» tem menos de 3 letras
+  assert.ok(avaliarResposta(ps, { a: 'correu bem', c: 'Outra' }, 2).erro);
+  const ok = avaliarResposta(ps, { a: 'correu bem', c: 'Kero' }, 2);
+  assert.equal(ok.erro, null);
+  assert.equal(ok.respondidas, 2); assert.equal(ok.total, 3); assert.equal(ok.aproveitamento, 67); assert.equal(ok.pontos, 4);
+  const todas = [{ funcao_alvo: 'CAMPO' }, { funcao_alvo: 'SUPERVISOR' }, { funcao_alvo: 'PROMOTOR', tema: 'TRADEFLOW' }, { funcao_alvo: 'CAMPO', versao: 'anterior' }];
+  assert.equal(perguntasDoConjunto(todas, 'CAMPO', 'PROMOTOR').length, 2);
+});
+
+test('trava: pesquisa única por semana, semana fixa, só a gestão escreve e não se arquiva', () => {
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W50', titulo: 'Reflexão da semana' });
+    assert.equal(p.pontos_por_acerto, 2);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W50', titulo: 'Outra' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W51', titulo: 'X', data_inicio: '2026-12-10', data_fim: '2026-12-01' })).detalhes?.erros?.data_fim);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'pesquisas_semanais_campo', String(p.id), { semana: '2026-W51' })).detalhes?.erros?.semana);
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'pesquisas_semanais_campo', { semana: '2026-W52', titulo: 'X' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'pesquisas_semanais_campo', String(p.id))).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: pergunta herda a semana, opções só em OPCAO, pesquisa fixa, não se arquiva', () => {
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W50', titulo: 'Reflexão' });
+    const q = t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: '  O que correu bem?  ', funcao_alvo: 'CAMPO', bloco: 1, semana: 'X' });
+    assert.equal(q.semana, '2026-W50');
+    assert.equal(q.enunciado, 'O que correu bem?');
+    assert.equal(q.tipo_resposta, 'TEXTO');
+    const o = t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'Qual loja amanhã?', funcao_alvo: 'CAMPO', bloco: 6, tipo_resposta: 'OPCAO', opcoes: '["Kero","Shoprite"]' });
+    assert.equal(o.opcoes, '["Kero","Shoprite"]');
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'X?', funcao_alvo: 'CAMPO', tipo_resposta: 'OPCAO', opcoes: '["só uma"]' })).detalhes?.erros?.opcoes);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'X?', funcao_alvo: 'CAMPO', opcoes: 'não é json' })).detalhes?.erros?.opcoes);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: 'nao-existe', enunciado: 'X?', funcao_alvo: 'CAMPO' })).detalhes?.erros?.pesquisa_id);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'X?', funcao_alvo: 'CAMPO', bloco: 9 })).status >= 400);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'perguntas_pesquisa_semanal', String(q.id), { pesquisa_id: 'outra' })).detalhes?.erros?.pesquisa_id);
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'perguntas_pesquisa_semanal', { pesquisa_id: p.id, enunciado: 'X?', funcao_alvo: 'CAMPO' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'perguntas_pesquisa_semanal', String(q.id))).status >= 400);
+  } finally { t.fechar(); }
+});
