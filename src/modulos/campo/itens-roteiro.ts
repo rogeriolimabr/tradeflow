@@ -1,0 +1,71 @@
+// Regras puras dos passos do roteiro da ação (réplica de RoteiroItem e execucaoCampo do Base44). Não lê nem grava nada.
+
+export const CAMPOS_PASSO = ['CONCLUSAO', 'TEXTO', 'TEXTO_LONGO', 'NUMERO', 'MOEDA', 'OPCAO', 'MULTIPLA', 'SIM_NAO', 'DATA'] as const;
+export type CampoPasso = (typeof CAMPOS_PASSO)[number];
+
+/** Lista de textos guardada em JSON (opções, público): limpa, sem vazios nem repetidos; null se não for uma lista de textos. */
+export function listaDeTextosJson(v: string | null | undefined, max = 50): string[] | null {
+  if (v == null || String(v).trim() === '') return [];
+  let p: unknown; // tipo-unknown: JSON de entrada
+  try { p = JSON.parse(String(v)); } catch { return null; }
+  if (!Array.isArray(p) || p.some((x) => typeof x !== 'string')) return null;
+  const l = [...new Set((p as string[]).map((x) => x.trim().slice(0, 120)).filter(Boolean))];
+  return l.length > max ? null : l;
+}
+
+/** Tipo de resposta do passo: o campo_tipo; OPCAO/MULTIPLA sem opções caem para texto longo; sem campo, deriva do tipo. */
+export function campoDoPasso(item: { campo_tipo?: string | null; tipo?: string | null; opcoes?: readonly string[] | null }): string {
+  const direto = (item.campo_tipo ?? '').toUpperCase();
+  const opcoes = item.opcoes ?? [];
+  if (direto) return (direto === 'OPCAO' || direto === 'MULTIPLA') && !opcoes.length ? 'TEXTO_LONGO' : direto;
+  if (item.tipo === 'pergunta') return 'TEXTO';
+  if (item.tipo === 'checklist') return opcoes.length ? 'MULTIPLA' : 'TEXTO_LONGO';
+  return 'CONCLUSAO';
+}
+
+/** O passo é visível para a função: sem público, TODOS ou a função na lista. */
+export function passoVisivel(publico: readonly string[] | null | undefined, funcao: string | null | undefined): boolean {
+  const p = (publico ?? []).filter(Boolean);
+  return p.length === 0 || p.includes('TODOS') || (!!funcao && p.includes(funcao));
+}
+
+export type RespostaPasso = { resposta?: string | null; resposta_opcao?: string | null; resposta_numero?: number | null; resposta_lista?: readonly string[] | null };
+
+/** Valida a resposta ao concluir o passo, pelo tipo do campo (mesmas mensagens do Base44). null = válida. */
+export function erroRespostaPasso(item: { campo_tipo?: string | null; tipo?: string | null; opcoes?: readonly string[] | null; obrigatorio?: boolean }, r: RespostaPasso): string | null {
+  const opcoes = item.opcoes ?? [];
+  const obrig = !!item.obrigatorio;
+  const campo = campoDoPasso(item);
+  const texto = (r.resposta ?? '').trim();
+  const opcao = (r.resposta_opcao ?? '').trim();
+  const lista = r.resposta_lista ?? [];
+  const numero = r.resposta_numero ?? null;
+  if (campo === 'OPCAO') {
+    if (!opcao && obrig) return 'Escolha uma opção para esta atividade.';
+    if (opcao && opcoes.length && !opcoes.includes(opcao)) return 'Opção inválida.';
+  } else if (campo === 'MULTIPLA') {
+    if (!lista.length && obrig) return 'Marque pelo menos uma opção.';
+    if (opcoes.length && lista.some((x) => !opcoes.includes(x))) return 'Opção inválida.';
+  } else if (campo === 'NUMERO' || campo === 'MOEDA') {
+    if (numero === null && obrig) return 'Informe um valor numérico.';
+    if (numero !== null && numero < 0) return 'O valor não pode ser negativo.';
+  } else if (campo === 'SIM_NAO') {
+    if (!opcao && obrig) return 'Responda sim ou não.';
+    if (opcao && !['SIM', 'NAO'].includes(opcao)) return 'Resposta inválida.';
+  } else if (campo === 'DATA') {
+    if (!texto && obrig) return 'Informe a data.';
+    if (texto && Number.isNaN(new Date(texto).getTime())) return 'Data inválida.';
+  } else if ((campo === 'TEXTO' || campo === 'TEXTO_LONGO') && !texto && obrig) return 'Preencha a resposta desta atividade.';
+  return null;
+}
+
+/** Pontos do passo ao concluir: os do item (nunca negativos); zero se a ação não pontua. */
+export function pontosDoPasso(pontosItem: number | null | undefined, pontuacaoAtiva = true): number {
+  return pontuacaoAtiva ? Math.max(0, Number(pontosItem ?? 0) || 0) : 0;
+}
+
+/** Evidência: se o passo a exige, tem de haver foto ou a pendência declarada (foto na fila / sem foto). */
+export function erroEvidenciaPasso(o: { exigida: boolean; fotoId?: string | null; pendente?: string | null }): string | null {
+  if (!o.exigida || (o.fotoId ?? '') || ['FOTO_NA_FILA', 'SEM_FOTO_DECLARADA'].includes(o.pendente ?? '')) return null;
+  return 'Esta atividade exige uma foto de evidência. Tire a foto no cartão do passo e tente de novo.';
+}
