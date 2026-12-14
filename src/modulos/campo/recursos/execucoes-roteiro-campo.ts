@@ -145,7 +145,7 @@ export const execucoesRoteiroCampo = definirRecurso({
         definir: { colaborador_id: registro.colaborador_id, acao_id: registro.acao_id, origem_id: String(registro.id) },
       });
       try {
-        if (!pontuacaoLigada(servicos.store.todos('acoes_campo').find((x) => x.id === registro.acao_id))) return;
+        if (!pontuacaoLigada(servicos.store.todos('acoes_campo').find((x) => x.id === registro.acao_id && x.empresa_id === registro.empresa_id))) return;
         if (pontos > 0) lancar({ tipo: 'PASSO_ROTEIRO', pontos, motivo: String(registro.roteiro_titulo ?? '') }, `ROTEIRO:${registro.id}`);
         const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
         const pessoa = servicos.store.todos('colaboradores').find((c) => c.id === colab);
