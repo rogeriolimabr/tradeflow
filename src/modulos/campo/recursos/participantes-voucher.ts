@@ -3,11 +3,11 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { ORIGENS_CUPOM, aplicarCorrecaoTroca, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../participante-voucher.ts';
+import { ORIGENS_CUPOM, aplicarCorrecaoTroca, atribuirNumerosAuto, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../participante-voucher.ts';
 
 const ESTADOS = [op('VALIDA', 'Válida', 'verde'), op('EM_REVISAO', 'Em revisão', 'amarelo'), op('ANULADA', 'Anulada', 'cinza')];
 const SO_SERVIDOR = ['acao_nome', 'loja_nome', 'numero_factura', 'data_factura', 'valor_factura', 'promotora_nome', 'user_id', 'qtd_embalagens', 'qtd_vouchers',
-  'estado_troca', 'prova_entrega', 'prova_parcial', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora', 'correcao_voucher_numero', 'correcao_loja_nome', 'correcao_motivo', 'editado_supervisor', 'correcoes_historico'];
+  'estado_troca', 'voucher_numero_auto', 'prova_entrega', 'prova_parcial', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora', 'correcao_voucher_numero', 'correcao_loja_nome', 'correcao_motivo', 'editado_supervisor', 'correcoes_historico'];
 
 /**
  * Participante de uma troca de vouchers (réplica de ParticipanteVoucher): quem trocou, numa fatura da ação (troca_id = faturas_troca).
@@ -50,6 +50,8 @@ export const participantesVoucher = definirRecurso({
     { nome: 'foto_cupom_lng', rotulo: 'Longitude da foto', tipo: 'coordenada', min: -180, max: 180 },
     { nome: 'foto_cupom_precisao_m', rotulo: 'Precisão do GPS (m)', tipo: 'numero', min: 0 },
     { nome: 'voucher_numero', rotulo: 'Números dos cupões', tipo: 'texto', max: 200, ajuda: 'Um número de 5 dígitos por voucher.' },
+    { nome: 'numeros_automaticos', rotulo: 'Atribuir números do bloco', tipo: 'booleano', padrao: false, ajuda: 'Sem números escritos, o servidor atribui os próximos livres do bloco da loja.' },
+    { nome: 'voucher_numero_auto', rotulo: 'Números atribuídos automaticamente', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'estado_troca', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'EM_REVISAO', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'anulado_por_id', rotulo: 'Anulado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'anulado_por_nome', rotulo: 'Anulado por', tipo: 'texto', max: 200, somenteLeitura: true },
@@ -112,6 +114,18 @@ export const participantesVoucher = definirRecurso({
         if ('erro' in nums) { if (nums.status === 409) ctx.falhar(409, nums.erro); else erros.voucher_numero = nums.erro; return; }
         fixar('voucher_numero', nums.numeros.join(','));
       }
+      else if (final.numeros_automaticos === true) { // sem números escritos: próximos livres do bloco da loja (o original fica em voucher_numero_auto)
+        const loja = String(fatura.loja_nome ?? '').trim().toLowerCase();
+        const movimentosDaLoja = servicos.store.todos('movimentos_cupao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id
+          && (String(r.loja_nome ?? '').trim().toLowerCase() === loja || String(r.loja_nome ?? '').trim() === '')).map((r) => ({ id: String(r.id), tipo: String(r.tipo), loja: String(r.loja_nome ?? '').trim().toLowerCase(),
+          serie_inicial: String(r.serie_inicial ?? ''), serie_final: String(r.serie_final ?? ''), quantidade: Number(r.quantidade) || 0, cupao_numero: String(r.cupao_numero ?? ''), promotora_id: String(r.promotora_id ?? ''),
+          saldo_delta: Number(r.saldo_delta) || 0, anula_movimento_id: String(r.anula_movimento_id ?? ''), talao_ultimo_usado: Number(r.talao_ultimo_usado) || 0, criado_em: String(r.criado_em ?? ''), talao_ajustado_em: String(r.talao_ajustado_em ?? '') }));
+        const reservados = servicos.store.todos('pedidos_correcao_cupao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id && r.status === 'PENDENTE' && !vazio(r.numero_novo)).map((r) => String(r.numero_novo));
+        const auto = atribuirNumerosAuto({ movimentosDaLoja, vouchersUsados: ativos.map((r) => String(r.voucher_numero ?? '')), reservados, vouchers: troca.vouchers });
+        if ('erro' in auto) { ctx.falhar(auto.status, auto.erro); return; }
+        fixar('voucher_numero', auto.numeros.join(',')); fixar('voucher_numero_auto', auto.numeros.join(','));
+      }
+      fixar('numeros_automaticos', false);
       fixar('editado_supervisor', false); fixar('origem_cupom', prova.origem); fixar('prova_entrega', prova.prova_entrega); fixar('prova_parcial', prova.prova_parcial);
       if (!vazio(final.foto_cupom_uri) && vazio(final.foto_cupom_em)) fixar('foto_cupom_em', new Date().toISOString());
       fixar('telefone', telefone); fixar('nome_completo', String(final.nome_completo).trim());

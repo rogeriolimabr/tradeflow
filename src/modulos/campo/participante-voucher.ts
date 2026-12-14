@@ -2,7 +2,8 @@
 import { z } from 'zod';
 import { calcularVouchersLista } from './mecanica-voucher.ts';
 import type { ItemEmbalagem } from './mecanica-voucher.ts';
-import { validarListaCupoes } from './cupoes.ts';
+import { blocosDaLoja, numerosUsados, proximosNumerosBloco, validarListaCupoes } from './cupoes.ts';
+import type { MovimentoCupao } from './cupoes.ts';
 
 const ItemSchema = z.object({ tipo: z.string().min(1).max(30), qtd: z.number().finite() });
 const ListaSchema = z.array(ItemSchema).min(1).max(20);
@@ -108,4 +109,18 @@ export function aplicarCorrecaoTroca(o: { veEquipa: boolean; estado: string; vou
   }
   if (!historico.length) return { status: 422, erro: 'Nada a corrigir: indique números ou loja diferentes.' };
   return { numeros, loja, historico };
+}
+
+/**
+ * Atribuição automática (AUTO_NUMEROS do Base44): os próximos números livres do bloco da loja, um por voucher. Usados = consumos do razão e vouchers
+ * de trocas não anuladas; reservados = números novos de pedidos de correção pendentes. Sem bloco → 422 (SEM_BLOCO); bloco esgotado → 422 (BLOCO_ESGOTADO).
+ */
+export function atribuirNumerosAuto(o: { movimentosDaLoja: MovimentoCupao[]; vouchersUsados: string[]; reservados: Iterable<string>; vouchers: number }):
+  { numeros: string[]; bloco: string | null } | { erro: string; status: number; codigo: 'SEM_BLOCO' | 'BLOCO_ESGOTADO' } {
+  const usados = numerosUsados(o.movimentosDaLoja, o.vouchersUsados);
+  const blocos = blocosDaLoja(o.movimentosDaLoja, usados);
+  if (!blocos.length) return { erro: 'Sem bloco de cupões atribuído a esta loja. Peça ao supervisor.', status: 422, codigo: 'SEM_BLOCO' };
+  const p = proximosNumerosBloco(blocos, usados, new Set(o.reservados), o.vouchers);
+  if (p.bloco_esgotado) return { erro: `Bloco de cupões esgotado (restantes: ${p.restantes}). Peça ao supervisor.`, status: 422, codigo: 'BLOCO_ESGOTADO' };
+  return { numeros: p.numeros, bloco: p.bloco ? `${p.bloco.si}-${p.bloco.sf}` : null };
 }

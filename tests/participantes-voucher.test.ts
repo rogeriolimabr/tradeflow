@@ -171,3 +171,30 @@ test('trava: corrigir troca só pela supervisão, motivo obrigatório, históric
     assert.equal(JSON.parse(String(corrigir(t.gestor1, a.id).correcoes_historico)).length, 3); // histórico só cresce
   } finally { t.fechar(); }
 });
+
+test('trava: números atribuídos automaticamente a partir do bloco da loja', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const f = (n: string, loja = 'Kero Kilamba') => t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: n, loja_nome: loja, data_fatura: '2026-12-10' });
+    const novo = (fat: { id: Valor }, extra: Record<string, Valor> = {}) => ({ acao_id: acao.id, troca_id: fat.id, nome_completo: 'João Silva', telefone: '923456789',
+      embalagens_lista: lista({ tipo: '350g', qtd: 1 }), request_id: `r-${Math.random()}`, numeros_automaticos: true, ...extra }); // 2 vouchers
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f('1')))).status, 422); // sem bloco
+    t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: ana.id, loja_nome: 'Kero Kilamba', quantidade: 5, serie_inicial: '50001', serie_final: '50005' });
+    const a = t.registros.criar(promotor, 'participantes_voucher', novo(f('2')));
+    assert.equal(a.voucher_numero, '50001,50002');
+    assert.equal(a.voucher_numero_auto, '50001,50002');
+    const b = t.registros.criar(promotor, 'participantes_voucher', novo(f('3')));
+    assert.equal(b.voucher_numero, '50003,50004');
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f('4')))).status, 422); // só resta 1: esgotado
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f('5', 'Outra Loja')))).status, 422); // outra loja sem bloco
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { motivo_anulacao: 'engano de registo' });
+    t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(a.id), 'anular');
+    assert.equal(t.registros.criar(promotor, 'participantes_voucher', novo(f('6'))).voucher_numero, '50001,50002'); // anulada liberta os números
+    const m = t.registros.criar(promotor, 'participantes_voucher', novo(f('7'), { voucher_numero: '50005 50099' })); // escritos à mão: valem, sem auto
+    assert.equal(m.voucher_numero, '50005,50099');
+    assert.ok(!m.voucher_numero_auto);
+  } finally { t.fechar(); }
+});
