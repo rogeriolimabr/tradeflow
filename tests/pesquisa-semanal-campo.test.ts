@@ -103,6 +103,9 @@ test('regras puras: plano de ação, banco de perguntas e pesquisa do consumidor
   assert.deepEqual(errosBanco({ enunciado: 'x?', bloco: 1, tipoResposta: 'TEXTO', opcoes: [], diaSemana: 0 }), {});
   const p = [{ id: 'a' }, { id: 'b' }];
   assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: [], respostas: [], idade: null })?.campo, 'perguntas_json');
+  const onze = Array.from({ length: 11 }, (_, i) => ({ id: `q${i}`, resposta: 'x' }));
+  assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: onze, respostas: onze, idade: null })?.campo, 'perguntas_json');
+  assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: p, respostas: onze, idade: null })?.campo, 'respostas_json');
   assert.equal(errosConsumidor({ nome: ' ', perguntas: p, respostas: [{ id: 'a', resposta: 'x' }], idade: null })?.campo, 'consumidor_nome');
   assert.match(errosConsumidor({ nome: 'Rosa', perguntas: p, respostas: [{ id: 'a', resposta: 'sim' }, { id: 'b', resposta: ' ' }], idade: null })?.mensagem ?? '', /1 pergunta/);
   assert.equal(errosConsumidor({ nome: 'Rosa', perguntas: p, respostas: [{ id: '', resposta: 'sim' }, { id: '', resposta: 'não' }], idade: 130 })?.campo, 'consumidor_idade');
@@ -115,6 +118,14 @@ test('trava: plano de ação só da gestão, origem fixa e título obrigatório'
     assert.ok(erroDe(() => u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: ' ' })).detalhes?.erros?.titulo);
     assert.ok(erroDe(() => u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Reforçar formação', responsavel_email: 'x' })).detalhes?.erros?.responsavel_email);
     assert.ok(erroDe(() => u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Reforçar formação', origem_resposta_id: 'nao-existe' })).detalhes?.erros?.origem_resposta_id);
+    const ps = u.registros.criar(u.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W50', titulo: 'Reflexão' });
+    const q1 = u.registros.criar(u.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: ps.id, enunciado: 'O que correu bem?', funcao_alvo: 'CAMPO', bloco: 1 });
+    const q6 = u.registros.criar(u.gestor1, 'perguntas_pesquisa_semanal', { pesquisa_id: ps.id, enunciado: 'Qual loja amanhã?', funcao_alvo: 'CAMPO', bloco: 6, tipo_resposta: 'OPCAO', opcoes: '["Kero","Shoprite"]' });
+    const ficha = u.registros.criar(u.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const resp = u.registros.criar({ ...u.promotor1, colaborador_id: ficha.id }, 'respostas_pesquisa_semanal', { pesquisa_id: ps.id, respostas_json: JSON.stringify({ [String(q1.id)]: 'correu bem', [String(q6.id)]: 'Kero' }) });
+    const doResp = u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Seguir a Ana', origem_resposta_id: resp.id, origem_nome: 'Fraude', semana: '' });
+    assert.equal(doResp.origem_nome, 'Ana'); assert.equal(doResp.semana, '2026-W50');
+    assert.ok(erroDe(() => u.registros.atualizar(u.gestor1, 'planos_acao_pesquisa', String(doResp.id), { origem_resposta_id: null })).detalhes?.erros?.origem_resposta_id);
     const pl = u.registros.criar(u.gestor1, 'planos_acao_pesquisa', { titulo: 'Reforçar formação', prioridade: 'ALTA' });
     assert.equal(pl.status, 'ABERTO');
     assert.equal(u.registros.atualizar(u.gestor1, 'planos_acao_pesquisa', String(pl.id), { status: 'CONCLUIDO' }).status, 'CONCLUIDO');

@@ -27,6 +27,7 @@ export interface ItemConsumidor { id: string; resposta: string }
 export function errosConsumidor(p: { nome: string | null; perguntas: { id: string }[]; respostas: ItemConsumidor[]; idade: number | null }): { campo: string; mensagem: string } | null {
   if (!p.perguntas.length || !p.respostas.length) return { campo: 'perguntas_json', mensagem: 'Perguntas e respostas são obrigatórias.' };
   if (p.perguntas.length > MAX_PERGUNTAS_CONSUMIDOR) return { campo: 'perguntas_json', mensagem: `No máximo ${MAX_PERGUNTAS_CONSUMIDOR} perguntas.` };
+  if (p.respostas.length > MAX_PERGUNTAS_CONSUMIDOR) return { campo: 'respostas_json', mensagem: `No máximo ${MAX_PERGUNTAS_CONSUMIDOR} respostas.` };
   if (!p.nome || !p.nome.trim()) return { campo: 'consumidor_nome', mensagem: 'O nome do consumidor é obrigatório.' };
   const faltam = p.perguntas.filter((q, i) => {
     const r = p.respostas.find((x) => x.id && x.id === q.id) ?? p.respostas[i];
