@@ -155,3 +155,27 @@ test('trava: estornar um pagamento é bloqueado se os reembolsos deixam de ter c
     assert.equal(t.store.obter('quero_pagamentos', pg.id)!.status, 'ESTORNADO');
   } finally { t.fechar(); }
 });
+
+test('auditoria (T54j): solicitar, autorizar e confirmar ficam registados com quem, estado antes/depois', () => {
+  const t = cenario();
+  try {
+    const { p } = t.comDevido();
+    const a = t.pedir(p, 1000);
+    t.autorizar(a.id);
+    t.r.atualizar(t.admin, 'quero_reembolsos', a.id, { data_pagamento: '2026-12-08', comprovativo: 'TRF-9' });
+    t.r.executarAcao(t.admin, 'quero_reembolsos', a.id, 'confirmar');
+    const lista = t.auditoria.listar(t.admin, { recurso: 'quero_reembolsos', registro_id: a.id, por_pagina: '50' }).itens;
+    assert.equal(lista.filter((e) => e.acao === 'criar').length, 1);
+    assert.equal(lista.find((e) => e.acao === 'criar')?.usuario_id, 'u-g1');
+    // tipo-unknown: valores arbitrários do JSON de auditoria, só comparados
+    type Par = [unknown, unknown];
+    const mudancas = (campo: string) => lista.filter((e) => e.alteracoes && typeof e.alteracoes === 'object' && campo in e.alteracoes)
+      .map((e) => ({ por: e.usuario_id, par: (e.alteracoes as Record<string, Par>)[campo] }));
+    const estados = mudancas('status').map((m) => m.par);
+    assert.ok(estados.some((par) => par?.[0] === 'SOLICITADO' && par?.[1] === 'AUTORIZADO'), 'autorização registada');
+    assert.ok(estados.some((par) => par?.[0] === 'AUTORIZADO' && par?.[1] === 'CONFIRMADO'), 'confirmação registada');
+    assert.ok(mudancas('status').every((m) => m.por === 'u-admin'), 'só o administrador mexe no estado');
+    assert.ok(mudancas('autorizado_por').some((m) => m.par?.[1] === 'u-admin'), 'quem autorizou registado');
+    assert.ok(mudancas('confirmado_por').some((m) => m.par?.[1] === 'u-admin'), 'quem confirmou registado');
+  } finally { t.fechar(); }
+});
