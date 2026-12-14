@@ -29,7 +29,7 @@ export const contasSemPerfilCampo = definirRecurso({
   regras: {
     antesDeGravar({ atual, valores, final, erros, servicos, usuario }) {
       const fixar = (k: string, v: string | null) => { valores[k] = v; final[k] = v; };
-      if (atual && String(final.user_id) !== String(atual.user_id)) { erros.user_id = 'A conta não muda.'; return; }
+      if (atual && String(final.user_id) !== String(atual.user_id)) { erros['user_id'] = 'A conta não muda.'; return; }
       const email = String(final.email ?? '').trim().toLowerCase();
       fixar('email', email);
       const outra = servicos.store.todos('contas_sem_perfil_campo').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.id !== atual?.id
