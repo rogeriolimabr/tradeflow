@@ -130,7 +130,7 @@ export const transacoesCarteira = definirRecurso({
         if (registro.tipo !== 'RECARGA') falhar(400, 'O movimento não é uma recarga.');
         if (registro.estado !== 'PENDENTE') falhar(409, 'A recarga já foi processada.');
         const carteira = servicos.store.obter('carteiras_cliente', String(registro.carteira_id));
-        if (!carteira) falhar(404, 'Carteira não encontrada.');
+        if (!carteira) return falhar(404, 'Carteira não encontrada.');
         const c = recarregar(lerCarteira(carteira), num(registro.valor_kz));
         const agora = new Date().toISOString();
         // Primeiro o movimento (fecha a porta a uma segunda aprovação), depois o saldo.
