@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import type { Valor } from '../src/nucleo/tipos.ts';
-import { calcularTroca, erroDecidirParticipante, erroLimites, estadoPelaFatura, normalizarTelefone } from '../src/modulos/campo/participante-voucher.ts';
+import { calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../src/modulos/campo/participante-voucher.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -83,5 +83,47 @@ test('trava: vouchers e dados da fatura do servidor, limites, idempotência, con
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'participantes_voucher', String(p.id))).status >= 400);
     const nome = t.registros.atualizar(t.gestor1, 'participantes_voucher', String(p.id), { nome_completo: 'Outro Nome' });
     assert.equal(nome.nome_completo, 'João Silva');
+  } finally { t.fechar(); }
+});
+
+test('regras puras: prova da foto de entrega e números dos cupões', () => {
+  assert.deepEqual(provaDaFoto('camara_direta', 'u'), { origem: 'CAMARA_DIRETA', prova_entrega: true, prova_parcial: false });
+  assert.deepEqual(provaDaFoto('CAMARA_SISTEMA', 'u'), { origem: 'CAMARA_SISTEMA', prova_entrega: true, prova_parcial: true });
+  assert.equal(provaDaFoto('OFFLINE', 'u').prova_entrega, true);
+  assert.equal(provaDaFoto('GALERIA', 'u').prova_entrega, false);
+  assert.equal(provaDaFoto('SEM_FOTO', null).prova_entrega, false);
+  assert.equal(provaDaFoto('CAMARA_DIRETA', '').prova_entrega, false); // sem ficheiro não há prova
+  assert.equal(provaDaFoto('', null).origem, 'GALERIA');
+  assert.deepEqual(erroNumerosCupoes({ entrada: '51201 51202', vouchers: 2, usadosNaAcao: [] }), { numeros: ['51201', '51202'] });
+  assert.equal((erroNumerosCupoes({ entrada: '51201', vouchers: 2, usadosNaAcao: [] }) as { status: number }).status, 422);
+  assert.equal((erroNumerosCupoes({ entrada: '51201 51201', vouchers: 2, usadosNaAcao: [] }) as { status: number }).status, 422);
+  assert.equal((erroNumerosCupoes({ entrada: '51201 51202', vouchers: 2, usadosNaAcao: ['51202'] }) as { status: number }).status, 409);
+});
+
+test('trava: foto de entrega derivada pelo servidor e números dos cupões únicos na ação', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const f = (n: string) => t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: n, loja_nome: 'Kero', data_fatura: '2026-12-10' });
+    const novo = (fat: { id: Valor }, extra: Record<string, Valor>) => ({ acao_id: acao.id, troca_id: fat.id, nome_completo: 'João Silva', telefone: '923456789',
+      embalagens_lista: lista({ tipo: '350g', qtd: 1 }), request_id: `r-${Math.random()}`, ...extra }); // 350g: 2 vouchers
+    const a = t.registros.criar(promotor, 'participantes_voucher', novo(f('1'), { origem_cupom: 'CAMARA_SISTEMA', foto_cupom_uri: 'uri://f1', prova_entrega: false, voucher_numero: '51201 51202' }));
+    assert.equal(a.prova_entrega, true);
+    assert.equal(a.prova_parcial, true);
+    assert.equal(a.voucher_numero, '51201,51202');
+    assert.ok(a.foto_cupom_em);
+    const g = t.registros.criar(promotor, 'participantes_voucher', novo(f('2'), { origem_cupom: 'GALERIA', foto_cupom_uri: 'uri://f2', prova_entrega: true }));
+    assert.equal(g.prova_entrega, false);
+    const s = t.registros.criar(promotor, 'participantes_voucher', novo(f('3'), {}));
+    assert.equal(s.origem_cupom, 'GALERIA');
+    assert.equal(s.prova_entrega, false);
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f('4'), { voucher_numero: '51301' }))).detalhes?.erros?.voucher_numero); // 1 número para 2 vouchers
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f('5'), { voucher_numero: '51202 51203' }))).status, 409); // 51202 já usado
+    t.registros.executarAcao(t.gestor1, 'faturas_troca', String(f('6').id), 'conferir');
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { motivo_anulacao: 'engano de registo' });
+    t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(a.id), 'anular');
+    t.registros.criar(promotor, 'participantes_voucher', novo(f('7'), { voucher_numero: '51202 51203' })); // anulada liberta os números
   } finally { t.fechar(); }
 });

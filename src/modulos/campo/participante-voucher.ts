@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { calcularVouchersLista } from './mecanica-voucher.ts';
 import type { ItemEmbalagem } from './mecanica-voucher.ts';
+import { validarListaCupoes } from './cupoes.ts';
 
 const ItemSchema = z.object({ tipo: z.string().min(1).max(30), qtd: z.number().finite() });
 const ListaSchema = z.array(ItemSchema).min(1).max(20);
@@ -49,4 +50,25 @@ export function erroDecidirParticipante(o: { veEquipa: boolean; estado: string; 
   if (o.estado !== 'EM_REVISAO') return { status: 409, erro: 'Esta troca já foi decidida.' };
   if (o.estadoFatura !== 'VALIDA') return { status: 409, erro: 'Confira primeiro a fatura.' };
   return null;
+}
+
+/** Origens da foto dos vouchers entregues (Base44): câmara do app, câmara do sistema, galeria, fila offline, sem foto. */
+export const ORIGENS_CUPOM = ['CAMARA_DIRETA', 'CAMARA_SISTEMA', 'GALERIA', 'OFFLINE', 'SEM_FOTO'] as const;
+
+/** Prova de entrega: só com foto tirada na hora (câmara direta, do sistema ou offline); parcial = câmara do sistema; galeria e sem foto não contam. */
+export function provaDaFoto(origem: string | null | undefined, foto: string | null | undefined): { origem: string; prova_entrega: boolean; prova_parcial: boolean } {
+  const o = (origem ?? '').trim().toUpperCase() || 'GALERIA';
+  const tem = (foto ?? '').trim().length > 0;
+  return { origem: o, prova_entrega: tem && (o === 'CAMARA_DIRETA' || o === 'CAMARA_SISTEMA' || o === 'OFFLINE'), prova_parcial: o === 'CAMARA_SISTEMA' };
+}
+
+/** Números dos cupões da troca: um de 5 dígitos por voucher, sem repetidos, e nenhum já usado noutra troca (não anulada) da mesma ação. */
+export function erroNumerosCupoes(o: { entrada: string | null | undefined; vouchers: number; usadosNaAcao: Iterable<string> }):
+  { numeros: string[] } | { erro: string; status: number } {
+  const v = validarListaCupoes(o.entrada, o.vouchers);
+  if ('erro' in v) return { erro: v.erro, status: 422 };
+  const usados = new Set(o.usadosNaAcao);
+  const repetidos = v.numeros.filter((n) => usados.has(n));
+  if (repetidos.length) return { erro: `Números já usados noutra troca: ${repetidos.join(', ')}.`, status: 409 };
+  return { numeros: v.numeros };
 }

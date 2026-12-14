@@ -3,17 +3,17 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { calcularTroca, erroDecidirParticipante, erroLimites, estadoPelaFatura, normalizarTelefone } from '../participante-voucher.ts';
+import { ORIGENS_CUPOM, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../participante-voucher.ts';
 
 const ESTADOS = [op('VALIDA', 'Válida', 'verde'), op('EM_REVISAO', 'Em revisão', 'amarelo'), op('ANULADA', 'Anulada', 'cinza')];
 const SO_SERVIDOR = ['acao_nome', 'loja_nome', 'numero_factura', 'data_factura', 'valor_factura', 'promotora_nome', 'user_id', 'qtd_embalagens', 'qtd_vouchers',
-  'estado_troca', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora'];
+  'estado_troca', 'prova_entrega', 'prova_parcial', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora'];
 
 /**
  * Participante de uma troca de vouchers (réplica de ParticipanteVoucher): quem trocou, numa fatura da ação (troca_id = faturas_troca).
  * O servidor refaz os vouchers pela tabela da mecânica, aplica os limites da mecânica ativa (por telefone e por dia, 0 = sem limite),
  * copia loja/número/data da fatura e nasce VALIDA ou EM_REVISAO conforme a fatura (anulada = recusa). request_id único (reenvio não duplica).
- * Só a supervisão confirma (fatura válida) ou anula (motivo ≥5), uma só vez; não se edita nem se arquiva. Números dos cupões e fotos ficam para depois.
+ * Só a supervisão confirma (fatura válida) ou anula (motivo ≥5), uma só vez; não se edita nem se arquiva. Foto dos vouchers entregues (origem da foto → prova de entrega/parcial pelo servidor) e números dos cupões (um por voucher, sem repetidos nem usados noutra troca da ação).
  */
 export const participantesVoucher = definirRecurso({
   nome: 'participantes_voucher',
@@ -40,6 +40,16 @@ export const participantesVoucher = definirRecurso({
     { nome: 'embalagens_lista', rotulo: 'Embalagens (JSON)', tipo: 'textoLongo', max: 2000, obrigatorio: true, ajuda: 'Lista [{"tipo":"350g","qtd":2}]; os vouchers são calculados pelo servidor.' },
     { nome: 'qtd_embalagens', rotulo: 'Embalagens', tipo: 'numero', somenteLeitura: true },
     { nome: 'qtd_vouchers', rotulo: 'Vouchers', tipo: 'numero', somenteLeitura: true, lista: true },
+    { nome: 'foto_cupom_uri', rotulo: 'Foto dos vouchers entregues', tipo: 'texto', max: 400 },
+    { nome: 'origem_cupom', rotulo: 'Origem da foto', tipo: 'enum', padrao: 'GALERIA', filtro: true, opcoes: [op('CAMARA_DIRETA', 'Câmara do app', 'verde'), op('CAMARA_SISTEMA', 'Câmara do sistema', 'azul'),
+      op('GALERIA', 'Galeria', 'amarelo'), op('OFFLINE', 'Offline', 'azul'), op('SEM_FOTO', 'Sem foto', 'cinza')] },
+    { nome: 'prova_entrega', rotulo: 'Prova de entrega', tipo: 'booleano', padrao: false, somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'prova_parcial', rotulo: 'Prova parcial', tipo: 'booleano', padrao: false, somenteLeitura: true },
+    { nome: 'foto_cupom_em', rotulo: 'Foto tirada em', tipo: 'dataHora' },
+    { nome: 'foto_cupom_lat', rotulo: 'Latitude da foto', tipo: 'coordenada', min: -90, max: 90 },
+    { nome: 'foto_cupom_lng', rotulo: 'Longitude da foto', tipo: 'coordenada', min: -180, max: 180 },
+    { nome: 'foto_cupom_precisao_m', rotulo: 'Precisão do GPS (m)', tipo: 'numero', min: 0 },
+    { nome: 'voucher_numero', rotulo: 'Números dos cupões', tipo: 'texto', max: 200, ajuda: 'Um número de 5 dígitos por voucher.' },
     { nome: 'estado_troca', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'EM_REVISAO', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'anulado_por_id', rotulo: 'Anulado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'anulado_por_nome', rotulo: 'Anulado por', tipo: 'texto', max: 200, somenteLeitura: true },
@@ -89,6 +99,16 @@ export const participantesVoucher = definirRecurso({
       const lim = erroLimites({ novos: troca.vouchers, jaDoParticipante: soma(ativos.filter((r) => r.telefone === telefone)), jaDoDia: soma(ativos.filter((r) => r.data === dia)),
         limiteParticipante: Number(mec?.limite_vouchers_por_participante ?? 0), maxPorDia: Number(mec?.voucher_max_por_dia ?? 0) });
       if (lim) { ctx.falhar(409, lim); return; }
+      const prova = provaDaFoto(vazio(final.origem_cupom) ? null : String(final.origem_cupom), vazio(final.foto_cupom_uri) ? null : String(final.foto_cupom_uri));
+      if (!(ORIGENS_CUPOM as readonly string[]).includes(prova.origem)) { erros.origem_cupom = 'Origem da foto inválida.'; return; }
+      if (!vazio(final.voucher_numero)) {
+        const usadosNaAcao = ativos.flatMap((r) => String(r.voucher_numero ?? '').split(',').filter(Boolean));
+        const nums = erroNumerosCupoes({ entrada: String(final.voucher_numero), vouchers: troca.vouchers, usadosNaAcao });
+        if ('erro' in nums) { if (nums.status === 409) ctx.falhar(409, nums.erro); else erros.voucher_numero = nums.erro; return; }
+        fixar('voucher_numero', nums.numeros.join(','));
+      }
+      fixar('origem_cupom', prova.origem); fixar('prova_entrega', prova.prova_entrega); fixar('prova_parcial', prova.prova_parcial);
+      if (!vazio(final.foto_cupom_uri) && vazio(final.foto_cupom_em)) fixar('foto_cupom_em', new Date().toISOString());
       fixar('telefone', telefone); fixar('nome_completo', String(final.nome_completo).trim());
       fixar('embalagens_lista', JSON.stringify(troca.detalhe)); fixar('qtd_embalagens', troca.embalagens); fixar('qtd_vouchers', troca.vouchers);
       fixar('loja_nome', String(fatura.loja_nome ?? '')); fixar('numero_factura', String(fatura.numero_original ?? ''));
