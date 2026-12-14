@@ -38,7 +38,10 @@ export const pedidosPanico = definirRecurso({
     { nome: 'antes_pct', rotulo: 'Prateleira antes (%)', tipo: 'inteiro', min: 0, max: 100, somenteLeitura: true, padrao: 40 },
     { nome: 'depois_pct', rotulo: 'Prateleira depois (%)', tipo: 'inteiro', min: 0, max: 100 },
     { nome: 'resultado_kz', rotulo: 'Resultado em vendas (Kz)', tipo: 'inteiro', min: 0, max: 100000000000 },
-    { nome: 'promotor_nome', rotulo: 'Promotor', tipo: 'texto', max: 120 },
+    { nome: 'promotor_id', rotulo: 'Promotor (colaborador)', tipo: 'ref', ref: 'colaboradores', secao: 'Resolução' },
+    { nome: 'promotor_nome', rotulo: 'Promotor', tipo: 'texto', max: 120, secao: 'Resolução' },
+    { nome: 'foto_depois_url', rotulo: 'Foto da gôndola cheia', tipo: 'imagem', secao: 'Resolução' },
+    { nome: 'resolvido_em', rotulo: 'Resolvido em', tipo: 'dataHora', somenteLeitura: true, secao: 'Resolução' },
     { nome: 'solicitante_id', rotulo: 'ID de quem pediu', tipo: 'texto', somenteLeitura: true, max: 80 },
     { nome: 'solicitante_nome', rotulo: 'Quem pediu', tipo: 'texto', somenteLeitura: true, max: 120, lista: true },
     { nome: 'solicitante_telefone', rotulo: 'Telefone', tipo: 'texto', max: 40 },
@@ -52,7 +55,7 @@ export const pedidosPanico = definirRecurso({
         const carteira = servicos.store.todos('carteiras_cliente').find((c) => c.cliente_id === (usuario.empresa_id ?? final.empresa_id) && !c.arquivado);
         if (carteira?.estado === 'bloqueado') falhar(409, 'Cliente com saldo zerado: contacte o gestor para reativar a carteira.');
         fixar('estado', 'novo'); fixar('preco_kz', PRECO_PANICO_KZ); fixar('bonus_promotor_kz', BONUS_PROMOTOR_KZ); fixar('antes_pct', 40);
-        for (const k of ['depois_pct', 'resultado_kz', 'promotor_nome']) fixar(k, null);
+        for (const k of ['depois_pct', 'resultado_kz', 'promotor_id', 'promotor_nome', 'foto_depois_url', 'resolvido_em']) fixar(k, null);
         fixar('solicitante_id', usuario.id); fixar('solicitante_nome', usuario.nome ?? null);
         if (vazio(final.foto_url)) erros.foto_url = 'Tire a foto da gôndola vazia.';
         return;
@@ -60,14 +63,24 @@ export const pedidosPanico = definirRecurso({
       // Imutáveis para todos: preço, bónus, "antes" e quem pediu.
       for (const k of ['preco_kz', 'bonus_promotor_kz', 'antes_pct', 'solicitante_id', 'solicitante_nome']) fixar(k, atual[k] as Valor);
       if (!gestao) falhar(403, 'Só a gestão trata o pedido de pânico.');
+      for (const k of ['loja_nome', 'produto', 'foto_url', 'resolvido_em']) fixar(k, atual[k] as Valor);
       const de = String(atual.estado); const para = String(final.estado);
       if (!transicaoPermitida(de, para)) falhar(409, `O pedido não pode passar de «${de}» para «${para}».`);
       if (de === 'resolvido' || de === 'cancelado') {
         if (Object.keys(valores).some((k) => final[k] !== atual[k])) falhar(409, 'Um pedido resolvido ou cancelado não se altera.');
         return;
       }
+      if (!vazio(final.promotor_id)) {
+        const col = servicos.store.obter('colaboradores', String(final.promotor_id));
+        if (!col || col.empresa_id !== atual.empresa_id) erros.promotor_id = 'Promotor inexistente nesta empresa.';
+        else fixar('promotor_nome', String(col.nome ?? ''));
+      }
       if (para !== 'novo' && para !== 'cancelado' && vazio(final.promotor_nome)) erros.promotor_nome = 'Indique o promotor do pedido.';
       if (para === 'resolvido' && (typeof final.depois_pct !== 'number' || final.depois_pct < 0 || final.depois_pct > 100)) erros.depois_pct = 'Indique a % depois (0 a 100).';
+      if (para === 'resolvido') {
+        if (vazio(final.foto_depois_url)) erros.foto_depois_url = 'A foto da gôndola cheia é obrigatória para resolver.';
+        fixar('resolvido_em', new Date().toISOString());
+      }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um pedido de pânico não se arquiva: fica no histórico.'); },
   },

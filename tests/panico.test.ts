@@ -61,7 +61,7 @@ test('trava: estado só avança; promotor e % depois para resolver; resolvido n�
     assert.equal(mudar({ estado: 'atribuido', promotor_nome: 'Ana' }).estado, 'atribuido');
     mudar({ estado: 'em_curso' });
     assert.ok(erroDe(() => mudar({ estado: 'resolvido' })).detalhes?.erros.depois_pct);
-    assert.equal(mudar({ estado: 'resolvido', depois_pct: 98 }).estado, 'resolvido');
+    assert.equal(mudar({ estado: 'resolvido', depois_pct: 98, foto_depois_url: 'https://x/d.jpg' }).estado, 'resolvido');
     assert.equal(erroDe(() => mudar({ resultado_kz: 5 })).status, 409);
     assert.equal(erroDe(() => mudar({ estado: 'novo' })).status, 409);
     const c = String(pedido(t, t.promotor1).id);
@@ -74,5 +74,22 @@ test('trava: um pedido de pânico não se arquiva', () => {
   try {
     const p = pedido(t, t.promotor1);
     assert.equal(erroDe(() => t.registros.arquivar(t.admin, 'pedidos_panico', String(p.id))).status, 422);
+  } finally { t.fechar(); }
+});
+
+test('trava: foto depois obrigatória, promotor da mesma empresa, loja/produto/foto fixos, resolvido_em do servidor', () => {
+  const t = ambiente();
+  try {
+    const p = pedido(t, t.promotor1); const id = String(p.id);
+    const mudar = (v: Record<string, string | number | null>) => t.registros.atualizar(t.gestor1, 'pedidos_panico', id, v);
+    const de_fora = t.registros.criar(t.admin, 'colaboradores', { nome: 'De fora', empresa_id: t.emp2.id });
+    assert.ok(erroDe(() => mudar({ estado: 'atribuido', promotor_id: de_fora.id })).detalhes?.erros.promotor_id);
+    const col = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Promotor Zé', empresa_id: t.emp1.id });
+    const a = mudar({ estado: 'atribuido', promotor_id: col.id, promotor_nome: 'Falso', produto: 'Outro', loja_nome: 'Outra' });
+    assert.equal(a.promotor_nome, 'Promotor Zé'); assert.equal(a.produto, 'Nocal 330ml'); assert.equal(a.loja_nome, 'Loja Talatona');
+    mudar({ estado: 'em_curso' });
+    assert.ok(erroDe(() => mudar({ estado: 'resolvido', depois_pct: 90 })).detalhes?.erros.foto_depois_url);
+    const r = mudar({ estado: 'resolvido', depois_pct: 90, foto_depois_url: 'https://x/d.jpg', resolvido_em: '2000-01-01T00:00:00Z' });
+    assert.notEqual(r.resolvido_em, '2000-01-01T00:00:00Z'); assert.ok(r.resolvido_em);
   } finally { t.fechar(); }
 });
