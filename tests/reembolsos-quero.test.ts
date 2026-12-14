@@ -168,8 +168,9 @@ test('auditoria (T54j): solicitar, autorizar e confirmar ficam registados com qu
     assert.equal(lista.filter((e) => e.acao === 'criar').length, 1);
     assert.equal(lista.find((e) => e.acao === 'criar')?.usuario_id, 'u-g1');
     // tipo-unknown: valores arbitrários do JSON de auditoria, só comparados
+    type Par = [unknown, unknown];
     const mudancas = (campo: string) => lista.filter((e) => e.alteracoes && typeof e.alteracoes === 'object' && campo in e.alteracoes)
-      .map((e) => ({ por: e.usuario_id, par: (e.alteracoes as Record<string, [unknown, unknown]>)[campo] }));
+      .map((e) => ({ por: e.usuario_id, par: (e.alteracoes as Record<string, Par>)[campo] }));
     const estados = mudancas('status').map((m) => m.par);
     assert.ok(estados.some((par) => par?.[0] === 'SOLICITADO' && par?.[1] === 'AUTORIZADO'), 'autorização registada');
     assert.ok(estados.some((par) => par?.[0] === 'AUTORIZADO' && par?.[1] === 'CONFIRMADO'), 'confirmação registada');
