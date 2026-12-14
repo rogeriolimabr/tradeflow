@@ -1,7 +1,7 @@
 /** Regras puras do ecrã de Marketing (só lê e resume; o servidor decide tudo o que se grava). */
 export type CampanhaEcra = { id: string; nome: string; status: string; orcamento_previsto: number; orcamento_executado: number; influencer_ids?: string | null; arquivado?: boolean };
 export type InfluencerEcra = { id: string; nome: string; fee_acordado: number; arquivado?: boolean };
-export type PublicacaoEcra = { id: string; campanha_id: string; status: string; aprovada: boolean; arquivado?: boolean };
+export type PublicacaoEcra = { id: string; campanha_id: string; status: string; aprovada: boolean; canal?: string | null; arquivado?: boolean };
 
 export type ResumoCampanha = {
   id: string; nome: string; status: string; previsto: number; executado: number;
@@ -37,4 +37,17 @@ export function resumirCampanhas(campanhas: CampanhaEcra[], influencers: Influen
 export function totaisAtivas(resumos: ResumoCampanha[]): { campanhas: number; previsto: number; executado: number; porAprovar: number } {
   const ativas = resumos.filter((r) => r.status === 'ATIVA');
   return { campanhas: ativas.length, previsto: ativas.reduce((s, r) => s + r.previsto, 0), executado: ativas.reduce((s, r) => s + r.executado, 0), porAprovar: ativas.reduce((s, r) => s + r.porAprovar, 0) };
+}
+
+export type PublicacaoPorAprovar = { id: string; campanha: string; canal: string };
+
+/**
+ * Publicações que o botão «Aprovar» do ecrã mostra: não arquivadas, ainda não aprovadas e não canceladas
+ * (as mesmas que a ação `aprovar` do servidor aceita), de campanhas não arquivadas. O servidor decide sempre.
+ */
+export function publicacoesPorAprovar(campanhas: CampanhaEcra[], publicacoes: PublicacaoEcra[]): PublicacaoPorAprovar[] {
+  const nomes = new Map(campanhas.filter((c) => !c.arquivado).map((c) => [c.id, c.nome]));
+  return publicacoes
+    .filter((p) => !p.arquivado && !p.aprovada && p.status !== 'CANCELADA' && nomes.has(p.campanha_id))
+    .map((p) => ({ id: p.id, campanha: nomes.get(p.campanha_id)!, canal: String(p.canal ?? '').trim() || 'Sem canal' }));
 }
