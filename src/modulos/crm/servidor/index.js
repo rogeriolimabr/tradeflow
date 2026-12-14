@@ -77,5 +77,38 @@ export function criarServidorCrm({ store, registros }) {
     return { conta_id: conta.id, valores_ocultos: conta.ocultar_valores === true, vendas };
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas } };
+  /** Clientes (ativos) ligados à conta do portal, por id → nome. Base das consultas por módulo. */
+  function clientesDaConta(conta) {
+    return new Map(store.todos('crm_clientes').filter((c) => !c.arquivado && c.conta_contratante_id === conta.id).map((c) => [c.id, c.nome]));
+  }
+
+  /**
+   * Portal · módulo pedidos (T58f): os pedidos QUERO dos clientes da conta, sem rascunhos. Só número, cliente, estado, datas e morada;
+   * nunca vendedor, aprovador, motivos nem observações internas. Passa por portalConta (acesso, conta ativa, módulo visível).
+   */
+  function portalPedidos(usuario, pedido = {}) {
+    const { conta } = portalConta(usuario, { ...pedido, modulo: 'pedidos' });
+    const clientes = clientesDaConta(conta);
+    const pedidos = store.todos('quero_pedidos')
+      .filter((p) => !p.arquivado && p.status !== 'RASCUNHO' && clientes.has(p.cliente_id))
+      .sort((a, b) => String(b.criado_em ?? '').localeCompare(String(a.criado_em ?? '')))
+      .map((p) => ({ numero: p.numero, cliente_nome: clientes.get(p.cliente_id), status: p.status, criado_em: p.criado_em, confirmado_em: p.confirmado_em, data_vencimento: p.data_vencimento, endereco_entrega: p.endereco_entrega }));
+    return { conta_id: conta.id, pedidos };
+  }
+
+  /**
+   * Portal · módulo entregas (T58g): as entregas KubuKa dos clientes da conta. Só número, cliente, estado e datas; nunca motorista,
+   * viatura, coordenadas, comprovativo, recebedor nem motivos. Passa por portalConta.
+   */
+  function portalEntregas(usuario, pedido = {}) {
+    const { conta } = portalConta(usuario, { ...pedido, modulo: 'entregas' });
+    const clientes = clientesDaConta(conta);
+    const entregas = store.todos('kubuka_entregas')
+      .filter((e) => !e.arquivado && clientes.has(e.cliente_id))
+      .sort((a, b) => String(b.data_prevista ?? '').localeCompare(String(a.data_prevista ?? '')))
+      .map((e) => ({ numero: e.numero, cliente_nome: clientes.get(e.cliente_id), status: e.status, data_prevista: e.data_prevista, saida_em: e.saida_em, entregue_em: e.entregue_em, endereco_entrega: e.endereco_entrega }));
+    return { conta_id: conta.id, entregas };
+  }
+
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas } };
 }

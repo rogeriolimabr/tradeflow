@@ -100,3 +100,35 @@ test('T58e: portalVendas devolve só as vendas dos clientes da conta, sem dados 
     assert.equal(erroDe(() => crm.portalVendas(cliente)).status, 403);
   } finally { t.fechar(); }
 });
+
+test('T58f/T58g: portalPedidos e portalEntregas devolvem só os dos clientes da conta, sem rascunhos nem dados internos', () => {
+  const { t, outra, conta, cliente } = preparar();
+  try {
+    const agora = new Date().toISOString();
+    const base = { empresa_id: t.emp1.id, criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 };
+    const meu = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Meu', telefone: '923000602', empresa_id: t.emp1.id, conta_contratante_id: conta.id });
+    const alheio = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Alheio', telefone: '923000603', empresa_id: t.emp1.id, conta_contratante_id: outra.id });
+    const pedidoDe = (c: { id: string }, n: string, status: string) => t.store.inserir('quero_pedidos', { ...base, numero: n, request_id: 'rq-' + n, cliente_id: c.id, canal: 'VENDEDOR', status, observacoes: 'interno', motivo_cancelamento: 'interno', aprovado_por: 'x', aprovado_em: agora, endereco_entrega: 'Rua 1' });
+    const p1 = pedidoDe(meu, 'P1', 'APROVADO'); pedidoDe(meu, 'P2', 'RASCUNHO'); const p3 = pedidoDe(alheio, 'P3', 'APROVADO');
+    const local = t.registros.criar(t.gestor1, 'kubuka_locais_stock', { nome: 'Armazém', tipo: 'ARMAZEM', principal: true });
+    const entregaDe = (c: { id: string }, n: string, ped: { id: string }) => t.store.inserir('kubuka_entregas', { ...base, numero: n, pedido_id: ped.id, local_saida_id: local.id, cliente_id: c.id, status: 'PLANEADA', recebedor: 'Fulano', motivo: 'interno', latitude: -8.8, data_prevista: '2026-12-20' });
+    entregaDe(meu, 'E1', p1); entregaDe(alheio, 'E2', p3);
+    type Linhas = Record<string, unknown>[]; // tipo-unknown: linhas do portal, só lidas nos testes
+    // tipo-unknown: o serviço é lido do ambiente de teste, que não declara tipos
+    const crm = (t as unknown as { crm: { portalPedidos: (u: object, p?: object) => { pedidos: Linhas }; portalEntregas: (u: object, p?: object) => { entregas: Linhas } } }).crm;
+    t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { modulos_visiveis: 'pedidos,entregas' });
+    const p = crm.portalPedidos(cliente).pedidos;
+    assert.equal(p.length, 1); assert.equal(p[0]?.numero, 'P1'); assert.equal(p[0]?.cliente_nome, 'Salão Meu');
+    for (const k of ['observacoes', 'motivo_cancelamento', 'aprovado_por']) assert.ok(!(k in (p[0] ?? {})), k);
+    const e = crm.portalEntregas(cliente).entregas;
+    assert.equal(e.length, 1); assert.equal(e[0]?.numero, 'E1');
+    for (const k of ['recebedor', 'motivo', 'latitude']) assert.ok(!(k in (e[0] ?? {})), k);
+    // a administração pré-visualiza a outra conta
+    assert.equal(crm.portalPedidos(t.admin, { preview: true, conta_id: outra.id }).pedidos[0]?.numero, 'P3');
+    assert.equal(crm.portalEntregas(t.admin, { preview: true, conta_id: outra.id }).entregas[0]?.numero, 'E2');
+    // módulo fora da lista visível: 403
+    t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { modulos_visiveis: 'stock' });
+    assert.equal(erroDe(() => crm.portalPedidos(cliente)).status, 403);
+    assert.equal(erroDe(() => crm.portalEntregas(cliente)).status, 403);
+  } finally { t.fechar(); }
+});

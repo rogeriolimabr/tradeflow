@@ -12,5 +12,8 @@ export const GET = rota((ctx) => {
   const { modulo, ...pedido } = pedidoDoPortal(ctx.query);
   // T58e: o módulo vendas devolve também as vendas da conta (crm.portalVendas); os restantes só a ficha e os módulos.
   if (modulo === 'vendas') return { ...ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, modulo }), ...ctx.servicos.crm.portalVendas(ctx.usuario, pedido) };
+  // T58f/T58g: pedidos e entregas da conta, pelo mesmo caminho.
+  if (modulo === 'pedidos') return { ...ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, modulo }), ...ctx.servicos.crm.portalPedidos(ctx.usuario, pedido) };
+  if (modulo === 'entregas') return { ...ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, modulo }), ...ctx.servicos.crm.portalEntregas(ctx.usuario, pedido) };
   return ctx.servicos.crm.portalConta(ctx.usuario, { ...pedido, ...(modulo ? { modulo } : {}) });
 });
