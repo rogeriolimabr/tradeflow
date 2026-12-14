@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-14 · T43f (faixa C) · PR (ver título 'T43f') · parcial (verificar a correr) · `faturas_troca` (FaturaTroca, esquema 665): número normalizado/chave sem zeros, EM_REVISAO, foto repetida (409 outra fatura, nota na mesma), só supervisão decide. 3 testes. Falta (T43): ParticipanteVoucher, ecrãs. Próxima [C]: T43 (resto), T42 (ecrãs) ou T44.
 - 2026-12-14 · T60c–T60e (faixa B) · PR (ver título 'T60c') · pronto (verificar a correr) · apuramento de metas comerciais: serviço do servidor (eventos por vendedor, mês de Luanda, metas ATIVAS), rota GET /api/quero/metas e ecrã `/metas`. 3 ficheiros de teste. Falta (T60): vendedor só as suas (funcao VENDEDOR vem de cadastros_equipa), nomes no ecrã, relatórios/IA. Próxima [B]: T53, T62 ou T54 (ecrãs).
 - 2026-12-14 · T40p (faixa B) · PR (ver título 'T40p') · pronto (verificar passou) · ecrã `/votacao` das campanhas de vídeo (lista por votos, Votar, mensagem do servidor). 2 testes. Falta (T40): folga semanal e ponto extra sem fonte, IA da apresentação. Próxima [B]: T53, T60, T62 ou T54 (ecrãs).
 - 2026-12-14 · T50h (faixa C) · PR (ver título 'T50h') · pronto (verificar passou) · configuração do campo: navegação, definições do sistema (valor por tipo, log automático) e log imutável, esquema 660, 3 testes. Falta (T50): PlaybookExecucao, ecrãs. Próxima [C]: T50 (resto), T51 ou T49.
