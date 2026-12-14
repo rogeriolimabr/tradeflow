@@ -3,11 +3,11 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { ORIGENS_CUPOM, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../participante-voucher.ts';
+import { ORIGENS_CUPOM, aplicarCorrecaoTroca, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../participante-voucher.ts';
 
 const ESTADOS = [op('VALIDA', 'Válida', 'verde'), op('EM_REVISAO', 'Em revisão', 'amarelo'), op('ANULADA', 'Anulada', 'cinza')];
 const SO_SERVIDOR = ['acao_nome', 'loja_nome', 'numero_factura', 'data_factura', 'valor_factura', 'promotora_nome', 'user_id', 'qtd_embalagens', 'qtd_vouchers',
-  'estado_troca', 'prova_entrega', 'prova_parcial', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora'];
+  'estado_troca', 'prova_entrega', 'prova_parcial', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora', 'correcao_voucher_numero', 'correcao_loja_nome', 'correcao_motivo', 'editado_supervisor', 'correcoes_historico'];
 
 /**
  * Participante de uma troca de vouchers (réplica de ParticipanteVoucher): quem trocou, numa fatura da ação (troca_id = faturas_troca).
@@ -55,6 +55,11 @@ export const participantesVoucher = definirRecurso({
     { nome: 'anulado_por_nome', rotulo: 'Anulado por', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'motivo_anulacao', rotulo: 'Motivo da anulação', tipo: 'texto', max: 500, ajuda: 'Preencher antes de anular.' },
     { nome: 'anulado_em', rotulo: 'Anulado em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'correcao_voucher_numero', rotulo: 'Corrigir números dos cupões', tipo: 'texto', max: 200, ajuda: 'Só a supervisão; aplica-se com a ação Corrigir.' },
+    { nome: 'correcao_loja_nome', rotulo: 'Corrigir loja', tipo: 'texto', max: 200 },
+    { nome: 'correcao_motivo', rotulo: 'Motivo da correção', tipo: 'texto', max: 500 },
+    { nome: 'editado_supervisor', rotulo: 'Corrigido pela supervisão', tipo: 'booleano', padrao: false, somenteLeitura: true, filtro: true },
+    { nome: 'correcoes_historico', rotulo: 'Histórico de correções (JSON)', tipo: 'textoLongo', max: 8000, somenteLeitura: true },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo', max: 1000 },
     { nome: 'request_id', rotulo: 'Identificador do envio', tipo: 'texto', obrigatorio: true, max: 64, oculto: true },
     { nome: 'data', rotulo: 'Dia', tipo: 'data', somenteLeitura: true, filtro: true },
@@ -70,7 +75,7 @@ export const participantesVoucher = definirRecurso({
       const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
       if (atual) { // a troca fica como foi lançada; só o motivo se escreve, pela supervisão e antes de anular
         for (const k of Object.keys(valores)) {
-          if (k === 'motivo_anulacao' && veEquipa(pode) && atual.estado_troca !== 'ANULADA') continue;
+          if ((k === 'motivo_anulacao' || k.startsWith('correcao_')) && veEquipa(pode) && atual.estado_troca !== 'ANULADA') continue;
           fixar(k, atual[k] ?? null);
         }
         return;
@@ -107,7 +112,7 @@ export const participantesVoucher = definirRecurso({
         if ('erro' in nums) { if (nums.status === 409) ctx.falhar(409, nums.erro); else erros.voucher_numero = nums.erro; return; }
         fixar('voucher_numero', nums.numeros.join(','));
       }
-      fixar('origem_cupom', prova.origem); fixar('prova_entrega', prova.prova_entrega); fixar('prova_parcial', prova.prova_parcial);
+      fixar('editado_supervisor', false); fixar('origem_cupom', prova.origem); fixar('prova_entrega', prova.prova_entrega); fixar('prova_parcial', prova.prova_parcial);
       if (!vazio(final.foto_cupom_uri) && vazio(final.foto_cupom_em)) fixar('foto_cupom_em', new Date().toISOString());
       fixar('telefone', telefone); fixar('nome_completo', String(final.nome_completo).trim());
       fixar('embalagens_lista', JSON.stringify(troca.detalhe)); fixar('qtd_embalagens', troca.embalagens); fixar('qtd_vouchers', troca.vouchers);
@@ -122,6 +127,23 @@ export const participantesVoucher = definirRecurso({
     antesDeArquivar({ falhar }) { falhar(422, 'Uma troca não se arquiva: anule-a.'); },
   },
   acoes: [
+    {
+      // Réplica de editar_troca_supervisor: aplica correcao_* (números/loja) com histórico de→para; nada se apaga.
+      chave: 'corrigir', rotulo: 'Corrigir troca', icone: 'acao', permissao: 'editar', visivel: (r) => r.estado_troca !== 'ANULADA',
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        const em = new Date().toISOString();
+        const numerosAtuais = vazio(registro.voucher_numero) ? null : String(registro.voucher_numero);
+        const outros = servicos.store.todos('participantes_voucher').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === registro.acao_id && r.id !== registro.id && r.estado_troca !== 'ANULADA');
+        const res = aplicarCorrecaoTroca({ veEquipa: veEquipa(pode), estado: String(registro.estado_troca ?? ''), vouchers: Number(registro.qtd_vouchers ?? 0), motivo: vazio(registro.correcao_motivo) ? null : String(registro.correcao_motivo),
+          numerosAtuais, numerosNovos: vazio(registro.correcao_voucher_numero) ? null : String(registro.correcao_voucher_numero), lojaAtual: vazio(registro.loja_nome) ? null : String(registro.loja_nome),
+          lojaNova: vazio(registro.correcao_loja_nome) ? null : String(registro.correcao_loja_nome), usadosPorOutros: outros.flatMap((r) => String(r.voucher_numero ?? '').split(',').filter(Boolean)), por: usuario.nome ?? '', em });
+        if ('erro' in res) { falhar(res.status, res.erro); return; }
+        const antes = (() => { try { const j: unknown = JSON.parse(String(registro.correcoes_historico ?? '[]')); return Array.isArray(j) ? j : []; } catch { return []; } })(); // tipo-unknown: JSON guardado pelo próprio servidor
+        return servicos.registros.atualizar(usuario, 'participantes_voucher', String(registro.id), {}, { porServico: true, definir: {
+          voucher_numero: res.numeros, loja_nome: res.loja, editado_supervisor: true, correcoes_historico: JSON.stringify([...antes, ...res.historico]),
+          correcao_voucher_numero: null, correcao_loja_nome: null, correcao_motivo: null } });
+      },
+    },
     ...(['VALIDA', 'ANULADA'] as const).map((dec): DefAcao => ({
       chave: dec === 'VALIDA' ? 'confirmar' : 'anular', rotulo: dec === 'VALIDA' ? 'Confirmar' : 'Anular', icone: 'acao', permissao: 'editar',
       tom: dec === 'ANULADA' ? 'perigo' : undefined, visivel: (r) => (dec === 'VALIDA' ? r.estado_troca === 'EM_REVISAO' : r.estado_troca !== 'ANULADA'),

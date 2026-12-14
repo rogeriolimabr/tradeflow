@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import type { Valor } from '../src/nucleo/tipos.ts';
-import { calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../src/modulos/campo/participante-voucher.ts';
+import { aplicarCorrecaoTroca, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../src/modulos/campo/participante-voucher.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -125,5 +125,49 @@ test('trava: foto de entrega derivada pelo servidor e números dos cupões únic
     t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { motivo_anulacao: 'engano de registo' });
     t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(a.id), 'anular');
     t.registros.criar(promotor, 'participantes_voucher', novo(f('7'), { voucher_numero: '51202 51203' })); // anulada liberta os números
+  } finally { t.fechar(); }
+});
+
+test('regras puras: correção da troca pela supervisão com histórico', () => {
+  const b = { veEquipa: true, estado: 'VALIDA', vouchers: 2, motivo: 'número ilegível', numerosAtuais: '51201,51202', numerosNovos: '51203 51204', lojaAtual: 'Kero', lojaNova: null, usadosPorOutros: [] as string[], por: 'Sup', em: '2026-12-14T10:00:00Z' };
+  const ok = aplicarCorrecaoTroca(b);
+  assert.ok(!('erro' in ok) && ok.numeros === '51203,51204' && ok.historico.length === 1 && ok.historico[0]?.de === '51201,51202' && ok.historico[0]?.para === '51203,51204');
+  assert.equal((aplicarCorrecaoTroca({ ...b, veEquipa: false }) as { status: number }).status, 403);
+  assert.equal((aplicarCorrecaoTroca({ ...b, estado: 'ANULADA' }) as { status: number }).status, 409);
+  assert.equal((aplicarCorrecaoTroca({ ...b, motivo: ' ' }) as { status: number }).status, 422);
+  assert.equal((aplicarCorrecaoTroca({ ...b, numerosNovos: '51203' }) as { status: number }).status, 422);
+  assert.equal((aplicarCorrecaoTroca({ ...b, usadosPorOutros: ['51204'] }) as { status: number }).status, 409);
+  assert.equal((aplicarCorrecaoTroca({ ...b, numerosNovos: null }) as { status: number }).status, 422); // nada a mudar
+  const loja = aplicarCorrecaoTroca({ ...b, numerosNovos: null, lojaNova: 'Shoprite' });
+  assert.ok(!('erro' in loja) && loja.loja === 'Shoprite' && loja.numeros === '51201,51202' && loja.historico[0]?.campo === 'loja_nome');
+});
+
+test('trava: corrigir troca só pela supervisão, motivo obrigatório, histórico e sem repetir números', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const mk = (n: string, nums: string) => {
+      const f = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: n, loja_nome: 'Kero', data_fatura: '2026-12-10' });
+      return t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: f.id, nome_completo: 'João Silva', telefone: '9234567' + n, embalagens_lista: lista({ tipo: '350g', qtd: 1 }), voucher_numero: nums, request_id: `c-${n}` });
+    };
+    const a = mk('11', '51201 51202'); const b = mk('22', '51203 51204');
+    const corrigir = (quem: typeof t.gestor1, id: Valor) => t.registros.executarAcao(quem, 'participantes_voucher', String(id), 'corrigir') as { voucher_numero?: string; loja_nome?: string; editado_supervisor?: boolean; correcoes_historico?: string };
+    assert.ok(erroDe(() => t.registros.atualizar(promotor, 'participantes_voucher', String(a.id), { correcao_motivo: 'x' })).status >= 400); // promotor não escreve
+    assert.equal(erroDe(() => corrigir(promotor, a.id)).status, 403);
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { correcao_voucher_numero: '51299 51298' });
+    assert.equal(erroDe(() => corrigir(t.gestor1, a.id)).status, 422); // sem motivo
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { correcao_motivo: 'número ilegível', correcao_voucher_numero: '51203 51299' });
+    assert.equal(erroDe(() => corrigir(t.gestor1, a.id)).status, 409); // 51203 é da outra troca
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { correcao_voucher_numero: '51299 51298', correcao_loja_nome: 'Shoprite' });
+    const r = corrigir(t.gestor1, a.id);
+    assert.equal(r.voucher_numero, '51299,51298');
+    assert.equal(r.loja_nome, 'Shoprite');
+    assert.equal(r.editado_supervisor, true);
+    assert.equal(JSON.parse(String(r.correcoes_historico)).length, 2);
+    assert.equal(b.voucher_numero, '51203,51204');
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(a.id), { correcao_motivo: 'outra', correcao_loja_nome: 'Kero' });
+    assert.equal(JSON.parse(String(corrigir(t.gestor1, a.id).correcoes_historico)).length, 3); // histórico só cresce
   } finally { t.fechar(); }
 });

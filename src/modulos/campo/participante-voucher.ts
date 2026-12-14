@@ -72,3 +72,40 @@ export function erroNumerosCupoes(o: { entrada: string | null | undefined; vouch
   if (repetidos.length) return { erro: `Números já usados noutra troca: ${repetidos.join(', ')}.`, status: 409 };
   return { numeros: v.numeros };
 }
+
+export interface EntradaHistoricoTroca { campo: 'voucher_numero' | 'loja_nome'; de: string; para: string; motivo: string; por: string; em: string }
+
+/**
+ * Correção da troca pela supervisão depois de lançada (editar_troca_supervisor do Base44): só a supervisão, troca não anulada,
+ * motivo obrigatório, algo a mudar. Números novos: um por voucher, 5 dígitos, sem repetidos e nenhum de outra troca da ação (409);
+ * loja nunca vazia. Cada campo alterado devolve uma entrada de histórico (de → para, motivo, quem, quando); nada se apaga.
+ */
+export function aplicarCorrecaoTroca(o: { veEquipa: boolean; estado: string; vouchers: number; motivo: string | null | undefined; numerosAtuais: string | null | undefined;
+  numerosNovos: string | null | undefined; lojaAtual: string | null | undefined; lojaNova: string | null | undefined; usadosPorOutros: Iterable<string>; por: string; em: string }):
+  { status: number; erro: string } | { numeros: string | null; loja: string; historico: EntradaHistoricoTroca[] } {
+  if (!o.veEquipa) return { status: 403, erro: 'Só a supervisão corrige trocas.' };
+  if (o.estado === 'ANULADA') return { status: 409, erro: 'Troca anulada, não pode ser corrigida.' };
+  const motivo = (o.motivo ?? '').trim();
+  if (!motivo) return { status: 422, erro: 'O motivo da alteração é obrigatório.' };
+  const atuais = (o.numerosAtuais ?? '').trim();
+  let numeros: string | null = atuais || null;
+  const historico: EntradaHistoricoTroca[] = [];
+  const entrada = (campo: EntradaHistoricoTroca['campo'], de: string, para: string) => historico.push({ campo, de, para, motivo: motivo.slice(0, 500), por: o.por, em: o.em });
+  if ((o.numerosNovos ?? '').trim()) {
+    const v = validarListaCupoes(o.numerosNovos, o.vouchers);
+    if ('erro' in v) return { status: 422, erro: v.erro };
+    const usados = new Set(o.usadosPorOutros);
+    const repetidos = v.numeros.filter((n) => usados.has(n));
+    if (repetidos.length) return { status: 409, erro: `Números já usados noutra troca: ${repetidos.join(', ')}.` };
+    const novo = v.numeros.join(',');
+    if (novo !== atuais) { entrada('voucher_numero', atuais, novo); numeros = novo; }
+  }
+  let loja = (o.lojaAtual ?? '').trim();
+  if ((o.lojaNova ?? '').trim()) {
+    const nova = (o.lojaNova ?? '').trim();
+    if (nova.length > 200) return { status: 422, erro: 'Nome da loja demasiado longo.' };
+    if (nova !== loja) { entrada('loja_nome', loja, nova); loja = nova; }
+  }
+  if (!historico.length) return { status: 422, erro: 'Nada a corrigir: indique números ou loja diferentes.' };
+  return { numeros, loja, historico };
+}
