@@ -14,7 +14,7 @@ import { exigirAcao } from '../../organizacao/regras.ts';
 import { proximoNumero as numeroSeguinte } from '../../kubuka/regras.js';
 import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulacao.ts';
 import { ErroReconciliacao, classificarVenda, lerModoReconciliacao, podeReconciliar, validarExecucaoReconciliacao } from '../reconciliacao.ts';
-import { ErroLote, classificarCandidato, lerModo, podeCancelarEmLote, validarExecucaoLote } from '../cancelamento-lote.ts';
+import { ErroLote, classificarCandidato, temReservaAtiva, lerModo, podeCancelarEmLote, validarExecucaoLote } from '../cancelamento-lote.ts';
 import { ErroNegociacao, marcarVistas } from '../negociacao.ts';
 import { apuramentoDeMetas } from '../metas-servidor.ts';
 import { ErroMeta } from '../metas-comerciais.ts';
@@ -430,6 +430,7 @@ export function criarServidorQuero(nucleo) {
     const teste = corpo.ambiente_teste === true;
     const conta = usuario.conta_contratante_id ?? '';
     const retornos = store.todos('kubuka_retornos').filter((r) => !r.arquivado && ['PENDENTE', 'RECEBIDA_PARCIAL'].includes(r.status));
+    const movimentosReserva = store.todos('kubuka_movimentos_stock').filter((m) => (m.tipo === 'RESERVA' || m.tipo === 'RESERVA_LIBERACAO') && m.origem_tipo === 'quero_pedido_itens');
     const candidatos = [];
     for (const v of store.todos('quero_vendas')) {
       if (v.arquivado || v.status !== 'CONFIRMADA') continue;
@@ -437,10 +438,12 @@ export function criarServidorQuero(nucleo) {
       try { pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', v.pedido_id); } catch { continue; }
       if (!!pedido.ambiente_teste !== teste || (conta && (pedido.conta_contratante_id ?? '') !== conta) || pedido.arquivado) continue;
       const entregas = store.todos('kubuka_entregas').filter((e) => e.pedido_id === pedido.id && !e.arquivado);
+      const itensIds = new Set(store.todos('quero_pedido_itens').filter((i) => i.pedido_id === pedido.id).map((i) => i.id));
       const bloqueio = classificarCandidato({
         pedido_status: String(pedido.status),
         entregas: entregas.map((e) => ({ status: String(e.status), devolucao_pendente: retornos.some((r) => r.entrega_id === e.id) })),
         pagamentos: pagamentosDo(pedido.id).map((p) => ({ status: String(p.status) })),
+        reservas_ativas: temReservaAtiva(movimentosReserva.filter((m) => itensIds.has(m.origem_id)).map((m) => ({ produto_id: String(m.produto_id), tipo: String(m.tipo), quantidade: Number(m.quantidade) }))),
       });
       if (bloqueio === null) continue;
       candidatos.push({ venda_id: v.id, venda_numero: v.numero, pedido_id: pedido.id, pedido_numero: pedido.numero, valor: Math.round(Number(v.valor_liquido) || 0), data: v.data, ...(bloqueio ? { bloqueio } : {}) });

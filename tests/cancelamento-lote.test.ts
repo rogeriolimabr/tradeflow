@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { classificarCandidato, lerModo, validarExecucaoLote } from '../src/modulos/quero/cancelamento-lote.ts';
+import { classificarCandidato, lerModo, temReservaAtiva, validarExecucaoLote } from '../src/modulos/quero/cancelamento-lote.ts';
 
 type ErroApi = { status: number };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -112,4 +112,33 @@ test('regras puras: candidatos e validação da execução', () => {
   assert.equal(validarExecucaoLote({ modo: 'lote', motivo: 'Limpeza', request_id: 'abcdef', limite: 99 }).limite, 20);
   assert.equal(validarExecucaoLote({ modo: 'lote', motivo: 'Limpeza', request_id: 'abcdef', limite: 0 }).limite, 6);
   assert.equal(validarExecucaoLote({ modo: 'lote', motivo: 'Limpeza', request_id: 'abcdef', limite: -3 }).limite, 6);
+});
+
+test('trava: reserva de stock ativa bloqueia o pedido (net RESERVA − LIBERACAO > 0 por produto)', () => {
+  assert.equal(classificarCandidato({ pedido_status: 'ENTREGUE', entregas: [{ status: 'ENTREGUE' }], reservas_ativas: true }), 'Reserva de stock ativa');
+  assert.equal(classificarCandidato({ pedido_status: 'ENTREGUE', entregas: [{ status: 'ENTREGUE' }], reservas_ativas: false }), '');
+  assert.equal(temReservaAtiva([{ produto_id: 'p', tipo: 'RESERVA', quantidade: 2 }, { produto_id: 'p', tipo: 'RESERVA_LIBERACAO', quantidade: 2 }]), false);
+  assert.equal(temReservaAtiva([{ produto_id: 'p', tipo: 'RESERVA', quantidade: 2 }, { produto_id: 'p', tipo: 'RESERVA_LIBERACAO', quantidade: 1 }]), true);
+  assert.equal(temReservaAtiva([{ produto_id: 'p', tipo: 'RESERVA', quantidade: 2 }, { produto_id: 'q', tipo: 'RESERVA_LIBERACAO', quantidade: 2 }]), true);
+});
+
+test('trava: pedido com reserva ativa aparece bloqueado e não é cancelado no lote', () => {
+  const t = cenario(2);
+  try {
+    const item = t.store.todos('quero_pedido_itens').find((i) => i.pedido_id === t.pedidos[0]);
+    assert.ok(item);
+    // a venda direta reserva e liberta no armazém principal; uma reserva noutro local fica ativa
+    const produto = t.store.todos('produtos')[0];
+    assert.ok(produto);
+    const outro = t.registros.criar(t.gestor1, 'kubuka_locais_stock', { nome: 'Armazém Cacuaco', tipo: 'ARMAZEM' });
+    t.registros.criar(t.gestor1, 'kubuka_movimentos_stock', { produto_id: produto.id, local_id: outro.id, tipo: 'SALDO_ABERTURA', quantidade: 10 });
+    t.registros.criar(t.gestor1, 'kubuka_movimentos_stock', { produto_id: produto.id, local_id: outro.id, tipo: 'RESERVA', quantidade: 1 }, { porServico: true, requestId: 'RES-TESTE-0001', definir: { origem_modulo: 'QUERO', origem_tipo: 'quero_pedido_itens', origem_id: item.id } });
+    const p = t.quero.cancelarVendasLote(t.gestor1, {});
+    assert.equal(p.alvos, 1);
+    assert.equal(p.bloqueados?.[0]?.pedido_id, t.pedidos[0]);
+    assert.equal(p.bloqueados?.[0]?.bloqueio, 'Reserva de stock ativa');
+    const r = t.lote();
+    assert.equal(r.concluidos?.length, 1);
+    assert.equal(t.store.todos('quero_vendas').find((v) => v.pedido_id === t.pedidos[0])?.status, 'CONFIRMADA');
+  } finally { t.fechar(); }
 });

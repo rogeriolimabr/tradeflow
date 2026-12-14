@@ -34,6 +34,7 @@ const candidatoSchema = z.object({
   pedido_status: z.string(),
   entregas: z.array(z.object({ status: z.string(), devolucao_pendente: z.boolean().optional() })).default([]),
   pagamentos: z.array(z.object({ status: z.string() })).default([]),
+  reservas_ativas: z.boolean().optional(),
 });
 export type EntradaCandidato = z.input<typeof candidatoSchema>;
 
@@ -48,7 +49,21 @@ export function classificarCandidato(entrada: EntradaCandidato): string | null {
   if (e.entregas.some((x) => !(ENTREGAS_FECHADAS as readonly string[]).includes(x.status))) return null;
   if (e.entregas.some((x) => x.devolucao_pendente === true)) return null;
   const porEstornar = e.pagamentos.filter((p) => p.status !== 'ESTORNADO');
+  if (e.reservas_ativas === true) return RESERVA_ATIVA; // como no Base44, a reserva ativa prevalece sobre os pagamentos
   return porEstornar.length ? `Pagamentos por estornar: ${porEstornar.length}` : '';
+}
+
+export const RESERVA_ATIVA = 'Reserva de stock ativa';
+
+/** Reserva ativa = por produto, RESERVA menos RESERVA_LIBERACAO do pedido > 0 (cancelarVendasLoteOlive). */
+export function temReservaAtiva(movimentos: { produto_id: string; tipo: string; quantidade: number }[]): boolean {
+  const saldo = new Map<string, number>();
+  for (const m of movimentos) {
+    const q = Number(m.quantidade) || 0;
+    const delta = m.tipo === 'RESERVA' ? q : m.tipo === 'RESERVA_LIBERACAO' ? -q : 0;
+    saldo.set(m.produto_id, (saldo.get(m.produto_id) ?? 0) + delta);
+  }
+  return [...saldo.values()].some((n) => n > 0);
 }
 
 const execucaoSchema = z.object({
