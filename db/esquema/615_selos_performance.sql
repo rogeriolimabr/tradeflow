@@ -2,7 +2,7 @@
 CREATE TABLE IF NOT EXISTS selos_conquista_campo (
   id TEXT PRIMARY KEY, empresa_id TEXT NOT NULL REFERENCES empresas (id),
   selo_codigo TEXT NOT NULL, selo_nome TEXT, escopo TEXT NOT NULL CHECK (escopo IN ('PROMOTOR','LOJA')),
-  referencia_id TEXT NOT NULL, referencia_nome TEXT, acao_id TEXT NOT NULL REFERENCES acoes_campo (id), acao_nome TEXT,
+  referencia_id TEXT NOT NULL, referencia_nome TEXT, colaborador_id TEXT REFERENCES colaboradores (id), acao_id TEXT NOT NULL REFERENCES acoes_campo (id), acao_nome TEXT,
   periodo_key TEXT NOT NULL, pontos INTEGER NOT NULL DEFAULT 0,
   estado TEXT NOT NULL DEFAULT 'APROVADO' CHECK (estado IN ('APROVADO','PENDENTE','RECUSADO')),
   prova_url TEXT, prova_loja TEXT, prova_descricao TEXT, conquistado_em TEXT, decidido_por_nome TEXT, decidido_em TEXT,

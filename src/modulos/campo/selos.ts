@@ -35,7 +35,7 @@ export function erroDecidirSelo(a: { veEquipa: boolean; estado: string }): { sta
 
 /** Semana ISO (AAAA-Www) de um dia AAAA-MM-DD. */
 export function semanaIso(dia: string): string {
-  const [y, m, d] = dia.split('-').map(Number);
+  const [y = 0, m = 1, d = 1] = dia.split('-').map(Number);
   const data = new Date(Date.UTC(y, m - 1, d));
   const n = data.getUTCDay() || 7;
   data.setUTCDate(data.getUTCDate() + 4 - n);
@@ -59,6 +59,7 @@ export const limitarPontosEvento = (p: number): number => Math.max(-1000, Math.m
 export type TotaisPontos = { operacao: number; treinamento: number; merito: number; total: number };
 
 /** Totais por pessoa a partir dos eventos (a empresa já vem filtrada pelo escopo do armazenamento). Ordem: total desc, nome. */
+// tipo-unknown: linhas vindas do armazenamento, lidas com conversão a cada campo
 export function rankingDePontos(eventos: ReadonlyArray<{ colaborador_id?: unknown; pessoa_nome?: unknown; tipo?: unknown; pontos?: unknown }>): Array<TotaisPontos & { colaborador_id: string; nome: string }> {
   const mapa = new Map<string, TotaisPontos & { colaborador_id: string; nome: string }>();
   for (const e of eventos) {
