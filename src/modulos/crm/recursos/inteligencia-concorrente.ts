@@ -2,6 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { pode } from '../../../nucleo/permissoes.ts';
+import { acaoSugeridaDe, diferencaPrecoPct, impactoDe, motivosDoImpacto } from '../inteligencia-concorrente.ts';
 
 const KZ_MAX = 1_000_000_000;
 const NIVEL = [op('ALTA', 'Alta', 'verde'), op('MEDIA', 'Média', 'amarelo'), op('BAIXA', 'Baixa', 'cinza')];
@@ -33,6 +34,9 @@ export const crmInteligenciaConcorrente = definirRecurso({
     { nome: 'embalagem', rotulo: 'Embalagem', tipo: 'texto', max: 60 },
     { nome: 'ean', rotulo: 'EAN', tipo: 'texto', max: 20 },
     { nome: 'produto_concorrente_id', rotulo: 'Produto do catálogo', tipo: 'ref', ref: 'crm_produtos_concorrentes' },
+    { nome: 'produto_comparavel_id', rotulo: 'Nosso produto comparável', tipo: 'ref', ref: 'produtos' },
+    { nome: 'produto_comparavel', rotulo: 'Nome do produto comparável', tipo: 'texto', max: 160, somenteLeitura: true },
+    { nome: 'diferenca_preco_pct', rotulo: 'Diferença de preço (%)', tipo: 'inteiro', min: -100000, max: 100, somenteLeitura: true, ajuda: 'Positivo = o concorrente é mais barato que o nosso produto comparável.' },
     { nome: 'similaridade', rotulo: 'Similaridade', tipo: 'enum', opcoes: NIVEL },
     { nome: 'preco_observado', rotulo: 'Preço observado (Kz)', tipo: 'inteiro', min: 0, max: KZ_MAX, lista: true },
     { nome: 'preco_anterior', rotulo: 'Preço anterior (Kz)', tipo: 'inteiro', min: 0, max: KZ_MAX },
@@ -71,6 +75,21 @@ export const crmInteligenciaConcorrente = definirRecurso({
         if (String(p.empresa_id ?? '') !== empresa) return falhar(403, 'O produto concorrente é de outra empresa.');
         if (p.arquivado) return falhar(409, 'O produto concorrente está arquivado.');
       }
+      let difPct: number | null = null;
+      if (!vazio(final.produto_comparavel_id)) {
+        const nosso = servicos.store.obter('produtos', String(final.produto_comparavel_id));
+        if (!nosso) return falhar(422, 'Produto comparável inexistente.');
+        if (String(nosso.empresa_id ?? '') !== empresa) return falhar(403, 'O produto comparável é de outra empresa.');
+        fixar('produto_comparavel', String(nosso.nome ?? ''));
+        difPct = diferencaPrecoPct(Number(nosso.preco_kz) || null, final.preco_observado == null ? null : Number(final.preco_observado));
+      }
+      fixar('diferenca_preco_pct', difPct as unknown as string | null); // tipo-unknown: fixar aceita texto; o campo é inteiro
+      const obs = { preco_observado: final.preco_observado == null ? null : Number(final.preco_observado), promocao: String(final.promocao ?? ''), ponto_extra: !!final.ponto_extra, facings: final.facings == null ? null : Number(final.facings), ruptura: !!final.ruptura };
+      if (vazio(final.impacto)) {
+        fixar('impacto', impactoDe(obs, difPct));
+        if (vazio(final.impacto_motivos)) fixar('impacto_motivos', motivosDoImpacto(obs, difPct).join('; ') || null);
+      }
+      if (vazio(final.acao_sugerida)) fixar('acao_sugerida', acaoSugeridaDe(obs, difPct));
       if (!vazio(final.fontes_web)) {
         try {
           const j: unknown = JSON.parse(String(final.fontes_web)); // tipo-unknown: JSON ainda não validado

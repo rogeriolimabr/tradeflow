@@ -55,3 +55,26 @@ test('trava: só quem vê tudo vê as de outros; gravada não se altera, só se 
     assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'crm_inteligencia_concorrente', String(o.id), 'arquivar')).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('regra: diferença de preço face ao nosso produto comparável, impacto e ação sugerida', () => {
+  const t = ambiente();
+  try {
+    const nosso = t.registros.criar(t.gestor1, 'produtos', { nome: 'Patê Fula', preco_kz: 1000, empresa_id: t.emp1.id });
+    const o = obs(t, t.gestor1, { produto_comparavel_id: String(nosso.id), preco_observado: 700, promocao: 'CONFIRMADA', diferenca_preco_pct: 99, produto_comparavel: 'Falso' });
+    assert.equal(o.diferenca_preco_pct, 30); assert.equal(o.produto_comparavel, 'Patê Fula');
+    assert.equal(o.impacto, 'CRITICO');
+    assert.match(String(o.acao_sugerida), /Revisar competitividade/);
+    // sem produto comparável: sem diferença, impacto pelo resto
+    const s = obs(t, t.gestor1, { preco_observado: 700, ponto_extra: true });
+    assert.equal(s.diferenca_preco_pct ?? null, null); assert.equal(s.impacto, 'MEDIO');
+    // impacto dado pelo utilizador é respeitado
+    assert.equal(obs(t, t.gestor1, { impacto: 'ALTO' }).impacto, 'ALTO');
+  } finally { t.fechar(); }
+});
+
+test('trava: o produto comparável tem de existir e ser da empresa', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => obs(t, t.gestor1, { produto_comparavel_id: 'nao-existe' })).status >= 400);
+  } finally { t.fechar(); }
+});
