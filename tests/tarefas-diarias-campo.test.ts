@@ -37,7 +37,7 @@ test('trava: a supervisão atribui, autor/estado vêm do servidor, concluir fixa
     assert.equal(mudada.status, 'PENDENTE');
     assert.equal(mudada.origem, 'ATRIBUIDA');
     assert.equal(mudada.tarefa, 'Montar dois');
-    const feita = t.registros.executarAcao(t.gestor1, 'tarefas_diarias_campo', String(k.id), 'concluir');
+    const feita = t.registros.executarAcao(t.gestor1, 'tarefas_diarias_campo', String(k.id), 'concluir') as { status?: string; concluida_em?: string };
     assert.equal(feita.status, 'FEITO');
     assert.ok(feita.concluida_em);
     assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'tarefas_diarias_campo', String(k.id), 'concluir')).status >= 400, true);

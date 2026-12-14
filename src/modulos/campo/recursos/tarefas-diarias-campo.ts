@@ -6,7 +6,7 @@ import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '.
 import { erroConcluirTarefa, erroTextoTarefa, origemDaTarefa } from '../tarefas-diarias.ts';
 
 const ESTADOS = [op('PENDENTE', 'Pendente', 'amarelo'), op('FEITO', 'Feita', 'verde')];
-const ORIGENS = [op('MANUAL', 'Própria', 'cinza'), op('ATRIBUIDA', 'Atribuída', 'azul'), op('PEDIDO_DONO', 'Pedido do dono', 'laranja')];
+const ORIGENS = [op('MANUAL', 'Própria', 'cinza'), op('ATRIBUIDA', 'Atribuída', 'azul'), op('PEDIDO_DONO', 'Pedido do dono', 'amarelo')];
 const SO_SERVIDOR = ['status', 'concluida_em', 'criado_por_id', 'criado_por_nome', 'colaborador_nome'];
 
 /**
