@@ -4,6 +4,7 @@ import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { ehAdmin } from '../../../nucleo/papel.ts';
 import { procurarCliente } from '../regras.js';
 import { consultaMarketing, ErroMarketingPortal } from '../portal-marketing.ts';
+import { decidirImportacao } from '../importacao-salao.ts';
 import { acessoPortal, moduloPermitido, contaVisivelPortal } from '../portal-cliente.ts';
 
 /** Papel do utilizador → função que o portal entende. */
@@ -144,5 +145,30 @@ export function criarServidorCrm({ store, registros }) {
     }
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing } };
+  /**
+   * Importação de salões sem duplicar (T62d, réplica de importarSalaoOlive): usa decidirImportacao sobre os clientes da empresa.
+   * Duplicado (telefone, ou nome + bairro) → só preenche o que estava vazio; senão cria um PROSPECT do tipo salão, origem IMPORTACAO.
+   * As permissões são as do recurso (criar/editar clientes); duplicado arquivado → 409 (restaurar no CRM). `potencial_comercial`
+   * não existe em crm_clientes e não se inventa: fica fora (o texto de produtos não é gravado).
+   */
+  function importarSalao(usuario, entrada = {}) {
+    const empresaId = ehAdmin(usuario) ? entrada.empresa_id : usuario.empresa_id;
+    if (!empresaId) throw new ErroHttp(422, 'Indique a empresa.');
+    if (!entrada.nome && !entrada.telefone) throw new ErroHttp(422, 'Indique o nome ou o telefone do salão.');
+    const { empresa_id: _e, ...salao } = entrada;
+    const daEmpresa = store.todos('crm_clientes').filter((c) => c.empresa_id === empresaId);
+    const decisao = decidirImportacao(daEmpresa, salao);
+    if (decisao.acao === 'atualizar') {
+      if (decisao.existente.arquivado) throw new ErroHttp(409, `O cliente "${decisao.existente.nome}" está arquivado: restaure-o no CRM.`);
+      const { potencial_comercial: _p, ...patch } = decisao.patch;
+      if (Object.keys(patch).length === 0) return { acao: 'igual', cliente: decisao.existente };
+      return { acao: 'atualizado', cliente: registros.atualizar(usuario, 'crm_clientes', decisao.existente.id, { ...patch, versao: decisao.existente.versao }) };
+    }
+    if (!salao.nome) throw new ErroHttp(422, 'Indique o nome do salão.');
+    const { produtos: _pr, potencial_comercial: _pc, ...campos } = salao;
+    const novo = registros.criar(usuario, 'crm_clientes', { ...campos, empresa_id: empresaId, tipo: 'SALAO_BELEZA', status: 'PROSPECT' }, { definir: { origem: 'IMPORTACAO' } });
+    return { acao: 'criado', cliente: novo };
+  }
+
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao } };
 }
