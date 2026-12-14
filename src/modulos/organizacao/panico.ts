@@ -20,7 +20,7 @@ const SEGUINTES: Record<EstadoPanico, readonly EstadoPanico[]> = {
 export const transicaoPermitida = (de: string, para: string): boolean => de === para || (SEGUINTES[de as EstadoPanico]?.includes(para as EstadoPanico) ?? false);
 
 /** Base44: o botão bloqueia quando a carteira do cliente existe e está `bloqueado`. Sem carteira não bloqueia. */
-export const carteiraBloqueiaPanico = (carteira: { estado?: unknown } | null | undefined): boolean => carteira?.estado === 'bloqueado'; // tipo-unknown: registo genérico
+export const carteiraBloqueiaPanico = (carteira: Record<string, unknown> | null | undefined): boolean => carteira?.estado === 'bloqueado'; // tipo-unknown: registo genérico
 
 /** Percentagem de 0 a 100 (inteiro ou decimal). */
 export const percentValida = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100; // tipo-unknown: valor ainda não validado

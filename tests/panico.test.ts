@@ -32,7 +32,7 @@ test('trava: carteira bloqueada do cliente recusa o pânico; com saldo passa', (
   try {
     t.registros.criar(t.admin, 'carteiras_cliente', { cliente_id: t.emp1.id });
     assert.equal(erroDe(() => t.registros.criar(t.gestor1, 'pedidos_panico', pedido)).status, 409);
-    const c = t.store.todos('carteiras_cliente')[0];
+    const c = t.store.todos('carteiras_cliente')[0]!;
     t.registros.atualizar(t.admin, 'carteiras_cliente', String(c.id), {}, { porServico: true, definir: { saldo_kz: 100000, estado: 'ativo' } });
     assert.equal(t.registros.criar(t.gestor1, 'pedidos_panico', pedido).status, 'novo');
   } finally { t.fechar(); }
