@@ -98,3 +98,19 @@ test('trava: substituir exige outro substituto ativo e motivo', () => {
     assert.equal(ok.substituto_nome, 'Bia');
   } finally { t.fechar(); }
 });
+
+test('trava: as folgas da empresa saem da escala; um registo por dia; só a gestão grava', () => {
+  const t = cenario(); // 2026-12-07 (SEG) a 2026-12-13 (DOM)
+  try {
+    t.aloc(t.ana, { ponto_principal: 'Loja 1' });
+    const dom = t.r.criar(t.gestor1, 'folgas_empresa', { dia: 'DOM' });
+    t.r.criar(t.gestor1, 'folgas_empresa', { dia: 'SAB', ativo: false }); // inativa: não conta
+    assert.equal(erroDe(() => t.r.criar(t.gestor1, 'folgas_empresa', { dia: 'DOM' })).detalhes.erros.dia, 'Este dia já está nas folgas; edite essa.');
+    assert.ok(erroDe(() => t.r.atualizar(t.gestor1, 'folgas_empresa', String(dom.id), { dia: 'SEG' })).detalhes.erros.dia);
+    assert.ok(erroDe(() => t.r.criar(t.promotor1, 'folgas_empresa', { dia: 'SEX' })).status >= 400);
+    const r = t.gerar() as { criados: number; dias_folga: number; dias_trabalho: number };
+    assert.equal(r.dias_folga, 1);
+    assert.equal(r.criados, 6);
+    assert.ok(t.store.todos('escalas_acao').every((e) => e.data !== '2026-12-13'));
+  } finally { t.fechar(); }
+});

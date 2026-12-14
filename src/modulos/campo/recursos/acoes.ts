@@ -77,12 +77,13 @@ export const acoes = definirRecurso({
   },
   acoes: [
     // Réplica de gerarEscalaAcao: só a gestão; promotoras ativas com ponto principal × dias de trabalho; idempotente.
-    // Folgas coletivas da empresa: ainda não existem no TradeFlow (empresa.folgas_semanais), por isso nenhum dia é folga.
+    // Folgas coletivas da empresa: recurso folgas_empresa (dias da semana ativos); a escala salta esses dias.
     { chave: 'gerar_escala', rotulo: 'Gerar escala', icone: 'calendario', permissao: 'arquivar',
       executar: ({ registro, usuario, servicos, falhar }) => {
         const alocacoes = servicos.store.todos('alocacoes_acao').filter((r) => !r.arquivado && r.empresa_id === registro.empresa_id);
         const existentes = servicos.store.todos('escalas_acao').filter((r) => !r.arquivado && r.acao_id === registro.id);
-        const r = gerarEscala({ id: String(registro.id), data_inicio: registro.data_inicio, data_fim: registro.data_fim }, alocacoes, existentes, []);
+        const folgas = servicos.store.todos('folgas_empresa').filter((f) => !f.arquivado && f.ativo !== false && f.ativo !== 0 && f.empresa_id === registro.empresa_id).map((f) => String(f.dia));
+        const r = gerarEscala({ id: String(registro.id), data_inicio: registro.data_inicio, data_fim: registro.data_fim }, alocacoes, existentes, folgas);
         if ('erro' in r) return falhar(400, r.erro);
         for (const e of r.novas) servicos.registros.criar(usuario, 'escalas_acao', { ...e, status: 'PLANEADA' });
         return { criados: r.novas.length, dias_no_periodo: r.diasPeriodo, dias_folga: r.diasFolga, dias_trabalho: r.diasTrabalho, idempotente: r.novas.length === 0 };
