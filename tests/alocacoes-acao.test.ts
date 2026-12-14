@@ -123,3 +123,28 @@ test('trava: substituído por/em são só do servidor e o promotor não grava', 
     assert.throws(() => t.r.criar(t.promotor1, 'alocacoes_acao', { acao_id: t.acao.id, pessoa_tipo: 'PROMOTORA', pessoa_id: t.bia.id }));
   } finally { t.fechar(); }
 });
+
+test('abandono: fecha a presença aberta, baixa os cupões como PERDA e conta as trocas por rever; só em substituição', () => {
+  const c = cenario();
+  c.r.atualizar(c.gestor1, 'acoes_campo', String(c.acao.id), { data_inicio: '2020-01-01', data_fim: '2099-12-31', status: 'ativa' });
+  const velha = c.aloc(c.ana, { ponto_principal: 'Kero Kilamba' });
+  const promotor = { ...c.promotor1, colaborador_id: String(c.ana.id) };
+  c.r.criar(c.gestor1, 'movimentos_cupao', { acao_id: c.acao.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: c.ana.id, loja_nome: 'Kero Kilamba', quantidade: 20, serie_inicial: '50001', serie_final: '50020' });
+  const pres = c.r.criar(promotor, 'presencas_acao', { acao_id: c.acao.id });
+  // abandono sem substituição é recusado
+  assert.ok(erroDe(() => c.aloc(c.bia, { abandono: true })).detalhes.erros.abandono);
+  const criada = c.aloc(c.bia, { substitui_alocacao_id: velha.id, motivo_substituicao: 'Desistiu', abandono: true });
+  const nova = c.r.obter(c.gestor1, 'alocacoes_acao', String(criada.id));
+  assert.equal(nova.abandono, true);
+  assert.equal(nova.abandono_presencas_fechadas, 1);
+  assert.equal(nova.abandono_cupoes_perdidos, 20);
+  assert.equal(nova.abandono_trocas_em_revisao, 0);
+  const p = c.r.obter(c.gestor1, 'presencas_acao', String(pres.id));
+  assert.equal(p.status, 'INCOMPLETO');
+  assert.match(String(p.justificativa_fecho), /Abandono/);
+  const perda = c.r.listar(c.gestor1, 'movimentos_cupao', {}).itens.find((m) => m.tipo === 'PERDA');
+  assert.equal(perda?.saldo_delta, -20);
+  assert.match(String(perda?.motivo), /não devolvidos/);
+  // o resumo é só do servidor e a marca não se edita
+  assert.equal(c.r.atualizar(c.gestor1, 'alocacoes_acao', String(nova.id), { abandono: false, abandono_cupoes_perdidos: 0 }).abandono_cupoes_perdidos, 20);
+});

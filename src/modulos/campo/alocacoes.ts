@@ -23,3 +23,13 @@ export function erroSubstituicao(antigo: VinculoAlocacao | null, novo: VinculoAl
 export function jaAtivaNaAcao(vinculos: readonly VinculoAlocacao[], novo: VinculoAlocacao, ignorarId?: unknown): boolean {
   return novo.status === 'ATIVA' && vinculos.some((v) => v.id !== ignorarId && v.status === 'ATIVA' && v.acao_id === novo.acao_id && v.pessoa_id === novo.pessoa_id);
 }
+
+/** Substituição por abandono (réplica de substituirEquipeCampo): a promotora desistiu e não regressou. */
+export function erroAbandono(abandono: boolean, substitui: boolean, tipo: string): string | null {
+  if (!abandono) return null;
+  if (!substitui) return 'O abandono só se regista numa substituição.';
+  if (tipo !== 'PROMOTORA') return 'O abandono aplica-se só a promotoras (fecho de presença e cupões).';
+  return null;
+}
+export const justificativaAbandono = (motivo: string): string => `Abandono — promotora não regressou (substituição por abandono). ${motivo}`;
+export const motivoPerdaAbandono = (motivo: string): string => `Abandono — cupons físicos não devolvidos. ${motivo}`;
