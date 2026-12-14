@@ -7,8 +7,11 @@ import { erroEvidenciaPasso, erroRespostaPasso, listaDeTextosJson, passoVisivel,
 
 const SO_SERVIDOR = ['pessoa_nome', 'pontos_ganhos', 'iniciado_em', 'concluido_em', 'corrigido', 'corrigido_em', 'corrigido_por_nome', 'valor_anterior'];
 
+// tipo-unknown: valores de registos do armazenamento, validados pelo esquema
 type Registo = Record<string, unknown>;
+// tipo-unknown: booleano gravado como true ou 1
 const verdadeiro = (v: unknown) => v === true || v === 1;
+// tipo-unknown: campo de texto JSON do registo
 const textos = (v: unknown) => listaDeTextosJson(typeof v === 'string' ? v : null) ?? [];
 
 /**

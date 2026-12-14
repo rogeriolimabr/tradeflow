@@ -49,11 +49,13 @@ test('trava: ao concluir, o passo tem de existir na ação, cumprir a resposta, 
     const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
     const outra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Verão' });
     const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    // tipo-unknown: dados de teste livres
     const novo = (d: Record<string, unknown>) => String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, ...d }).id);
     const a = novo({ titulo: 'Escolher', campo_tipo: 'OPCAO', opcoes: '["Sim","Não"]', obrigatorio: true, pontos: 4 });
     const b = novo({ titulo: 'Depois', depende_de_id: a, pontos: 2 });
     const f = novo({ titulo: 'Foto', evidencia_obrigatoria: true });
     const so = novo({ titulo: 'Só supervisão', publico: '["SUPERVISOR"]' });
+    // tipo-unknown: dados de teste livres
     const cria = (n: number, d: Record<string, unknown>) => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, request_id: `q${n}`, concluido: true, ...d });
     assert.ok(erroDe(() => cria(1, { roteiro_item_id: 'nao-existe' })).detalhes?.erros?.roteiro_item_id);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: outra.id, colaborador_id: ana.id, request_id: 'qo', roteiro_item_id: a })).detalhes?.erros?.roteiro_item_id);
