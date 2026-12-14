@@ -16,6 +16,7 @@ export const TIPO_MOVIMENTO = [
   op('DEVOLUCAO', 'Devolução', 'amarelo'), op('TRANSFERENCIA_ENTRADA', 'Transferência (entrada)', 'verde'),
   op('TRANSFERENCIA_SAIDA', 'Transferência (saída)', 'azul'), op('AJUSTE_POSITIVO', 'Ajuste +', 'verde'),
   op('AJUSTE_NEGATIVO', 'Ajuste −', 'vermelho'), op('PERDA', 'Perda / quebra', 'vermelho'),
+  op('RESERVA', 'Reserva (pedido aprovado)', 'amarelo'), op('RESERVA_LIBERACAO', 'Reserva libertada', 'cinza'),
 ];
 /** Movimentos que uma pessoa regista à mão; vendas, devoluções e transferências vêm dos fluxos. */
 export const MOVIMENTOS_MANUAIS = ['SALDO_ABERTURA', 'ENTRADA', 'AJUSTE_POSITIVO', 'AJUSTE_NEGATIVO', 'PERDA'];

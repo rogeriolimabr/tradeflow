@@ -2,7 +2,9 @@
 const SOMAM = new Set(['SALDO_ABERTURA', 'ENTRADA', 'DEVOLUCAO', 'TRANSFERENCIA_ENTRADA', 'AJUSTE_POSITIVO']);
 
 /** Efeito de um movimento no saldo (+ entra, − sai). */
-export const sinal = (tipo) => (SOMAM.has(tipo) ? 1 : -1);
+/** Reservas não mexem no saldo físico (só no reservado: ver posicao-stock.ts). */
+const SO_RESERVA = new Set(['RESERVA', 'RESERVA_LIBERACAO']);
+export const sinal = (tipo) => (SO_RESERVA.has(tipo) ? 0 : SOMAM.has(tipo) ? 1 : -1);
 
 /**
  * Saldo de um produto num local a partir do livro de movimentos (a mesma regra da vista kubuka_saldos):
