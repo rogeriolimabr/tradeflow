@@ -112,6 +112,8 @@ export function urlImagem(valor) {
 /** QUERO e KubuKa: pedido completo por canal e saldos de stock. */
 export const quero = {
   criarPedido: (corpo) => api('/quero/pedidos', { metodo: 'POST', corpo }),
+  /** Apuramento das metas comerciais do mês (mes AAAA-MM, vendedor_id opcional). */
+  metas: (q) => api(`/quero/metas${consulta(q)}`),
 };
 export const kubuka = {
   saldos: (q) => api(`/kubuka/saldos${consulta(q)}`),

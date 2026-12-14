@@ -46,3 +46,14 @@ test('trava: gestão filtra por vendedor; promotor não apura; mês inválido re
     assert.throws(() => apuramentoDeMetas(t, t.gestor1, { mes: '12/2026' }), (e: Error) => e instanceof ErroMeta && e.status === 400);
   } finally { t.fechar(); }
 });
+
+test('serviço quero.apurarMetasMes devolve o apuramento e traduz erros em HTTP', () => {
+  const t = cenario();
+  try {
+    t.venda('a', 'u-v1');
+    t.evento('a', 'RECONHECIMENTO', 300, '2026-12-02T10:00:00Z', '1');
+    const r = t.quero.apurarMetasMes(t.gestor1, { mes: '2026-12' });
+    assert.equal(r.total, 300);
+    assert.throws(() => t.quero.apurarMetasMes(t.gestor1, { mes: 'x' }), (e: Error & { status?: number }) => e.status === 400);
+  } finally { t.fechar(); }
+});

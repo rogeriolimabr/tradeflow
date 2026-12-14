@@ -16,6 +16,8 @@ import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulac
 import { ErroReconciliacao, classificarVenda, lerModoReconciliacao, podeReconciliar, validarExecucaoReconciliacao } from '../reconciliacao.ts';
 import { ErroLote, classificarCandidato, lerModo, podeCancelarEmLote, validarExecucaoLote } from '../cancelamento-lote.ts';
 import { ErroNegociacao, marcarVistas } from '../negociacao.ts';
+import { apuramentoDeMetas } from '../metas-servidor.ts';
+import { ErroMeta } from '../metas-comerciais.ts';
 import { saldoEventos, mesLuanda } from '../recursos/vendas.ts';
 import { ESTADOS_CREDITO_ABERTO, emAbertoPedido, excedeLimiteCredito, faltasDeStock, faltasParaConfirmar, motivoSemCredito, podeDecidirPedido, totalPedido, vencimentoPedido } from '../regras.js';
 
@@ -524,8 +526,18 @@ export function criarServidorQuero(nucleo) {
     });
   }
 
+  /** Apuramento das metas do mês (metasOlive): só perfis de venda/gestão; erros das regras viram erros HTTP. */
+  function apurarMetasMes(usuario, consulta = {}) {
+    try {
+      return apuramentoDeMetas({ store, registros }, usuario, { mes: consulta.mes, vendedor_id: consulta.vendedor_id });
+    } catch (e) {
+      if (e instanceof ErroMeta) throw new ErroHttp(e.status, e.message);
+      throw e;
+    }
+  }
+
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, devolucaoCliente, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, devolucaoCliente, apurarMetasMes, novoRequestId: () => crypto.randomUUID() },
   };
 }
