@@ -6,11 +6,13 @@ import { dossieDaEmpresa, ErroDossie } from '../dossie-servidor.ts';
 import type { Dossie } from '../dossie-executivo.ts';
 import { rankingDaCampanha, ErroRanking } from '../ranking-campanha.ts';
 import { candidatarVideo, ErroCandidatura } from '../candidatura-servidor.ts';
+import { minhaCarteira, ErroCarteira, type MinhaCarteira } from '../carteira-servidor.ts';
 
-type Nucleo = Parameters<typeof rankingDaCampanha>[0] & Parameters<typeof candidatarVideo>[0];
+type Nucleo = Parameters<typeof rankingDaCampanha>[0] & Parameters<typeof candidatarVideo>[0] & Parameters<typeof minhaCarteira>[0];
 
 export type ServicosOrganizacao = { ranking(usuario: Usuario, consulta?: { campanha_id?: string }): { campanha_id: string; linhas: LinhaRanking[] };
   dossie(usuario: Usuario, consulta?: { empresa_id?: string; data_inicio?: string; data_fim?: string }): Dossie;
+  minhaCarteira(usuario: Usuario, consulta?: { cliente_id?: string }): MinhaCarteira;
   candidatarVideo(usuario: Usuario, entrada: { post_id: string; campanha_id: string }): { ok: true; participacao: Record<string, string | number | boolean | null | undefined> } };
 
 declare module '../../../nucleo/tipos.ts' {
@@ -48,5 +50,14 @@ export function criarServidorOrganizacao(nucleo: Nucleo) {
       throw e;
     }
   }
-  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo: candidatarVideoServico } };
+  /** Carteira pré-paga da própria empresa e movimentos recentes (getMyWallet). */
+  function minhaCarteiraServico(usuario: Usuario, consulta: { cliente_id?: string } = {}) {
+    try {
+      return minhaCarteira(nucleo, usuario, consulta);
+    } catch (e) {
+      if (e instanceof ErroCarteira) throw new ErroHttp(e.status, e.message);
+      throw e;
+    }
+  }
+  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo: candidatarVideoServico, minhaCarteira: minhaCarteiraServico } };
 }

@@ -123,4 +123,5 @@ export const kubuka = {
 export const organizacao = {
   ranking: (q) => api(`/organizacao/ranking${consulta(q)}`),
   dossie: (q) => api(`/organizacao/dossie${consulta(q)}`),
+  minhaCarteira: (q) => api(`/organizacao/minha-carteira${consulta(q)}`),
 };
