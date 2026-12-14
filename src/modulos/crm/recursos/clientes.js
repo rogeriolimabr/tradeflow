@@ -26,6 +26,7 @@ export const crmClientes = definirRecurso({
     { nome: 'instagram', rotulo: 'Instagram', tipo: 'texto', max: 60 },
     { nome: 'vendedor_id', rotulo: 'Vendedor', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: ['VENDEDOR', ...FUNCOES_CAMPO, 'SUPERVISOR'] }, filtro: true },
     { nome: 'supervisor_id', rotulo: 'Supervisor da carteira', tipo: 'ref', ref: 'colaboradores', refFiltro: { funcao: FUNCOES_CHEFIA }, filtro: true },
+    { nome: 'conta_contratante_id', rotulo: 'Conta contratante (portal)', tipo: 'ref', ref: 'contas_contratantes', filtro: true, ajuda: 'Conta do portal a que este cliente pertence; o portal só mostra dados dos clientes da própria conta.' },
     { nome: 'loja_id', rotulo: 'É a loja (PDV)', tipo: 'ref', ref: 'lojas', ajuda: 'Se o cliente é um PDV do TradeFlow, ligue-o à loja em vez de duplicar.' },
     { nome: 'provincia', rotulo: 'Província', tipo: 'texto', max: 40, secao: 'Morada' },
     { nome: 'municipio', rotulo: 'Município', tipo: 'texto', max: 60, lista: true, filtro: false, busca: true, secao: 'Morada' },
@@ -76,6 +77,13 @@ export const crmClientes = definirRecurso({
         if (!sup || (empresaCli && sup.empresa_id !== empresaCli)) erros.supervisor_id = 'Supervisor inexistente ou de outra empresa.';
         else if (sup.status !== 'ATIVO' || !FUNCOES_CHEFIA.includes(sup.funcao)) erros.supervisor_id = 'O supervisor tem de ser chefia com acesso ativo.';
         else if (atual && !vazio(atual.supervisor_id) && !ehAdmin(usuario)) throw Object.assign(new Error('Só a administração troca o supervisor da carteira.'), { status: 403 });
+      }
+      // T58e: a conta contratante existe e é da mesma empresa; trocá-la só pela administração (escopo do portal).
+      if (!vazio(final.conta_contratante_id) && final.conta_contratante_id !== (atual?.conta_contratante_id ?? null)) {
+        const conta = servicos.store.obter('contas_contratantes', String(final.conta_contratante_id));
+        const empresaCli = atual?.empresa_id ?? entrada?.empresa_id;
+        if (!conta || conta.arquivado || (empresaCli && conta.empresa_id !== empresaCli)) erros.conta_contratante_id = 'Conta inexistente ou de outra empresa.';
+        else if (atual && !vazio(atual.conta_contratante_id) && !ehAdmin(usuario)) throw Object.assign(new Error('Só a administração troca a conta contratante do cliente.'), { status: 403 });
       }
       if (!['telefone', 'nif'].some((k) => !vazio(final[k])) || erros.telefone || erros.nif) return;
       const empresa = atual?.empresa_id ?? entrada?.empresa_id;

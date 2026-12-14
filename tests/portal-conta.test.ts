@@ -60,3 +60,41 @@ test('a conta do portal só se liga a um utilizador com o papel cliente', () => 
     assert.equal(ok.conta_contratante_id, conta.id);
   } finally { t.fechar(); }
 });
+
+test('T58e: cliente do CRM só liga a conta existente da mesma empresa; trocar a conta só a administração', () => {
+  const { t, conta, outra } = preparar();
+  try {
+    const cli = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Conta', telefone: '923000501', empresa_id: t.emp1.id, conta_contratante_id: conta.id });
+    assert.equal(cli.conta_contratante_id, conta.id);
+    assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { conta_contratante_id: 'nao-existe' })).status >= 400);
+    assert.equal(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { conta_contratante_id: outra.id })).status, 403);
+    assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { conta_contratante_id: outra.id }).conta_contratante_id, outra.id);
+  } finally { t.fechar(); }
+});
+
+test('T58e: portalVendas devolve só as vendas dos clientes da conta, sem dados internos; valores ocultos se a conta o pede', () => {
+  const { t, conta, outra, cliente } = preparar();
+  try {
+    const agora = new Date().toISOString();
+    const base = { empresa_id: t.emp1.id, criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 };
+    const meu = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Meu', telefone: '923000502', empresa_id: t.emp1.id, conta_contratante_id: conta.id });
+    const alheio = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Alheio', telefone: '923000503', empresa_id: t.emp1.id, conta_contratante_id: outra.id });
+    const venda = (c: { id: string }, nome: string, n: string) => t.store.inserir('quero_vendas', { ...base, numero: n, pedido_id: t.registros.criar(t.gestor1, 'quero_pedidos', { cliente_id: c.id, canal: 'VENDEDOR', modalidade_pagamento: 'A_VISTA' }).id, cliente_id: c.id, cliente_nome: nome, vendedor_id: 'v1', data: agora, valor_reconhecido: 1000, valor_cancelado: 0, valor_liquido: 1000, status: 'CONFIRMADA', motivo_cancelamento: 'interno' });
+    venda(meu, 'Salão Meu', 'V1'); venda(alheio, 'Salão Alheio', 'V2');
+    // tipo-unknown: o serviço é lido do ambiente de teste, que não declara tipos
+    const crm = (t as unknown as { crm: { portalVendas: (u: object, p?: object) => { vendas: Record<string, unknown>[]; valores_ocultos: boolean } } }).crm;
+    const vd = (r: { vendas: Record<string, unknown>[] }, i = 0) => r.vendas[i] ?? {}; // tipo-unknown: linha de venda do portal, só lida nos testes
+    const r = crm.portalVendas(cliente);
+    assert.equal(r.vendas.length, 1); assert.equal(vd(r).numero, 'V1'); assert.equal(vd(r).valor_liquido, 1000);
+    assert.ok(!('vendedor_id' in vd(r)) && !('motivo_cancelamento' in vd(r)));
+    // a administração pré-visualiza a outra conta
+    assert.equal(vd(crm.portalVendas(t.admin, { preview: true, conta_id: outra.id })).numero, 'V2');
+    // conta com valores ocultos
+    t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { ocultar_valores: true });
+    const o = crm.portalVendas(cliente);
+    assert.equal(o.valores_ocultos, true); assert.ok(!('valor_liquido' in vd(o)));
+    // módulo vendas fora da lista visível: 403
+    t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { modulos_visiveis: 'stock' });
+    assert.equal(erroDe(() => crm.portalVendas(cliente)).status, 403);
+  } finally { t.fechar(); }
+});

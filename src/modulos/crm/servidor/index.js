@@ -59,5 +59,23 @@ export function criarServidorCrm({ store, registros }) {
     return { conta: contaVisivelPortal(acesso, contaOk), modulos: acesso.modulos, preview: acesso.preview };
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta } };
+  /**
+   * Portal · módulo vendas (T58e, réplica de olivePortalSales): as vendas dos clientes ligados à conta (crm_clientes.conta_contratante_id).
+   * Passa por portalConta (acesso, conta ativa, módulo visível); devolve só número, cliente, data e estado, e os valores só se a conta
+   * não os oculta. Nunca devolve vendedor, motivos nem notas internas.
+   */
+  function portalVendas(usuario, pedido = {}) {
+    const { conta } = portalConta(usuario, { ...pedido, modulo: 'vendas' });
+    const clientes = new Set(store.todos('crm_clientes').filter((c) => !c.arquivado && c.conta_contratante_id === conta.id).map((c) => c.id));
+    const vendas = store.todos('quero_vendas')
+      .filter((v) => !v.arquivado && clientes.has(v.cliente_id))
+      .sort((a, b) => String(b.data ?? '').localeCompare(String(a.data ?? '')))
+      .map((v) => ({
+        numero: v.numero, cliente_nome: v.cliente_nome, data: v.data, status: v.status,
+        ...(conta.ocultar_valores ? {} : { valor_liquido: v.valor_liquido, valor_reconhecido: v.valor_reconhecido, valor_cancelado: v.valor_cancelado }),
+      }));
+    return { conta_id: conta.id, valores_ocultos: conta.ocultar_valores === true, vendas };
+  }
+
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas } };
 }
