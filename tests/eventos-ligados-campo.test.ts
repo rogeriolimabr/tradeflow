@@ -28,6 +28,7 @@ test('trava: o passo do roteiro concluído lança os pontos do passo como evento
     const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
     const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
     const item = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar expositor', pontos: 4 });
+    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Passo pendente', pontos: 1 }); // mantém o roteiro incompleto (sem bónus)
     const e = t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: item.id, request_id: 'r1' });
     assert.equal(t.store.todos('eventos_performance_campo').filter((x) => x.colaborador_id === ana.id).length, 0);
     t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e.id), { concluido: true });
