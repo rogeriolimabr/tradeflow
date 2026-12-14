@@ -158,3 +158,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Tarefas de prospeção (T62c)
 - Regras de TarefasProspeccao/classificarVisitaOlive do Base44 (só leitura); nada externo a reutilizar (a chamada à IA fica para o ecrã). **Decisão:** regras puras próprias, zod já existente.
+
+## 14/12/2026 — Stock e preços de loja (T45)
+- Regras de estoqueCampo.ts e entidades ContagemStockCampo/PrecoLojaCampo/PedidoReposicaoLoja do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias e recursos no padrão do módulo campo, sem dependência nova.

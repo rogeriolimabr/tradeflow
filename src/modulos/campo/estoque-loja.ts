@@ -54,3 +54,24 @@ export function participacaoLoja(lojaLida: boolean, estadosChave: EstadoLinhaPro
   const faltam = estadosChave.filter((e) => e !== 'OK').length;
   return { estado: faltam ? 'comprometida' : 'completa', faltam };
 }
+
+export const ORIGENS_PRECO = ['confirmado', 'estimado', 'editado'] as const;
+/** Preços da loja: não negativos e finitos; origem conhecida. Devolve erros por campo. */
+export function errosPrecoLoja(p: { precoNosso: number | null; precoConcorrente: number | null; origem: string | null }): Record<string, string> {
+  const e: Record<string, string> = {};
+  const mau = (v: number | null) => v !== null && !(Number.isFinite(v) && v >= 0);
+  if (mau(p.precoNosso)) e.preco_nosso = 'O preço não pode ser negativo.';
+  if (mau(p.precoConcorrente)) e.preco_concorrente = 'O preço não pode ser negativo.';
+  if (p.origem !== null && !(ORIGENS_PRECO as readonly string[]).includes(p.origem)) e.origem = 'Origem inválida.';
+  return e;
+}
+
+/** Pedido de reposição: quantidade > 0. */
+export function erroQuantidadePedido(q: number | null): string | null {
+  return typeof q === 'number' && Number.isFinite(q) && q > 0 ? null : 'A quantidade tem de ser maior que zero.';
+}
+/** Atender ou cancelar: só a supervisão, só pedido aberto. */
+export function erroDecidirReposicao(p: { veEquipa: boolean; estado: string }): { status: number; erro: string } | null {
+  if (!p.veEquipa) return { status: 403, erro: 'Só a equipa de supervisão decide.' };
+  return p.estado === 'ABERTO' ? null : { status: 409, erro: 'O pedido já foi decidido.' };
+}
