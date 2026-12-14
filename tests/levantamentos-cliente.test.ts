@@ -35,7 +35,7 @@ test('trava: cliente existente da empresa, request_id não duplica, origens em J
   } finally { t.fechar(); }
 });
 
-test('trava: só quem vê todos lê os de outros; gravado não se altera nem se arquiva', () => {
+test('trava: o autor vê o seu levantamento; ninguém arquiva', () => {
   const t = ambiente();
   try {
     const c = cliente(t);
@@ -43,5 +43,38 @@ test('trava: só quem vê todos lê os de outros; gravado não se altera nem se 
     assert.ok(JSON.stringify(t.registros.listar(t.promotor1, 'crm_levantamentos_cliente', {})).includes(String(l.id)));
     assert.ok(erroDe(() => t.registros.atualizar(t.promotor1, 'crm_levantamentos_cliente', String(l.id), { observacoes: 'x' })).status >= 400); // ninguém tem a permissão editar
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'crm_levantamentos_cliente', String(l.id))).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: só quem vê todos lê os levantamentos de outros vendedores', () => {
+  const t = ambiente();
+  try {
+    const c = cliente(t);
+    const l = lev(t, t.promotor1, String(c.id));
+    const doGestor = lev(t, t.gestor1, String(c.id));
+    const vistoPeloPromotor = JSON.stringify(t.registros.listar(t.promotor1, 'crm_levantamentos_cliente', {}));
+    assert.ok(vistoPeloPromotor.includes(String(l.id)) && !vistoPeloPromotor.includes(String(doGestor.id)));
+    const vistoPeloGestor = JSON.stringify(t.registros.listar(t.gestor1, 'crm_levantamentos_cliente', {}));
+    assert.ok(vistoPeloGestor.includes(String(l.id)) && vistoPeloGestor.includes(String(doGestor.id)));
+  } finally { t.fechar(); }
+});
+
+test('trava: cliente de outra empresa dá 403 e cliente arquivado dá 409', () => {
+  const t = ambiente();
+  try {
+    const outra = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Alheio', telefone: '923000222', empresa_id: t.emp2.id });
+    assert.equal(erroDe(() => lev(t, t.gestor1, String(outra.id))).status, 403);
+    const c = cliente(t);
+    t.registros.arquivar(t.gestor1, 'crm_clientes', String(c.id));
+    assert.equal(erroDe(() => lev(t, t.gestor1, String(c.id))).status, 409);
+  } finally { t.fechar(); }
+});
+
+test('trava: gravado não se altera mesmo com permissão de editar (409 da regra)', () => {
+  const t = ambiente();
+  try {
+    const c = cliente(t);
+    const l = lev(t, t.gestor1, String(c.id));
+    assert.equal(erroDe(() => t.registros.atualizar(t.admin, 'crm_levantamentos_cliente', String(l.id), { observacoes: 'x' })).status, 409);
   } finally { t.fechar(); }
 });
