@@ -1,4 +1,4 @@
-// T58f — consulta de marketing do portal (crm.portalMarketing): só a conta e o ambiente do cliente, sem valores financeiros.
+// T58m — consulta de marketing do portal (crm.portalMarketing): só a conta e o ambiente do cliente, sem valores financeiros.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
