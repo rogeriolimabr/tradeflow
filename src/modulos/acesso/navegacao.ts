@@ -89,6 +89,7 @@ export function navegacaoDoPerfil<U extends UsuarioNavegacao>(usuario: U | null,
     ler('kubuka_movimentos_stock') && item('/stock', 'Stock', 'armazem'),
     ler('campanhas_gamificacao') && item('/ranking', 'Ranking das campanhas', 'lista'),
     pode(usuario, 'criar', 'votos_campanha') && item('/votacao', 'Votação dos vídeos', 'lista'),
+    ler('quero_metas_comerciais') && item('/metas', 'Metas comerciais', 'lista'),
     pode(usuario, 'editar', 'campanhas_gamificacao') && item('/dossie', 'Dossiê executivo', 'relatorio'),
     item('/qualidade', 'Qualidade dos dados', 'qualidade'),
   ]);
