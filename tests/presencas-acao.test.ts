@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { erroForcarFecho, erroHoraCheckout, erroMotivoSaida, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
+import { erroForcarFecho, erroHoraCheckout, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
@@ -146,4 +146,40 @@ test('trava: check-in fora da janela só com autorização aprovada; ação que 
       assert.ok(erroDe(() => r.t.registros.criar(r.promotor, 'presencas_acao', { acao_id: r.acao.id })).detalhes?.erros?.acao_id);
     } finally { r.t.fechar(); }
   } finally { t.fechar(); }
+});
+
+test('trava: só a supervisão reverte um check-out, com motivo, uma só vez; guarda o original e reabre a visita', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout')).status >= 400); // sem check-out
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    const fechada = t.registros.obter(promotor, 'presencas_acao', String(p.id));
+    assert.equal(fechada.status, 'CONCLUIDO');
+    t.registros.atualizar(promotor, 'presencas_acao', String(p.id), { motivo_reversao: 'Eu reverto' });
+    assert.equal(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'reverter_checkout')).status, 403);
+    assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout')).status, 422); // sem motivo
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), { motivo_reversao: 'Saiu por engano' });
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout');
+    const r = t.registros.obter(t.gestor1, 'presencas_acao', String(p.id));
+    assert.equal(r.status, 'CHECKIN');
+    assert.equal(r.checkout_em, null);
+    assert.equal(r.checkout_revertido, true);
+    assert.equal(r.checkout_revertido_por_nome, 'Gestor 1');
+    assert.equal(r.checkout_revertido_motivo, 'Saiu por engano');
+    assert.equal(r.checkout_original_em, fechada.checkout_em);
+    assert.equal(r.checkout_original_status, 'CONCLUIDO');
+    // a visita reaberta fecha de novo, mas não se reverte duas vezes
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), { motivo_reversao: 'Outra vez por engano' });
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout')).status >= 400); // a ação já nem fica visível
+  } finally { t.fechar(); }
+});
+
+test('regras puras: reverter check-out', () => {
+  assert.equal(erroReverterCheckout({ veEquipa: false, checkoutEm: 'x', jaRevertido: false, motivo: 'engano' })?.status, 403);
+  assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: 'x', jaRevertido: false, motivo: 'abc' })?.status, 422);
+  assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: null, jaRevertido: false, motivo: 'engano' })?.status, 409);
+  assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: 'x', jaRevertido: true, motivo: 'engano' })?.status, 409);
+  assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: 'x', jaRevertido: false, motivo: 'engano' }), null);
 });

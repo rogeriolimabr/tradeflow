@@ -26,3 +26,12 @@ export function estadoCheckout(o: { forcar: boolean; comPendencias: boolean }): 
   if (o.forcar) return 'INCOMPLETO';
   return o.comPendencias ? 'SAIU_SEM_CONCLUIR' : 'CONCLUIDO';
 }
+
+/** Reverter um check-out por engano: só a supervisão, com motivo (mínimo 5 letras), uma só vez, e só se houver check-out (réplica de reverter_checkout). */
+export function erroReverterCheckout(o: { veEquipa: boolean; checkoutEm: string | null | undefined; jaRevertido: boolean; motivo: string | null | undefined }): { status: number; erro: string } | null {
+  if (!o.veEquipa) return { status: 403, erro: 'Só a supervisão reverte um check-out.' };
+  if ((o.motivo ?? '').trim().length < 5) return { status: 422, erro: 'Motivo obrigatório (mínimo 5 letras).' };
+  if (!o.checkoutEm) return { status: 409, erro: 'Esta presença não tem check-out para reverter.' };
+  if (o.jaRevertido) return { status: 409, erro: 'Este check-out já foi revertido.' };
+  return null;
+}
