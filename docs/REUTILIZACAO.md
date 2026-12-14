@@ -179,3 +179,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 14/12/2026 — Quiz Cowbell (T48b)
 Sem biblioteca externa: réplica das regras de treinamentoProdutosCowbell (Base44) sobre o mesmo padrão do quiz de formação (T48a).
+
+## 14/12/2026 — Acessos do campo (T49a)
+Sem biblioteca externa: réplica das regras de PedidoAcessoCampo e ContaSemPerfilCampo (Base44) sobre o mesmo padrão dos recursos de campo.
