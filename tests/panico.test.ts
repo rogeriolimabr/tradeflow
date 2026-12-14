@@ -45,9 +45,27 @@ test('trava: só a gestão trata o pedido; preço e solicitante não mudam', () 
   try {
     const p = pedido(t, t.promotor1);
     assert.ok([403].includes(erroDe(() => t.registros.atualizar(t.promotor1, 'pedidos_panico', String(p.id), { estado: 'cancelado' })).status));
-    const r = t.registros.atualizar(t.gestor1, 'pedidos_panico', String(p.id), { estado: 'resolvido', depois_pct: 98, resultado_kz: 120000, promotor_nome: 'Ana', preco_kz: 1, antes_pct: 1, solicitante_id: 'x' });
-    assert.equal(r.estado, 'resolvido'); assert.equal(r.depois_pct, 98); assert.equal(r.resultado_kz, 120000);
+    const r = t.registros.atualizar(t.gestor1, 'pedidos_panico', String(p.id), { estado: 'atribuido', depois_pct: 98, resultado_kz: 120000, promotor_nome: 'Ana', preco_kz: 1, antes_pct: 1, solicitante_id: 'x' });
+    assert.equal(r.estado, 'atribuido'); assert.equal(r.depois_pct, 98); assert.equal(r.resultado_kz, 120000);
     assert.equal(r.preco_kz, 15000); assert.equal(r.antes_pct, 40); assert.equal(r.solicitante_id, 'u-p1');
+  } finally { t.fechar(); }
+});
+
+test('trava: estado só avança; promotor e % depois para resolver; resolvido não se altera', () => {
+  const t = ambiente();
+  try {
+    const id = String(pedido(t, t.promotor1).id);
+    const mudar = (v: Parameters<Amb['registros']['atualizar']>[3]) => t.registros.atualizar(t.gestor1, 'pedidos_panico', id, v);
+    assert.equal(erroDe(() => mudar({ estado: 'resolvido' })).status, 409);
+    assert.ok(erroDe(() => mudar({ estado: 'atribuido' })).detalhes?.erros.promotor_nome);
+    assert.equal(mudar({ estado: 'atribuido', promotor_nome: 'Ana' }).estado, 'atribuido');
+    mudar({ estado: 'em_curso' });
+    assert.ok(erroDe(() => mudar({ estado: 'resolvido' })).detalhes?.erros.depois_pct);
+    assert.equal(mudar({ estado: 'resolvido', depois_pct: 98 }).estado, 'resolvido');
+    assert.equal(erroDe(() => mudar({ resultado_kz: 5 })).status, 409);
+    assert.equal(erroDe(() => mudar({ estado: 'novo' })).status, 409);
+    const c = String(pedido(t, t.promotor1).id);
+    assert.equal(t.registros.atualizar(t.gestor1, 'pedidos_panico', c, { estado: 'cancelado' }).estado, 'cancelado');
   } finally { t.fechar(); }
 });
 

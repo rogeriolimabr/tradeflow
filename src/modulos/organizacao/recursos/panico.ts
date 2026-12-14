@@ -7,6 +7,10 @@ export const BONUS_PROMOTOR_KZ = 5000;
 const ESTADOS = [['novo', 'Novo', 'vermelho'], ['atribuido', 'Atribuído', 'amarelo'], ['em_curso', 'Em curso', 'azul'], ['resolvido', 'Resolvido', 'verde'], ['cancelado', 'Cancelado', 'cinza']] as const;
 type Valor = string | number | null;
 
+/** Transições permitidas: o estado só avança; cancelar só antes de resolver; resolvido e cancelado são finais. */
+const SEGUINTES: Record<string, readonly string[]> = { novo: ['atribuido', 'cancelado'], atribuido: ['em_curso', 'cancelado'], em_curso: ['resolvido', 'cancelado'], resolvido: [], cancelado: [] };
+export const transicaoPermitida = (de: string, para: string): boolean => de === para || (SEGUINTES[de]?.includes(para) ?? false);
+
 /**
  * Botão do Pânico (réplica de PanicRequest do Base44, BotaoPanico.jsx): gôndola vazia → pedido com loja, produto e foto
  * obrigatórios (GPS opcional). Preço (15 000 Kz), bónus do promotor (5 000 Kz) e "antes" (40 %) são do servidor, o estado nasce
@@ -56,6 +60,14 @@ export const pedidosPanico = definirRecurso({
       // Imutáveis para todos: preço, bónus, "antes" e quem pediu.
       for (const k of ['preco_kz', 'bonus_promotor_kz', 'antes_pct', 'solicitante_id', 'solicitante_nome']) fixar(k, atual[k] as Valor);
       if (!gestao) falhar(403, 'Só a gestão trata o pedido de pânico.');
+      const de = String(atual.estado); const para = String(final.estado);
+      if (!transicaoPermitida(de, para)) falhar(409, `O pedido não pode passar de «${de}» para «${para}».`);
+      if (de === 'resolvido' || de === 'cancelado') {
+        if (Object.keys(valores).some((k) => final[k] !== atual[k])) falhar(409, 'Um pedido resolvido ou cancelado não se altera.');
+        return;
+      }
+      if (para !== 'novo' && para !== 'cancelado' && vazio(final.promotor_nome)) erros.promotor_nome = 'Indique o promotor do pedido.';
+      if (para === 'resolvido' && (typeof final.depois_pct !== 'number' || final.depois_pct < 0 || final.depois_pct > 100)) erros.depois_pct = 'Indique a % depois (0 a 100).';
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um pedido de pânico não se arquiva: fica no histórico.'); },
   },
