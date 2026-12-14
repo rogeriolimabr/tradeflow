@@ -173,3 +173,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 14/12/2026 — Reconhecimento, destaque do dia e perfil de performance (T47c–e)
 - reconhecimentoPeerCampo, destaqueDiarioCampo e entidades ReconhecimentoPeer/DestaqueDiarioCampo/PerfilPerformanceCampo do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias (campo/reconhecimento-peer.ts, destaque-diario.ts, selos.ts), recursos no padrão do módulo campo; o perfil é calculado dos eventos, sem tabela própria.
+
+## 14/12/2026 — Quiz de formação do campo (T48)
+- Entidades PerguntaQuizCampo/TentativaQuizCampo/PerguntaQuizCowbell/TentativaQuizCowbell do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias (campo/quiz.ts), recursos no padrão do módulo campo.
