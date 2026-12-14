@@ -44,3 +44,47 @@ test('trava: sem vínculo cria RESERVA pendente; vínculo existente mantém e li
   const ativa = decidirInscricao('a@x.ao', { email: 'a@x.ao' }, [{ status: 'ATIVA' }], []);
   assert.equal(ativa.tipo !== 'RECUSAR' && ativa.liberado, true);
 });
+
+// ---- Serviço (liga as regras puras ao armazenamento) ----
+import { ambiente } from './ajuda.js';
+
+type Insc = (p: { token: string; nome?: string; email?: string; telefone?: string }) => { httpCode: number; resultado: string | null; liberado: boolean };
+type Serv = { campo: { inscreverAcao: Insc; estadoInscricaoAcao: (p: { token: string; email?: string; telefone?: string }) => { httpCode: number; inscrito: boolean; liberado: boolean } } };
+const serv = (t: object) => (t as unknown as Serv).campo;
+
+test('serviço: inscrição cria ficha e vínculo RESERVA; repetir não duplica; token de outro tipo = 401', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const link = t.registros.criar(t.gestor1, 'links_acao', { acao_id: acao.id, tipo: 'INSCRICAO' });
+    const campo = t.registros.criar(t.gestor1, 'links_acao', { acao_id: acao.id, tipo: 'CAMPO' });
+    const pedido = { token: String(link.token), nome: 'Ana', email: 'Ana@X.ao', telefone: '923456789' };
+    assert.equal(serv(t).inscreverAcao({ ...pedido, token: String(campo.token) }).httpCode, 401);
+    assert.equal(serv(t).inscreverAcao({ ...pedido, nome: '' }).httpCode, 400);
+    assert.equal(t.store.todos('alocacoes_acao').length, 0);
+    const r = serv(t).inscreverAcao(pedido);
+    assert.equal(r.httpCode, 200);
+    assert.equal(r.liberado, false);
+    assert.equal(t.store.todos('alocacoes_acao').length, 1);
+    assert.equal(t.store.todos('alocacoes_acao')[0]?.status, 'RESERVA');
+    assert.equal(serv(t).inscreverAcao(pedido).httpCode, 200);
+    assert.equal(t.store.todos('alocacoes_acao').length, 1);
+    assert.equal(t.store.todos('colaboradores').length, 1);
+    assert.deepEqual(serv(t).estadoInscricaoAcao({ token: String(link.token), email: 'ana@x.ao', telefone: '923456789' }), { httpCode: 200, motivo: null, mensagem: '', acao: { id: String(acao.id), nome: 'Natal Kero' }, inscrito: true, liberado: false });
+  } finally { t.fechar(); }
+});
+
+test('serviço: telefone de outra ficha e vínculo noutra ação = 409 sem criar nada', () => {
+  const t = ambiente();
+  try {
+    const a1 = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Ação 1' });
+    const a2 = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Ação 2' });
+    const l1 = t.registros.criar(t.gestor1, 'links_acao', { acao_id: a1.id, tipo: 'INSCRICAO' });
+    const l2 = t.registros.criar(t.gestor1, 'links_acao', { acao_id: a2.id, tipo: 'INSCRICAO' });
+    assert.equal(serv(t).inscreverAcao({ token: String(l1.token), nome: 'Ana', email: 'a@x.ao', telefone: '923456789' }).httpCode, 200);
+    assert.equal(serv(t).inscreverAcao({ token: String(l2.token), nome: 'Ana', email: 'a@x.ao', telefone: '923456789' }).httpCode, 409);
+    assert.equal(serv(t).inscreverAcao({ token: String(l1.token), nome: 'Outra', email: 'b@x.ao', telefone: '923456789' }).httpCode, 409);
+    assert.equal(t.store.todos('alocacoes_acao').length, 1);
+    assert.equal(t.store.todos('colaboradores').length, 1);
+  } finally { t.fechar(); }
+});
