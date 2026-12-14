@@ -52,3 +52,19 @@ export function erroFecharDiaAnterior(o: { estado: string | null | undefined; di
   if (!o.dia || o.dia >= o.hoje) return 'Não há visita aberta de dias anteriores para fechar.';
   return null;
 }
+
+export type OrigemFotoCheckin = 'CAMARA_DIRETA' | 'OFFLINE' | 'SEM_FOTO_FALHA';
+
+/** Origem da foto no check-in: com foto vale o que a app disse (OFFLINE ou câmara); pendente = OFFLINE; sem foto e com motivo = falha; senão câmara. O check-in nunca é bloqueado. */
+export function origemFotoCheckin(o: { temFoto: boolean; pendente: boolean; origemDita: string | null | undefined; motivoSemFoto: string | null | undefined }): OrigemFotoCheckin {
+  if (o.temFoto) return o.origemDita === 'OFFLINE' ? 'OFFLINE' : 'CAMARA_DIRETA';
+  if (o.pendente) return 'OFFLINE';
+  return (o.motivoSemFoto ?? '').trim() ? 'SEM_FOTO_FALHA' : 'CAMARA_DIRETA';
+}
+
+/** Anexar a foto pendente do check-in: só se a foto está pendente e foi indicada. */
+export function erroAnexarFotoCheckin(o: { pendente: boolean; foto: string | null | undefined }): { status: number; erro: string } | null {
+  if (!o.pendente) return { status: 409, erro: 'Esta presença não tem foto de check-in pendente.' };
+  if (!(o.foto ?? '').trim()) return { status: 422, erro: 'Indique a foto do check-in.' };
+  return null;
+}

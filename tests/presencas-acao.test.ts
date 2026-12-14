@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import { erroPontoDoCheckin } from '../src/modulos/campo/pontos-acao.ts';
-import { erroDecidirPresenca, erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
+import { erroAnexarFotoCheckin, origemFotoCheckin, erroDecidirPresenca, erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
@@ -279,5 +279,33 @@ test('trava: aprovar a presença pendente', () => {
     t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
     t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'aprovar_presenca');
     assert.equal(t.registros.obter(t.gestor1, 'presencas_acao', String(p.id)).status, 'APROVADO');
+  } finally { t.fechar(); }
+});
+
+test('regras puras: foto do check-in', () => {
+  assert.equal(origemFotoCheckin({ temFoto: true, pendente: false, origemDita: 'OFFLINE', motivoSemFoto: null }), 'OFFLINE');
+  assert.equal(origemFotoCheckin({ temFoto: true, pendente: false, origemDita: 'x', motivoSemFoto: null }), 'CAMARA_DIRETA');
+  assert.equal(origemFotoCheckin({ temFoto: false, pendente: true, origemDita: null, motivoSemFoto: null }), 'OFFLINE');
+  assert.equal(origemFotoCheckin({ temFoto: false, pendente: false, origemDita: null, motivoSemFoto: 'Câmara avariada' }), 'SEM_FOTO_FALHA');
+  assert.equal(erroAnexarFotoCheckin({ pendente: false, foto: 'f' })?.status, 409);
+  assert.equal(erroAnexarFotoCheckin({ pendente: true, foto: ' ' })?.status, 422);
+  assert.equal(erroAnexarFotoCheckin({ pendente: true, foto: 'f.jpg' }), null);
+});
+
+test('trava: foto de check-in pendente anexa-se depois; sem foto o check-in não é bloqueado', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id, foto_checkin_pendente: true, foto_checkin_em: '2020-01-01T00:00:00Z', foto_checkin_origem: 'CAMARA_DIRETA' });
+    assert.equal(p.foto_checkin_pendente, true);
+    assert.equal(p.foto_checkin_origem, 'OFFLINE');
+    assert.notEqual(p.foto_checkin_em, '2020-01-01T00:00:00Z');
+    assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'anexar_foto_checkin')).status >= 400);
+    t.registros.atualizar(promotor, 'presencas_acao', String(p.id), { foto_checkin_uri: 'https://exemplo.ao/foto1.jpg' });
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'anexar_foto_checkin');
+    const f = t.registros.obter(promotor, 'presencas_acao', String(p.id));
+    assert.equal(f.foto_checkin_pendente, false);
+    assert.equal(f.foto_checkin_uri, 'https://exemplo.ao/foto1.jpg');
+    t.registros.atualizar(promotor, 'presencas_acao', String(p.id), { foto_checkin_uri: 'https://exemplo.ao/outra.jpg' });
+    assert.equal(t.registros.obter(promotor, 'presencas_acao', String(p.id)).foto_checkin_uri, 'https://exemplo.ao/foto1.jpg');
   } finally { t.fechar(); }
 });
