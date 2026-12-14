@@ -90,7 +90,7 @@ test('trava: pontos no razão — passo e bónus do roteiro completo, uma só ve
     passo(i1, 'p1');
     assert.deepEqual(eventos().map((e) => [e.tipo, e.pontos]), [['PASSO_ROTEIRO', 3]]);
     const e2 = passo(i2, 'p2');
-    assert.deepEqual(eventos().map((e) => e.tipo).sort(), ['PASSO_ROTEIRO', 'PASSO_ROTEIRO', 'OPERACAO_ROTEIRO_COMPLETO']);
+    assert.deepEqual(eventos().map((e) => e.tipo).sort(), ['OPERACAO_ROTEIRO_COMPLETO', 'PASSO_ROTEIRO', 'PASSO_ROTEIRO']);
     assert.equal(eventos().find((e) => e.tipo === 'OPERACAO_ROTEIRO_COMPLETO')?.pontos, 10);
     t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e2.id), { resposta: 'x', motivo_correcao: 'Correção' });
     assert.equal(eventos().length, 3);
