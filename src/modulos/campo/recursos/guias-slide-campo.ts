@@ -35,7 +35,7 @@ export const guiasSlideCampo = definirRecurso({
       else if (funcoes.some((f) => !(FUNCOES_GUIA as readonly string[]).includes(f))) erros.funcoes = 'Função desconhecida.';
       else valores.funcoes = final.funcoes = JSON.stringify(funcoes);
       const passos = listaDeTextos(final.passos as string | null);
-      if (passos === null) erros.passos = 'Os passos têm de ser uma lista JSON de textos.';
+      if (passos === null) erros.passos = 'Os passos têm de ser uma lista JSON de textos.'; // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password — mensagem de erro, não é senha
       else valores.passos = final.passos = JSON.stringify(passos);
       const bloqueios = listaDeBloqueios(final.bloqueios as string | null);
       if (bloqueios === null) erros.bloqueios = 'Os bloqueios têm de ser uma lista JSON de {msg, tipo}, com mensagem.';
