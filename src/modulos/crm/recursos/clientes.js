@@ -79,6 +79,9 @@ export const crmClientes = definirRecurso({
         else if (atual && !vazio(atual.supervisor_id) && !ehAdmin(usuario)) throw Object.assign(new Error('Só a administração troca o supervisor da carteira.'), { status: 403 });
       }
       // T58e: a conta contratante existe e é da mesma empresa; trocá-la só pela administração (escopo do portal).
+      if (atual && !vazio(atual.conta_contratante_id) && (final.conta_contratante_id ?? null) !== atual.conta_contratante_id && !ehAdmin(usuario)) {
+        throw Object.assign(new Error('Só a administração troca ou limpa a conta contratante do cliente.'), { status: 403 });
+      }
       if (!vazio(final.conta_contratante_id) && final.conta_contratante_id !== (atual?.conta_contratante_id ?? null)) {
         const conta = servicos.store.obter('contas_contratantes', String(final.conta_contratante_id));
         const empresaCli = atual?.empresa_id ?? entrada?.empresa_id;

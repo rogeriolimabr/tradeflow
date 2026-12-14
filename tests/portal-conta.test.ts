@@ -68,6 +68,8 @@ test('T58e: cliente do CRM só liga a conta existente da mesma empresa; trocar a
     assert.equal(cli.conta_contratante_id, conta.id);
     assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { conta_contratante_id: 'nao-existe' })).status >= 400);
     assert.equal(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { conta_contratante_id: outra.id })).status, 403);
+    // limpar e religar também só a administração (sem contorno em dois passos)
+    assert.equal(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { conta_contratante_id: null })).status, 403);
     assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { conta_contratante_id: outra.id }).conta_contratante_id, outra.id);
   } finally { t.fechar(); }
 });
