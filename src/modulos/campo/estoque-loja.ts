@@ -75,3 +75,38 @@ export function erroDecidirReposicao(p: { veEquipa: boolean; estado: string }): 
   if (!p.veEquipa) return { status: 403, erro: 'Só a equipa de supervisão decide.' };
   return p.estado === 'ABERTO' ? null : { status: 409, erro: 'O pedido já foi decidido.' };
 }
+
+/** Motivo de cada contagem de um lote (loja+promotora+dia): lote todo a zero ⇒ ZERO em todas; senão cada uma pelo seu valor (decimal ⇒ DECIMAL). */
+export function motivosDoLote(linhas: { id: string; quantidade: number }[]): Record<string, MotivoAConfirmar | null> {
+  const lote = motivoDoLote(linhas.map((l) => l.quantidade));
+  const r: Record<string, MotivoAConfirmar | null> = {};
+  for (const l of linhas) r[l.id] = lote === 'ZERO' ? 'ZERO' : motivoDaContagem(l.quantidade);
+  return r;
+}
+
+/** Confirmar um lote a zero: só a supervisão e só quando o motivo é ZERO (decimais corrigem-se, não se confirmam). */
+export function erroConfirmarZero(p: { veEquipa: boolean; motivo: string | null }): { status: number; erro: string } | null {
+  if (!p.veEquipa) return { status: 403, erro: 'Só a equipa de supervisão confirma.' };
+  return p.motivo === 'ZERO' ? null : { status: 409, erro: 'Só se confirma uma contagem marcada «tudo a zero».' };
+}
+
+export type ContagemConsolidar = { loja_nome: string; produto: string; quantidade: number; a_confirmar: boolean; data: string; hora: string | null };
+export type LojaConsolidada = { loja: string; produtos: { produto: string; quantidade: number; aConfirmar: boolean }[]; totalUnidades: number; aConfirmar: number };
+/** Stock da ação por loja: vale a última contagem de cada produto; as «a confirmar» ficam listadas mas não entram nos totais. */
+export function buildEstoqueAcao(contagens: ContagemConsolidar[]): { lojas: LojaConsolidada[]; totalUnidades: number; aConfirmar: number } {
+  const ultima = new Map<string, ContagemConsolidar>();
+  for (const c of contagens) {
+    const k = `${c.loja_nome}\u0000${c.produto}`;
+    const a = ultima.get(k);
+    if (!a || `${c.data} ${c.hora ?? ''}` >= `${a.data} ${a.hora ?? ''}`) ultima.set(k, c);
+  }
+  const porLoja = new Map<string, LojaConsolidada>();
+  for (const c of [...ultima.values()].sort((x, y) => x.loja_nome.localeCompare(y.loja_nome) || x.produto.localeCompare(y.produto))) {
+    const l = porLoja.get(c.loja_nome) ?? { loja: c.loja_nome, produtos: [], totalUnidades: 0, aConfirmar: 0 };
+    l.produtos.push({ produto: c.produto, quantidade: c.quantidade, aConfirmar: c.a_confirmar });
+    if (c.a_confirmar) l.aConfirmar += 1; else l.totalUnidades += c.quantidade;
+    porLoja.set(c.loja_nome, l);
+  }
+  const lojas = [...porLoja.values()];
+  return { lojas, totalUnidades: lojas.reduce((s, l) => s + l.totalUnidades, 0), aConfirmar: lojas.reduce((s, l) => s + l.aConfirmar, 0) };
+}

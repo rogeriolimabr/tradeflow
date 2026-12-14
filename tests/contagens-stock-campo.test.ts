@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { erroCorrigirContagem, erroQuantidadeContada, motivoDaContagem, motivoDoLote, reposicaoSugerida, estadoLinhaProduto, participacaoLoja } from '../src/modulos/campo/estoque-loja.ts';
+import { erroCorrigirContagem, erroQuantidadeContada, motivoDaContagem, motivoDoLote, motivosDoLote, erroConfirmarZero, buildEstoqueAcao, reposicaoSugerida, estadoLinhaProduto, participacaoLoja } from '../src/modulos/campo/estoque-loja.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -56,4 +56,44 @@ test('trava: decimal fica a confirmar, dados do servidor, não muda ação nem s
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'contagens_stock_campo', String(c.id), { acao_id: 'outra' })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'contagens_stock_campo', String(c.id))).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('lote a zero: todas ficam a confirmar (ZERO), só a supervisão confirma; consolidação ignora as a confirmar', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const nova = (loja: string, produto: string, quantidade: number) => t.registros.criar(t.gestor1, 'contagens_stock_campo', { acao_id: acao.id, colaborador_id: ana.id, loja_nome: loja, produto, quantidade });
+    const a = nova('Kero', 'Cowbell', 0);
+    const b = nova('Kero', 'Leite', 0);
+    assert.equal(a.a_confirmar, false);
+    const r = t.registros.executarAcao(t.gestor1, 'contagens_stock_campo', String(a.id), 'avaliar_lote');
+    assert.ok(r);
+    const a2 = t.registros.obterNoEscopo(t.gestor1, 'contagens_stock_campo', String(a.id));
+    const b2 = t.registros.obterNoEscopo(t.gestor1, 'contagens_stock_campo', String(b.id));
+    assert.equal(a2.a_confirmar_motivo, 'ZERO');
+    assert.equal(b2.a_confirmar, true);
+    assert.ok(erroDe(() => t.registros.executarAcao(t.promotor1, 'contagens_stock_campo', String(a.id), 'confirmar_zero')).status >= 400);
+    t.registros.executarAcao(t.gestor1, 'contagens_stock_campo', String(a.id), 'confirmar_zero');
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'contagens_stock_campo', String(a.id)).a_confirmar, false);
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'contagens_stock_campo', String(a.id), 'confirmar_zero')).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('regras puras: motivosDoLote, erroConfirmarZero e buildEstoqueAcao', () => {
+  assert.deepEqual(motivosDoLote([{ id: 'a', quantidade: 0 }, { id: 'b', quantidade: 0 }]), { a: 'ZERO', b: 'ZERO' });
+  assert.deepEqual(motivosDoLote([{ id: 'a', quantidade: 0 }, { id: 'b', quantidade: 2.5 }]), { a: null, b: 'DECIMAL' });
+  assert.equal(erroConfirmarZero({ veEquipa: false, motivo: 'ZERO' })?.status, 403);
+  assert.equal(erroConfirmarZero({ veEquipa: true, motivo: 'DECIMAL' })?.status, 409);
+  assert.equal(erroConfirmarZero({ veEquipa: true, motivo: 'ZERO' }), null);
+  const r = buildEstoqueAcao([
+    { loja_nome: 'Kero', produto: 'A', quantidade: 5, a_confirmar: false, data: '2026-12-13', hora: '10:00' },
+    { loja_nome: 'Kero', produto: 'A', quantidade: 8, a_confirmar: false, data: '2026-12-14', hora: '09:00' },
+    { loja_nome: 'Kero', produto: 'B', quantidade: 2.5, a_confirmar: true, data: '2026-12-14', hora: '09:01' },
+    { loja_nome: 'Shoprite', produto: 'A', quantidade: 3, a_confirmar: false, data: '2026-12-14', hora: '11:00' },
+  ]);
+  assert.equal(r.totalUnidades, 11);
+  assert.equal(r.aConfirmar, 1);
+  assert.equal(r.lojas[0]?.loja, 'Kero');
+  assert.equal(r.lojas[0]?.totalUnidades, 8);
 });

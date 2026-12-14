@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { erroCorrigirContagem, erroQuantidadeContada, motivoDaContagem } from '../estoque-loja.ts';
+import { erroConfirmarZero, erroCorrigirContagem, erroQuantidadeContada, motivoDaContagem, motivosDoLote } from '../estoque-loja.ts';
 
 /**
  * Contagem de stock da loja (réplica de ContagemStockCampo do Base44): produto contado numa loja da ação, em unidades inteiras.
@@ -75,4 +75,24 @@ export const contagensStockCampo = definirRecurso({
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Uma contagem de stock não se arquiva.'); },
   },
+  acoes: [
+    // Avalia o lote (mesma ação, loja, promotora e dia): tudo a zero ⇒ todas ficam a confirmar com motivo ZERO.
+    { chave: 'avaliar_lote', rotulo: 'Avaliar lote da loja', icone: 'acao', permissao: 'editar',
+      executar: ({ registro, usuario, servicos }) => {
+        const lote = servicos.store.todos('contagens_stock_campo').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id
+          && r.acao_id === registro.acao_id && r.loja_nome === registro.loja_nome && r.colaborador_id === registro.colaborador_id && r.data === registro.data);
+        const motivos = motivosDoLote(lote.map((r) => ({ id: String(r.id), quantidade: Number(r.quantidade) })));
+        for (const r of lote) {
+          const m = motivos[String(r.id)] ?? null;
+          servicos.registros.atualizar(usuario, 'contagens_stock_campo', String(r.id), {}, { porServico: true, definir: { a_confirmar: m !== null, a_confirmar_motivo: m } });
+        }
+        return servicos.registros.obterNoEscopo(usuario, 'contagens_stock_campo', String(registro.id));
+      } },
+    { chave: 'confirmar_zero', rotulo: 'Confirmar tudo a zero', icone: 'acao', permissao: 'editar', visivel: (r) => r.a_confirmar_motivo === 'ZERO',
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        const e = erroConfirmarZero({ veEquipa: veEquipa(pode), motivo: vazio(registro.a_confirmar_motivo) ? null : String(registro.a_confirmar_motivo) });
+        if (e) falhar(e.status, e.erro);
+        return servicos.registros.atualizar(usuario, 'contagens_stock_campo', String(registro.id), {}, { porServico: true, definir: { a_confirmar: false, a_confirmar_motivo: null } });
+      } },
+  ],
 });
