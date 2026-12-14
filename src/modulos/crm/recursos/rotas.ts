@@ -69,10 +69,12 @@ export const crmRotas = definirRecurso({
         }
         const executadas = servicos.store.todos('crm_tarefas_prospeccao').some((t) => !t.arquivado && t.rota_id === atual.id && ['CHECKIN', 'CONCLUIDA'].includes(String(t.status)));
         if (executadas && (final.data !== atual.data || final.vendedor_user_id !== atual.vendedor_user_id)) erros.data = 'Existem visitas já executadas nesta rota: a data e o responsável não mudam.';
+        // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         if (final.vendedor_user_id !== atual.vendedor_user_id && !verTodos) erros.vendedor_user_id = 'Só quem vê todas as rotas muda o responsável.';
       } else {
         if (servicos.store.todos('crm_rotas').some((r) => r.empresa_id === empresa && r.request_id === final.request_id)) erros.request_id = 'Esta rota já foi registada.';
         if (vazio(final.vendedor_user_id)) fixar('vendedor_user_id', usuario.id);
+        // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         else if (final.vendedor_user_id !== usuario.id && !verTodos) erros.vendedor_user_id = 'Só quem vê todas as rotas atribui a outra pessoa.';
         const maior = servicos.store.todos('crm_rotas').filter((r) => r.empresa_id === empresa).reduce((a, r) => Math.max(a, Number(String(r.codigo).slice(5)) || 0), 0);
         fixar('codigo', `ROTA-${String(maior + 1).padStart(6, '0')}`);
@@ -83,6 +85,7 @@ export const crmRotas = definirRecurso({
       if (responsavel === usuario.id) fixar('vendedor_nome', usuario.nome ?? null);
       else {
         const u = servicos.store.obter('usuarios', responsavel);
+        // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
         if (!u || (usuario.empresa_id && u.empresa_id !== usuario.empresa_id) || !u.ativo) { erros.vendedor_user_id = 'Responsável inexistente, inativo ou de outra empresa.'; return; }
         fixar('vendedor_nome', String(u.nome ?? ''));
       }

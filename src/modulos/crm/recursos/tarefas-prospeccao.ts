@@ -68,6 +68,7 @@ export const crmTarefasProspeccao = definirRecurso({
           if (!vazio(final.data) && final.data !== rota.data) { erros.data = 'A data da paragem é a da rota.'; return; }
           fixar('data', String(rota.data));
           if (vazio(final.vendedor_user_id)) fixar('vendedor_user_id', String(rota.vendedor_user_id ?? usuario.id));
+          // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username — nome de campo (vendedor_user_id), não credencial
           else if (final.vendedor_user_id !== rota.vendedor_user_id) { erros.vendedor_user_id = 'O vendedor da paragem é o da rota.'; return; }
           const noMesmoDia = servicos.store.todos('crm_tarefas_prospeccao').find((t) => t.empresa_id === cliente.empresa_id && !t.arquivado && t.cliente_id === cliente.id && t.data === rota.data
             && ['PLANEADA', 'EM_ROTA', 'CHECKIN'].includes(String(t.status)) && (t.rota_id ?? '') !== String(rota.id));
