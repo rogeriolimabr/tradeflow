@@ -31,18 +31,13 @@ export function errosFatura(o: { numero: string | null | undefined; loja: string
 export type FaturaAnterior = { id: string; estado: string; numero_match: string; loja_nome: string; data_fatura: string | null; foto_hash: string | null };
 
 /**
- * Duplicidade dentro da ação (anuladas não contam). Mesmo número noutra loja ou noutro dia é outra compra → conflito 409.
- * Mesmo número, loja e dia é a mesma compra (pode gerar vários cupões, regra do dono 01/12/2026): aceita;
- * se a foto (hash) também repete, fica a marca `foto_reutilizada_mesma_fatura` para o supervisor.
+ * Duplicidade dentro da ação (anuladas não contam). No Base44 (campanhaVouchers, regra do dono 01/12/2026) o número da
+ * fatura repetido NUNCA recusa: é só nota («mesma compra, vários cupões»); a foto repetida também não recusa (a fatura fica
+ * em revisão). Só se marca `foto_reutilizada_mesma_fatura` quando a foto repete na mesma compra (número, loja e dia).
  */
-export function decidirFatura(nova: { numeroMatch: string; loja: string; dataFatura: string | null; fotoHash: string | null }, anteriores: FaturaAnterior[], norm: (s: string) => string = (s) => s.trim().toLowerCase()): { erro?: string; fotoReutilizada: boolean } {
+export function decidirFatura(nova: { numeroMatch: string; loja: string; dataFatura: string | null; fotoHash: string | null }, anteriores: FaturaAnterior[], norm: (s: string) => string = (s) => s.trim().toLowerCase()): { fotoReutilizada: boolean } {
   const mesmas = anteriores.filter((f) => f.estado !== 'ANULADA' && f.numero_match === nova.numeroMatch);
-  let reutilizada = false;
-  for (const f of mesmas) {
-    const mesmaCompra = norm(f.loja_nome) === norm(nova.loja) && (f.data_fatura ?? '') === (nova.dataFatura ?? '');
-    if (!mesmaCompra) return { erro: 'Este número de fatura já foi usado nesta ação noutra compra.', fotoReutilizada: false };
-    if (nova.fotoHash && f.foto_hash === nova.fotoHash) reutilizada = true;
-  }
+  const reutilizada = mesmas.some((f) => norm(f.loja_nome) === norm(nova.loja) && (f.data_fatura ?? '') === (nova.dataFatura ?? '') && !!nova.fotoHash && f.foto_hash === nova.fotoHash);
   return { fotoReutilizada: reutilizada };
 }
 

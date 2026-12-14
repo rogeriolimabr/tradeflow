@@ -23,8 +23,8 @@ test('regras puras: número normalizado e chave, validação, duplicidade e conf
   assert.ok(errosFatura({ numero: '1', loja: 'x', valorKz: 1, fotoHash: null, dataFatura: '10/12' }).data_fatura);
   assert.deepEqual(errosFatura({ numero: '1', loja: 'x', valorKz: 0, fotoHash: H1, dataFatura: '2026-12-10' }), {});
   const ant = [{ id: '1', estado: 'VALIDA', numero_match: '123', loja_nome: 'Kero', data_fatura: '2026-12-10', foto_hash: H1 }];
-  assert.ok(decidirFatura({ numeroMatch: '123', loja: 'Outra', dataFatura: '2026-12-10', fotoHash: null }, ant).erro);
-  assert.ok(decidirFatura({ numeroMatch: '123', loja: 'Kero', dataFatura: '2026-12-11', fotoHash: null }, ant).erro);
+  assert.deepEqual(decidirFatura({ numeroMatch: '123', loja: 'Outra', dataFatura: '2026-12-10', fotoHash: H1 }, ant), { fotoReutilizada: false }); // outra loja: não recusa (Base44)
+  assert.deepEqual(decidirFatura({ numeroMatch: '123', loja: 'Kero', dataFatura: '2026-12-11', fotoHash: null }, ant), { fotoReutilizada: false }); // outro dia: não recusa
   assert.deepEqual(decidirFatura({ numeroMatch: '123', loja: ' KERO ', dataFatura: '2026-12-10', fotoHash: H1 }, ant), { fotoReutilizada: true });
   assert.deepEqual(decidirFatura({ numeroMatch: '123', loja: 'Kero', dataFatura: '2026-12-10', fotoHash: 'b'.repeat(64) }, ant), { fotoReutilizada: false });
   assert.deepEqual(decidirFatura({ numeroMatch: '123', loja: 'Outra', dataFatura: '2026-12-10', fotoHash: null }, [{ ...ant[0]!, estado: 'ANULADA' }]), { fotoReutilizada: false });
@@ -53,7 +53,9 @@ test('trava: nasce EM_REVISAO com dados do servidor, em nome da promotora; dupli
     assert.ok(f.data && f.hora);
     const g = t.registros.criar(promotor, 'faturas_troca', { ...base, numero_original: '123', acao_id: acao.id, foto_hash: H1 }); // mesma compra, mesma foto
     assert.equal(g.foto_reutilizada_mesma_fatura, true);
-    assert.equal(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, loja_nome: 'Outra', acao_id: acao.id })).status, 409);
+    const o = t.registros.criar(promotor, 'faturas_troca', { ...base, loja_nome: 'Outra', acao_id: acao.id, foto_hash: H1 }); // mesmo número noutra loja: aceita, fica em revisão (Base44 nunca recusa por número repetido)
+    assert.equal(o.estado, 'EM_REVISAO');
+    assert.equal(o.foto_reutilizada_mesma_fatura, false);
     assert.ok(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, numero_original: '', acao_id: acao.id })).detalhes?.erros?.numero_original);
     assert.ok(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, numero_original: '9', acao_id: 'nao-existe' })).detalhes?.erros?.acao_id);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'faturas_troca', String(f.id))).status >= 400);
