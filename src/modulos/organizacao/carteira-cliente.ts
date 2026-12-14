@@ -37,6 +37,7 @@ export function estadoPorSaldo(saldo: number, valorMensal: number): EstadoCartei
   return saldo < valorMensal * 0.2 ? 'aviso' : 'ativo';
 }
 
+// tipo-unknown: o valor vem do corpo do pedido, ainda não validado
 function validarValor(valor: unknown): number {
   const v = Number(valor);
   if (!Number.isFinite(v) || v <= 0) throw new ErroCarteira(400, 'Valor inválido');
@@ -52,6 +53,7 @@ function creditar(c: Carteira, valor: number, agora: string): Carteira {
 }
 
 /** Recarga: só quem gere carteiras; valor > 0. Pendente guarda a transação sem mexer no saldo; confirmada credita já. */
+// tipo-unknown: o valor vem do corpo do pedido, ainda não validado
 export function recarregar(c: Carteira, p: { valor: unknown; descricao?: string; comprovativo_url?: string; pendente?: boolean }, podeGerir: boolean, agora: string): { carteira: Carteira; transacao: Transacao } {
   if (!podeGerir) throw new ErroCarteira(403, 'Sem permissão para recarregar carteiras');
   const valor = validarValor(p.valor);
