@@ -68,3 +68,11 @@ export function erroAnexarFotoCheckin(o: { pendente: boolean; foto: string | nul
   if (!(o.foto ?? '').trim()) return { status: 422, erro: 'Indique a foto do check-in.' };
   return null;
 }
+
+/** Regularizar o ponto a partir da visita do diário: só a supervisão; a visita tem de ter check-in e ação (réplica de regularizarPontoCampo; no Base44 a ação podia faltar, aqui a presença exige-a). */
+export function erroRegularizarPonto(o: { veEquipa: boolean; checkinEm: string | null | undefined; acaoId: string | null | undefined }): { status: number; erro: string } | null {
+  if (!o.veEquipa) return { status: 403, erro: 'Sem permissão para regularizar ponto.' };
+  if (!o.checkinEm) return { status: 409, erro: 'A visita não tem check-in para regularizar.' };
+  if (!o.acaoId) return { status: 422, erro: 'A visita não tem ação: não há ponto para regularizar.' };
+  return null;
+}

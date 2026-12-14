@@ -1,7 +1,8 @@
 import type { DefAcao } from '../../../nucleo/tipos.ts';
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
-import { dataDeLuanda, escopoDoColaborador, fixarColaborador } from '../regras.js';
+import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { erroRegularizarPonto } from '../presenca-acao.ts';
 import { erroFinalizarDia, ficaSemCheckout, normalizarRespostas, resumoDasRespostas } from '../diario-campo.ts';
 
 const ESTADOS = [op('RASCUNHO', 'Dia aberto', 'amarelo'), op('FINALIZADO', 'Finalizado', 'verde'), op('SEM_CHECKOUT', 'Sem check-out', 'vermelho'), op('FECHADO_AUTO', 'Fechado automaticamente', 'cinza')];
@@ -86,5 +87,24 @@ export const registosDiarios = definirRecurso({
         } });
       },
     }))(),
+    {
+      // Réplica de regularizarPontoCampo: cria a presença da ação com as horas da visita, marcada como regularizada; o diário fica como trilho.
+      chave: 'regularizar_ponto', rotulo: 'Regularizar ponto', icone: 'acao', permissao: 'editar', visivel: (r) => !!r.checkin_em && !!r.acao_id,
+      confirmar: { titulo: 'Regularizar o ponto?', texto: 'Cria a presença desta pessoa na ação, com as horas do diário. O diário não se apaga.', rotulo: 'Regularizar' },
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        const e = erroRegularizarPonto({ veEquipa: veEquipa(pode), checkinEm: registro.checkin_em ? String(registro.checkin_em) : null, acaoId: registro.acao_id ? String(registro.acao_id) : null });
+        if (e) falhar(e.status, e.erro);
+        const presencas = servicos.store.todos('presencas_acao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.colaborador_id === registro.colaborador_id && r.data === registro.data);
+        const ja = presencas.find((r) => r.ponto_regularizado === true || r.ponto_regularizado === 1); // repetir devolve o mesmo, sem duplicar
+        if (ja) return ja;
+        if (presencas.some((r) => r.acao_id === registro.acao_id)) falhar(409, 'Já existe presença desta pessoa nesta ação neste dia.');
+        const fechado = !!registro.checkout_em;
+        return servicos.registros.criar(usuario, 'presencas_acao', { acao_id: registro.acao_id }, { porServico: true, definir: {
+          colaborador_id: registro.colaborador_id, colaborador_nome: registro.colaborador_nome, acao_nome: registro.acao_nome, data: registro.data,
+          status: fechado ? 'CONCLUIDO' : 'CHECKIN', checkin_em: registro.checkin_em, checkout_em: registro.checkout_em ?? null,
+          ponto_regularizado: true, regularizado_de_visita_id: String(registro.id), regularizado_por_id: usuario.id, regularizado_por_nome: usuario.nome, regularizado_em: new Date().toISOString(),
+        } });
+      },
+    },
   ],
 });

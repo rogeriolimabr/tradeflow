@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import { erroRegularizarPonto } from '../src/modulos/campo/presenca-acao.ts';
 import { erroFinalizarDia, ficaSemCheckout, normalizarRespostas, resumoDasRespostas } from '../src/modulos/campo/diario-campo.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
@@ -47,4 +48,36 @@ test('trava: check-in do dia com hora, dia e nomes do servidor; só em seu nome;
     assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'registos_diarios', String(d.id), 'finalizar')).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'registos_diarios', String(d.id))).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('trava: regularizar ponto só pela supervisão, a partir do diário com ação; cria a presença regularizada e repetir não duplica', () => {
+  const t = ambiente();
+  try {
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const d = t.registros.criar(promotor, 'registos_diarios', { acao_id: acao.id });
+    assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'registos_diarios', String(d.id), 'regularizar_ponto')).status >= 400); // a promotora não regulariza
+    const p = t.registros.executarAcao(t.gestor1, 'registos_diarios', String(d.id), 'regularizar_ponto') as { id?: string; ponto_regularizado?: boolean | number; status?: string; regularizado_de_visita_id?: string; regularizado_por_nome?: string; checkin_em?: string; colaborador_id?: string };
+    assert.ok(p.ponto_regularizado === true || p.ponto_regularizado === 1);
+    assert.equal(p.status, 'CHECKIN');
+    assert.equal(p.regularizado_de_visita_id, d.id);
+    assert.equal(p.checkin_em, d.checkin_em);
+    assert.equal(p.colaborador_id, ana.id);
+    assert.ok(p.regularizado_por_nome);
+    const outra = t.registros.executarAcao(t.gestor1, 'registos_diarios', String(d.id), 'regularizar_ponto') as { id?: string };
+    assert.equal(outra.id, p.id);
+    assert.equal(t.registros.filtrar(t.gestor1, 'presencas_acao', { acao_id: String(acao.id) }).length, 1);
+    // diário sem ação: a ação nem aparece (e a regra pura recusa com 422)
+    const sem = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rita', funcao: 'PROMOTOR' });
+    const d2 = t.registros.criar({ ...t.promotor1, colaborador_id: String(sem.id) }, 'registos_diarios', {});
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'registos_diarios', String(d2.id), 'regularizar_ponto')).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('regras puras: regularizar ponto', () => {
+  assert.equal(erroRegularizarPonto({ veEquipa: false, checkinEm: 'x', acaoId: 'a' })?.status, 403);
+  assert.equal(erroRegularizarPonto({ veEquipa: true, checkinEm: null, acaoId: 'a' })?.status, 409);
+  assert.equal(erroRegularizarPonto({ veEquipa: true, checkinEm: 'x', acaoId: null })?.status, 422);
+  assert.equal(erroRegularizarPonto({ veEquipa: true, checkinEm: 'x', acaoId: 'a' }), null);
 });

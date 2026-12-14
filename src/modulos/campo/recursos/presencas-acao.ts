@@ -12,7 +12,8 @@ const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído
 const SO_SERVIDOR = ['acao_nome', 'colaborador_nome', 'status', 'checkin_em', 'checkout_em', 'checkout_com_pendencias', 'saida_antecipada',
   'autorizado_por_id', 'autorizado_por_nome', 'autorizado_em', 'forcado_por_id', 'forcado_por_nome', 'forcado_em',
   'checkout_revertido', 'checkout_revertido_motivo', 'checkout_revertido_por_id', 'checkout_revertido_por_nome', 'checkout_revertido_em', 'checkout_original_em', 'checkout_original_status', 'fechado_no_dia_seguinte', 'fechado_no_dia_seguinte_em',
-  'aprovado_por_id', 'aprovado_por_nome', 'aprovado_em', 'motivo_contestacao', 'foto_checkin_em'];
+  'aprovado_por_id', 'aprovado_por_nome', 'aprovado_em', 'motivo_contestacao', 'foto_checkin_em',
+  'ponto_regularizado', 'regularizado_de_visita_id', 'regularizado_por_id', 'regularizado_por_nome', 'regularizado_em'];
 // Depois do check-in só estes campos se escrevem (para as ações usarem), e só enquanto a visita está aberta.
 const EDITAVEIS = ['motivo_saida', 'pendencias_checkout', 'justificativa_fecho', 'checkout_lat', 'checkout_lng', 'request_id_checkout'];
 
@@ -83,6 +84,11 @@ export const presencasAcao = definirRecurso({
     { nome: 'foto_checkin_origem', rotulo: 'Origem da foto', tipo: 'enum', opcoes: [op('CAMARA_DIRETA', 'Câmara', 'verde'), op('OFFLINE', 'Offline', 'amarelo'), op('SEM_FOTO_FALHA', 'Sem foto (falha)', 'vermelho')], filtro: true },
     { nome: 'foto_checkin_pendente', rotulo: 'Foto pendente', tipo: 'booleano', padrao: false, filtro: true },
     { nome: 'motivo_sem_foto', rotulo: 'Motivo de não haver foto', tipo: 'texto', max: 500 },
+    { nome: 'ponto_regularizado', rotulo: 'Ponto regularizado', tipo: 'booleano', somenteLeitura: true, filtro: true, ajuda: 'Criado pela supervisão a partir do diário do dia.' },
+    { nome: 'regularizado_de_visita_id', rotulo: 'Visita de origem', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'regularizado_por_id', rotulo: 'Regularizado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'regularizado_por_nome', rotulo: 'Regularizado por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'regularizado_em', rotulo: 'Regularizado em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'motivo_decisao', rotulo: 'Motivo da contestação', tipo: 'texto', max: 1000, ajuda: 'Preencha antes de contestar.' },
     { nome: 'aprovado_por_id', rotulo: 'Decidida por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'aprovado_por_nome', rotulo: 'Decidida por', tipo: 'texto', max: 200, somenteLeitura: true },
@@ -111,6 +117,11 @@ export const presencasAcao = definirRecurso({
           if (EDITAVEIS.includes(k) && atual.status === 'CHECKIN' && (k !== 'justificativa_fecho' || veEquipa(pode))) continue;
           fixar(k, atual[k] ?? null);
         }
+        return;
+      }
+      if (ctx.definir.ponto_regularizado === true) { // só o serviço (ação regularizar_ponto do diário) define isto: os dados vêm da visita, sem janela nem vínculo
+        for (const k of SO_SERVIDOR) if (!(k in ctx.definir)) fixar(k, null);
+        fixar('foto_checkin_pendente', false); fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false); fixar('checkout_revertido', false); fixar('fechado_no_dia_seguinte', false);
         return;
       }
       const e = fixarColaborador(ctx);
@@ -163,7 +174,7 @@ export const presencasAcao = definirRecurso({
       fixar('foto_checkin_origem', origemFotoCheckin({ temFoto, pendente, origemDita: vazio(final.foto_checkin_origem) ? null : String(final.foto_checkin_origem), motivoSemFoto: vazio(final.motivo_sem_foto) ? null : String(final.motivo_sem_foto) }));
       fixar('foto_checkin_em', temFoto || pendente ? new Date().toISOString() : null);
       fixar('data', hoje); fixar('status', 'CHECKIN'); fixar('checkin_em', new Date().toISOString());
-      fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false); fixar('checkout_revertido', false); fixar('fechado_no_dia_seguinte', false);
+      fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false); fixar('checkout_revertido', false); fixar('fechado_no_dia_seguinte', false); fixar('ponto_regularizado', false);
       for (const k of ['checkout_lat', 'checkout_lng', 'request_id_checkout', 'motivo_saida', 'pendencias_checkout', 'justificativa_fecho', 'motivo_reversao', 'motivo_decisao']) fixar(k, null);
       // Repetir o mesmo pedido (rede instável) não cria outra presença: a unicidade por ação, pessoa e dia trata o resto.
       if (!vazio(final.request_id_checkin) && servicos.store.todos('presencas_acao').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.request_id_checkin === final.request_id_checkin)) {
