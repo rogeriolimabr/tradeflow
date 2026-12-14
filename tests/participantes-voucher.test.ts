@@ -1,0 +1,87 @@
+// Participante da troca de vouchers (ParticipanteVoucher do Base44): uma trava, um teste.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import type { Valor } from '../src/nucleo/tipos.ts';
+import { calcularTroca, erroDecidirParticipante, erroLimites, estadoPelaFatura, normalizarTelefone } from '../src/modulos/campo/participante-voucher.ts';
+
+type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
+const lista = (...i: { tipo: string; qtd: number }[]) => JSON.stringify(i);
+
+test('regras puras: telefone, cálculo, estado pela fatura, limites e decisão', () => {
+  assert.equal(normalizarTelefone('+244 923-456-789'), '244923456789');
+  assert.equal(normalizarTelefone('12345'), null);
+  const c = calcularTroca(lista({ tipo: '350g', qtd: 2 }, { tipo: '12g', qtd: 40 }));
+  assert.ok(!('erro' in c) && c.vouchers === 6 && c.embalagens === 42);
+  assert.ok('erro' in calcularTroca('não é json'));
+  assert.ok('erro' in calcularTroca(lista({ tipo: 'xyz', qtd: 1 })));
+  assert.ok('erro' in calcularTroca(lista({ tipo: '12g', qtd: 10 })));
+  assert.deepEqual(estadoPelaFatura('VALIDA'), { estado: 'VALIDA' });
+  assert.deepEqual(estadoPelaFatura('EM_REVISAO'), { estado: 'EM_REVISAO' });
+  assert.ok('erro' in estadoPelaFatura('ANULADA'));
+  assert.equal(erroLimites({ novos: 5, jaDoParticipante: 0, jaDoDia: 0, limiteParticipante: 0, maxPorDia: 0 }), null);
+  assert.ok(erroLimites({ novos: 3, jaDoParticipante: 3, jaDoDia: 0, limiteParticipante: 5, maxPorDia: 0 }));
+  assert.ok(erroLimites({ novos: 3, jaDoParticipante: 0, jaDoDia: 8, limiteParticipante: 0, maxPorDia: 10 }));
+  const d = { veEquipa: true, estado: 'EM_REVISAO', anular: false, motivo: null, estadoFatura: 'VALIDA' };
+  assert.equal(erroDecidirParticipante({ ...d, veEquipa: false })?.status, 403);
+  assert.equal(erroDecidirParticipante({ ...d, estadoFatura: 'EM_REVISAO' })?.status, 409);
+  assert.equal(erroDecidirParticipante({ ...d, estado: 'VALIDA' })?.status, 409);
+  assert.equal(erroDecidirParticipante(d), null);
+  assert.equal(erroDecidirParticipante({ ...d, anular: true, motivo: 'x' })?.status, 422);
+  assert.equal(erroDecidirParticipante({ ...d, anular: true, estado: 'ANULADA', motivo: 'duplicada' })?.status, 409);
+});
+
+test('trava: vouchers e dados da fatura do servidor, limites, idempotência, confirmar e anular', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const outraAcao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const rita = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rita', funcao: 'PROMOTOR' });
+    t.registros.criar(t.gestor1, 'mecanicas_voucher', { acao_id: acao.id, limite_vouchers_por_participante: 6, voucher_max_por_dia: 8 });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const fat = (num: string, quem = promotor) => t.registros.criar(quem, 'faturas_troca', { acao_id: acao.id, numero_original: num, loja_nome: 'Kero Talatona', data_fatura: '2026-12-10', valor_kz: 5000 });
+    const f1 = fat('100'); const f2 = fat('200'); const f3 = fat('300');
+    const novo = (f: { id: Valor }, extra: Record<string, Valor> = {}) => ({ acao_id: acao.id, troca_id: f.id, nome_completo: 'João Silva', telefone: '923 456 789',
+      embalagens_lista: lista({ tipo: '350g', qtd: 2 }), request_id: `r-${Math.random()}`, ...extra });
+    const p = t.registros.criar(promotor, 'participantes_voucher', novo(f1, { qtd_vouchers: 99, estado_troca: 'VALIDA', loja_nome: 'x', colaborador_id: rita.id }));
+    assert.equal(p.qtd_vouchers, 4);
+    assert.equal(p.qtd_embalagens, 2);
+    assert.equal(p.estado_troca, 'EM_REVISAO'); // fatura ainda em revisão
+    assert.equal(p.telefone, '923456789');
+    assert.equal(p.loja_nome, 'Kero Talatona');
+    assert.equal(p.numero_factura, '100');
+    assert.equal(p.troca_id, f1.id);
+    assert.equal(p.colaborador_id, ana.id);
+    assert.equal(p.promotora_nome, 'Ana');
+    assert.ok(p.data && p.hora);
+    const rid = 'repetido-1';
+    t.registros.criar(promotor, 'participantes_voucher', novo(f2, { telefone: '911111111', request_id: rid }));
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f2, { telefone: '911111111', request_id: rid }))).status >= 400);
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f3))).status, 409); // mesmo telefone: 4 + 4 > 6
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f3, { telefone: '922222222' }))).status, 409); // dia: 8 + 4 > 8
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f3, { telefone: '123' }))).detalhes?.erros?.telefone);
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(f3, { embalagens_lista: lista({ tipo: '12g', qtd: 5 }) }))).detalhes?.erros?.embalagens_lista);
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', { ...novo(f3), acao_id: outraAcao.id })).detalhes?.erros?.troca_id);
+    const fRita = t.registros.criar({ ...t.promotor1, colaborador_id: String(rita.id) }, 'faturas_troca', { acao_id: acao.id, numero_original: '900', loja_nome: 'Kero', data_fatura: '2026-12-10' });
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'participantes_voucher', novo(fRita, { telefone: '933333333' }))).detalhes?.erros?.troca_id);
+    // confirmar: só com a fatura válida e só a supervisão
+    assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(p.id), 'confirmar')).status, 409);
+    t.registros.executarAcao(t.gestor1, 'faturas_troca', String(f1.id), 'conferir');
+    assert.equal(erroDe(() => t.registros.executarAcao(promotor, 'participantes_voucher', String(p.id), 'confirmar')).status, 403);
+    assert.equal((t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(p.id), 'confirmar') as { estado_troca?: string }).estado_troca, 'VALIDA');
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(p.id), 'confirmar')).status >= 400);
+    // anular exige motivo; anulada liberta o limite e a fatura anulada recusa nova troca
+    assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(p.id), 'anular')).status, 422);
+    t.registros.atualizar(t.gestor1, 'participantes_voucher', String(p.id), { motivo_anulacao: 'participante duplicado' });
+    const an = t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(p.id), 'anular') as { estado_troca?: string; anulado_por_nome?: string };
+    assert.equal(an.estado_troca, 'ANULADA');
+    assert.equal(an.anulado_por_nome, t.gestor1.nome);
+    t.registros.criar(promotor, 'participantes_voucher', novo(f3, { telefone: '922222222' })); // cabe de novo
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'participantes_voucher', String(p.id))).status >= 400);
+    const nome = t.registros.atualizar(t.gestor1, 'participantes_voucher', String(p.id), { nome_completo: 'Outro Nome' });
+    assert.equal(nome.nome_completo, 'João Silva');
+  } finally { t.fechar(); }
+});

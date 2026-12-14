@@ -1,0 +1,120 @@
+import type { DefAcao, Valor } from '../../../nucleo/tipos.ts';
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { calcularTroca, erroDecidirParticipante, erroLimites, estadoPelaFatura, normalizarTelefone } from '../participante-voucher.ts';
+
+const ESTADOS = [op('VALIDA', 'Válida', 'verde'), op('EM_REVISAO', 'Em revisão', 'amarelo'), op('ANULADA', 'Anulada', 'cinza')];
+const SO_SERVIDOR = ['acao_nome', 'loja_nome', 'numero_factura', 'data_factura', 'valor_factura', 'promotora_nome', 'user_id', 'qtd_embalagens', 'qtd_vouchers',
+  'estado_troca', 'anulado_por_id', 'anulado_por_nome', 'motivo_anulacao', 'anulado_em', 'data', 'hora'];
+
+/**
+ * Participante de uma troca de vouchers (réplica de ParticipanteVoucher): quem trocou, numa fatura da ação (troca_id = faturas_troca).
+ * O servidor refaz os vouchers pela tabela da mecânica, aplica os limites da mecânica ativa (por telefone e por dia, 0 = sem limite),
+ * copia loja/número/data da fatura e nasce VALIDA ou EM_REVISAO conforme a fatura (anulada = recusa). request_id único (reenvio não duplica).
+ * Só a supervisão confirma (fatura válida) ou anula (motivo ≥5), uma só vez; não se edita nem se arquiva. Números dos cupões e fotos ficam para depois.
+ */
+export const participantesVoucher = definirRecurso({
+  nome: 'participantes_voucher',
+  rotulo: 'Participantes de vouchers',
+  singular: 'Participante de vouchers',
+  icone: 'etiqueta',
+  campoTitulo: 'nome_completo',
+  ordemPadrao: '-criado_em',
+  descricao: 'Pessoas que trocaram embalagens por vouchers numa ação, com a fatura e os vouchers entregues.',
+  campos: [
+    { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', obrigatorio: true, lista: true, filtro: true },
+    { nome: 'acao_nome', rotulo: 'Nome da ação', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'troca_id', rotulo: 'Fatura da troca', tipo: 'ref', ref: 'faturas_troca', obrigatorio: true },
+    { nome: 'loja_nome', rotulo: 'Loja', tipo: 'texto', max: 200, somenteLeitura: true, lista: true },
+    { nome: 'numero_factura', rotulo: 'Número da fatura', tipo: 'texto', max: 60, somenteLeitura: true },
+    { nome: 'data_factura', rotulo: 'Data da fatura', tipo: 'data', somenteLeitura: true },
+    { nome: 'valor_factura', rotulo: 'Valor da fatura (Kz)', tipo: 'numero', somenteLeitura: true },
+    { nome: 'colaborador_id', rotulo: 'Promotora', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
+    { nome: 'promotora_nome', rotulo: 'Nome da promotora', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'user_id', rotulo: 'Utilizador', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'nome_completo', rotulo: 'Nome do participante', tipo: 'texto', max: 200, obrigatorio: true, lista: true },
+    { nome: 'genero', rotulo: 'Género', tipo: 'enum', opcoes: [op('M', 'Masculino', 'azul'), op('F', 'Feminino', 'roxo'), op('Outro', 'Outro', 'cinza')], padrao: 'Outro' },
+    { nome: 'telefone', rotulo: 'Telefone', tipo: 'texto', max: 30, obrigatorio: true, lista: true },
+    { nome: 'embalagens_lista', rotulo: 'Embalagens (JSON)', tipo: 'textoLongo', max: 2000, obrigatorio: true, ajuda: 'Lista [{"tipo":"350g","qtd":2}]; os vouchers são calculados pelo servidor.' },
+    { nome: 'qtd_embalagens', rotulo: 'Embalagens', tipo: 'numero', somenteLeitura: true },
+    { nome: 'qtd_vouchers', rotulo: 'Vouchers', tipo: 'numero', somenteLeitura: true, lista: true },
+    { nome: 'estado_troca', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'EM_REVISAO', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'anulado_por_id', rotulo: 'Anulado por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'anulado_por_nome', rotulo: 'Anulado por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'motivo_anulacao', rotulo: 'Motivo da anulação', tipo: 'texto', max: 500, ajuda: 'Preencher antes de anular.' },
+    { nome: 'anulado_em', rotulo: 'Anulado em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo', max: 1000 },
+    { nome: 'request_id', rotulo: 'Identificador do envio', tipo: 'texto', obrigatorio: true, max: 64, oculto: true },
+    { nome: 'data', rotulo: 'Dia', tipo: 'data', somenteLeitura: true, filtro: true },
+    { nome: 'hora', rotulo: 'Hora', tipo: 'texto', max: 8, somenteLeitura: true },
+  ],
+  unicos: [['request_id']],
+  escopo: escopoDoColaborador,
+  distribuicoes: [{ titulo: 'Trocas por estado', campo: 'estado_troca' }],
+  pendencias: [{ chave: 'por_confirmar', rotulo: 'Trocas por confirmar', teste: (r) => r.estado_troca === 'EM_REVISAO' }],
+  regras: {
+    antesDeGravar(ctx) {
+      const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
+      const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
+      if (atual) { // a troca fica como foi lançada; só o motivo se escreve, pela supervisão e antes de anular
+        for (const k of Object.keys(valores)) {
+          if (k === 'motivo_anulacao' && veEquipa(pode) && atual.estado_troca !== 'ANULADA') continue;
+          fixar(k, atual[k] ?? null);
+        }
+        return;
+      }
+      const e = fixarColaborador(ctx);
+      if (e) { erros.colaborador_id = e; return; }
+      for (const k of SO_SERVIDOR) fixar(k, null);
+      const telefone = normalizarTelefone(vazio(final.telefone) ? null : String(final.telefone));
+      if (!telefone) erros.telefone = 'Telefone inválido (9 a 15 dígitos).';
+      if (vazio(final.nome_completo) || String(final.nome_completo).trim().length < 3) erros.nome_completo = 'Escreva o nome completo.';
+      const troca = calcularTroca(vazio(final.embalagens_lista) ? null : String(final.embalagens_lista));
+      if ('erro' in troca) erros.embalagens_lista = troca.erro;
+      let acao;
+      try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
+      let fatura;
+      try { fatura = servicos.registros.obterNoEscopo(usuario, 'faturas_troca', String(final.troca_id)); } catch { erros.troca_id = 'Fatura inexistente.'; return; }
+      if (fatura.acao_id !== final.acao_id) { erros.troca_id = 'A fatura é de outra ação.'; return; }
+      if (!veEquipa(pode) && fatura.colaborador_id !== final.colaborador_id) { erros.troca_id = 'Esta fatura foi lançada por outra pessoa.'; return; }
+      const est = estadoPelaFatura(String(fatura.estado ?? ''));
+      if ('erro' in est) { erros.troca_id = est.erro; return; }
+      if (Object.keys(erros).length || 'erro' in troca || !telefone) return;
+      const dia = dataDeLuanda(new Date());
+      const ativos = servicos.store.todos('participantes_voucher').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id && r.estado_troca !== 'ANULADA');
+      const mec = servicos.store.todos('mecanicas_voucher').find((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id && r.ativo !== false);
+      const soma = (l: typeof ativos) => l.reduce((s, r) => s + Number(r.qtd_vouchers ?? 0), 0);
+      const lim = erroLimites({ novos: troca.vouchers, jaDoParticipante: soma(ativos.filter((r) => r.telefone === telefone)), jaDoDia: soma(ativos.filter((r) => r.data === dia)),
+        limiteParticipante: Number(mec?.limite_vouchers_por_participante ?? 0), maxPorDia: Number(mec?.voucher_max_por_dia ?? 0) });
+      if (lim) { ctx.falhar(409, lim); return; }
+      fixar('telefone', telefone); fixar('nome_completo', String(final.nome_completo).trim());
+      fixar('embalagens_lista', JSON.stringify(troca.detalhe)); fixar('qtd_embalagens', troca.embalagens); fixar('qtd_vouchers', troca.vouchers);
+      fixar('loja_nome', String(fatura.loja_nome ?? '')); fixar('numero_factura', String(fatura.numero_original ?? ''));
+      fixar('data_factura', (fatura.data_fatura as string | null) ?? null); fixar('valor_factura', Number(fatura.valor_kz ?? 0));
+      fixar('acao_nome', String(acao.nome ?? '')); fixar('user_id', usuario.id); fixar('estado_troca', est.estado);
+      const pessoa = (() => { try { return servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { return null; } })();
+      fixar('promotora_nome', String(pessoa?.nome ?? ''));
+      const agora = new Date(); fixar('data', dia);
+      fixar('hora', new Intl.DateTimeFormat('pt-PT', { timeZone: 'Africa/Luanda', hour: '2-digit', minute: '2-digit', hour12: false }).format(agora));
+    },
+    antesDeArquivar({ falhar }) { falhar(422, 'Uma troca não se arquiva: anule-a.'); },
+  },
+  acoes: [
+    ...(['VALIDA', 'ANULADA'] as const).map((dec): DefAcao => ({
+      chave: dec === 'VALIDA' ? 'confirmar' : 'anular', rotulo: dec === 'VALIDA' ? 'Confirmar' : 'Anular', icone: 'acao', permissao: 'editar',
+      tom: dec === 'ANULADA' ? 'perigo' : undefined, visivel: (r) => (dec === 'VALIDA' ? r.estado_troca === 'EM_REVISAO' : r.estado_troca !== 'ANULADA'),
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        const nota = vazio(registro.motivo_anulacao) ? null : String(registro.motivo_anulacao).trim().slice(0, 500);
+        let estadoFatura = '';
+        try { estadoFatura = String(servicos.registros.obterNoEscopo(usuario, 'faturas_troca', String(registro.troca_id)).estado ?? ''); } catch { estadoFatura = ''; }
+        const e = erroDecidirParticipante({ veEquipa: veEquipa(pode), estado: String(registro.estado_troca ?? ''), anular: dec === 'ANULADA', motivo: nota, estadoFatura });
+        if (e) falhar(e.status, e.erro);
+        const definir = dec === 'VALIDA' ? { estado_troca: 'VALIDA' }
+          : { estado_troca: 'ANULADA', anulado_por_id: usuario.id, anulado_por_nome: usuario.nome, anulado_em: new Date().toISOString(), motivo_anulacao: nota };
+        return servicos.registros.atualizar(usuario, 'participantes_voucher', String(registro.id), {}, { porServico: true, definir });
+      },
+    })),
+  ],
+});
