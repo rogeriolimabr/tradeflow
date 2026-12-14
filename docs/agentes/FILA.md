@@ -34,6 +34,12 @@ erro em produção) vira uma Issue com rótulo `achado` + tipo (`bug`, `seguranc
 `divida-tecnica`, `producao`). Procurar antes para não duplicar; o PR que resolve leva `Closes #N`; marcas na FILA levam o
 número da Issue; nunca dados pessoais/segredos (repo público). Detalhe em .claude/agents/construtor.md.
 
+## Issues abertas têm prioridade (dono, 14/12/2026)
+Antes de pegar uma tarefa nova da FILA, cada faixa resolve primeiro as Issues abertas do seu território com rótulo
+`seguranca` e depois `bug` (A: núcleo/acesso/CI; B: gestão, CRM, QUERO, KUBUKA; C: src/modulos/campo e telas de campo).
+Depois as `divida-tecnica` ligadas a tarefas já feitas. `bloqueio` de PR duplicado: fechar o PR e a Issue com comentário
+(o trabalho já está integrado). O PR que resolve leva `Closes #N`. Issues `decisao-dono` não se tocam.
+
 ## Faixas e ondas (execuções em paralelo)
 Três turnos trabalham ao mesmo tempo. Cada tarefa tem a sua faixa entre parênteses retos; cada turno só pega as da sua.
 Assim nunca mexem no mesmo módulo ao mesmo tempo:
