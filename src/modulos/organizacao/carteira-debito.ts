@@ -6,7 +6,7 @@ import { ErroCarteira } from './carteira-servidor.ts';
 
 type Alvo = {
   store: { todos(recurso: string): Registro[] };
-  registros: { executarAcao(usuario: Usuario, recurso: string, id: string, acao: string): unknown };
+  registros: { executarAcao(usuario: Usuario, recurso: string, id: string, acao: string): unknown }; // tipo-unknown: devolução genérica da ação
 };
 type ResultadoAcao = { debitado?: boolean };
 

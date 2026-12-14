@@ -9,7 +9,7 @@ type Alvo = {
   store: { todos(recurso: string): Registro[] };
   registros: {
     criar(usuario: Usuario, recurso: string, valores: Record<string, string | number>): Registro;
-    executarAcao(usuario: Usuario, recurso: string, id: string, acao: string): unknown;
+    executarAcao(usuario: Usuario, recurso: string, id: string, acao: string): unknown; // tipo-unknown: devolução genérica da ação
   };
 };
 
