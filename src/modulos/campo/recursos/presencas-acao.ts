@@ -4,6 +4,7 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
 import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
+import { erroPontoDoCheckin } from '../pontos-acao.ts';
 import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroReverterCheckout, erroMotivoSaida, estadoCheckout } from '../presenca-acao.ts';
 
 const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído', 'verde'), op('SAIU_SEM_CONCLUIR', 'Saiu sem concluir', 'amarelo'), op('INCOMPLETO', 'Incompleto', 'vermelho'), op('SAIDA_ANTECIPADA', 'Saída antecipada', 'roxo')];
@@ -49,6 +50,7 @@ export const presencasAcao = definirRecurso({
     { nome: 'colaborador_id', rotulo: 'Pessoa', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
     { nome: 'colaborador_nome', rotulo: 'Nome da pessoa', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'ponto', rotulo: 'Ponto', tipo: 'texto', max: 200 },
+    { nome: 'acao_ponto_id', rotulo: 'Ponto da ação', tipo: 'ref', ref: 'acao_pontos', filtro: true, ajuda: 'Opcional: em que ponto da ação foi o check-in.' },
     { nome: 'data', rotulo: 'Dia', tipo: 'data', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'CHECKIN', somenteLeitura: true, lista: true, filtro: true },
     { nome: 'checkin_em', rotulo: 'Check-in', tipo: 'dataHora', somenteLeitura: true, lista: true },
@@ -109,6 +111,16 @@ export const presencasAcao = definirRecurso({
         && r.pessoa_id === final.colaborador_id && r.status === 'ATIVA' && !r.substituido_por_alocacao_id
         && (vazio(r.data_inicio) || String(r.data_inicio) <= hoje) && (vazio(r.data_fim) || String(r.data_fim) >= hoje));
       if (!vinculo) { erros.colaborador_id = 'Esta pessoa não está alocada a esta ação hoje.'; return; }
+      // Ponto da ação (opcional): tem de ser desta ação e estar em curso; o nome do ponto vem do servidor.
+      let nomeDoPonto: string | null = null;
+      if (!vazio(final.acao_ponto_id)) {
+        let lig;
+        try { lig = servicos.registros.obterNoEscopo(usuario, 'acao_pontos', String(final.acao_ponto_id)); } catch { erros.acao_ponto_id = 'Ponto da ação inexistente.'; return; }
+        const ep = erroPontoDoCheckin({ acaoDaLigacao: String(lig.acao_id), acaoDoCheckin: String(final.acao_id), estado: String(lig.status), dataInicio: vazio(lig.data_inicio) ? null : String(lig.data_inicio),
+          dataFim: vazio(lig.data_fim) ? null : String(lig.data_fim), promotoraId: vazio(lig.promotora_id) ? null : String(lig.promotora_id), pessoaId: String(final.colaborador_id), hoje });
+        if (ep) { erros.acao_ponto_id = ep; return; }
+        nomeDoPonto = String(lig.ponto_nome ?? '');
+      }
       // Janela de horário: fora do dia ou da janela de check-in só com autorização APROVADA (ou ação que permite fora do horário).
       const agora = new Date();
       const hora = new Date(agora.getTime() + 3600000).toISOString().slice(11, 16);
@@ -131,6 +143,7 @@ export const presencasAcao = definirRecurso({
       }
       for (const k of SO_SERVIDOR) fixar(k, null);
       fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? ''));
+      if (nomeDoPonto !== null) fixar('ponto', nomeDoPonto);
       fixar('data', hoje); fixar('status', 'CHECKIN'); fixar('checkin_em', new Date().toISOString());
       fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false); fixar('checkout_revertido', false); fixar('fechado_no_dia_seguinte', false);
       for (const k of ['checkout_lat', 'checkout_lng', 'request_id_checkout', 'motivo_saida', 'pendencias_checkout', 'justificativa_fecho', 'motivo_reversao']) fixar(k, null);

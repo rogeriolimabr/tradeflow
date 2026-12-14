@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import { erroPontoDoCheckin } from '../src/modulos/campo/pontos-acao.ts';
 import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
 
@@ -207,5 +208,34 @@ test('trava: a visita de hoje não se fecha como «dia anterior»; a de véspera
     assert.equal(f.motivo_saida, 'Fechado no dia seguinte');
     assert.equal(f.checkin_em, p.checkin_em);
     assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior')).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('regras puras: ponto no check-in', () => {
+  const base = { acaoDaLigacao: 'a1', acaoDoCheckin: 'a1', estado: 'ATIVO', pessoaId: 'p1', hoje: '2026-12-14' };
+  assert.equal(erroPontoDoCheckin(base), null);
+  assert.ok(erroPontoDoCheckin({ ...base, acaoDoCheckin: 'a2' }));
+  assert.ok(erroPontoDoCheckin({ ...base, estado: 'CONCLUIDO' }));
+  assert.ok(erroPontoDoCheckin({ ...base, dataInicio: '2026-12-15' }));
+  assert.ok(erroPontoDoCheckin({ ...base, dataFim: '2026-12-13' }));
+  assert.ok(erroPontoDoCheckin({ ...base, promotoraId: 'p2' }));
+  assert.equal(erroPontoDoCheckin({ ...base, promotoraId: 'p1' }), null);
+});
+
+test('trava: check-in num ponto da ação — nome do servidor, ponto de outra ação ou de outra promotora recusado', () => {
+  const { t, acao, ana, promotor } = cenario();
+  try {
+    const ponto = t.registros.criar(t.gestor1, 'pontos_acao', { nome: 'Kero Viana', codigo: 'KV1' });
+    const lig = t.registros.criar(t.gestor1, 'acao_pontos', { acao_id: acao.id, ponto_id: ponto.id });
+    const outra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra' });
+    const ligOutra = t.registros.criar(t.gestor1, 'acao_pontos', { acao_id: outra.id, ponto_id: ponto.id });
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id, acao_ponto_id: ligOutra.id })).detalhes?.erros?.acao_ponto_id);
+    const bia = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia', funcao: 'PROMOTOR' });
+    const ligBia = t.registros.criar(t.gestor1, 'acao_pontos', { acao_id: acao.id, ponto_id: t.registros.criar(t.gestor1, 'pontos_acao', { nome: 'Outro', codigo: 'O1' }).id, promotora_id: bia.id });
+    assert.ok(erroDe(() => t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id, acao_ponto_id: ligBia.id })).detalhes?.erros?.acao_ponto_id);
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id, acao_ponto_id: lig.id, ponto: 'Falso' });
+    assert.equal(p.ponto, 'Kero Viana');
+    assert.equal(p.acao_ponto_id, lig.id);
+    assert.equal(p.colaborador_id, ana.id);
   } finally { t.fechar(); }
 });

@@ -28,3 +28,17 @@ export function erroLigacaoPonto(o: { horarioInicio?: string | null; horarioFim?
 const SEGUINTES: Record<string, string[]> = { PLANEADO: ['ATIVO', 'CANCELADO'], ATIVO: ['CONCLUIDO', 'CANCELADO'], CONCLUIDO: [], CANCELADO: [] };
 /** Estados da ligação só avançam: PLANEADO → ATIVO → CONCLUIDO, ou CANCELADO antes de concluir. */
 export function transicaoPontoValida(de: string, para: string): boolean { return de === para || (SEGUINTES[de] ?? []).includes(para); }
+
+/**
+ * Ponto no check-in (ligação ação↔ponto): tem de ser desta ação, estar ativo/planeado (não concluído nem cancelado),
+ * cobrir o dia e, se a ligação fixa uma promotora, ser essa a pessoa.
+ */
+export function erroPontoDoCheckin(o: { acaoDaLigacao: string; acaoDoCheckin: string; estado: string; dataInicio?: string | null; dataFim?: string | null;
+  promotoraId?: string | null; pessoaId: string; hoje: string }): string | null {
+  if (o.acaoDaLigacao !== o.acaoDoCheckin) return 'Este ponto não pertence a esta ação.';
+  if (o.estado === 'CONCLUIDO' || o.estado === 'CANCELADO') return 'Este ponto já não está em curso nesta ação.';
+  if (o.dataInicio && o.hoje < o.dataInicio) return 'Este ponto ainda não começou.';
+  if (o.dataFim && o.hoje > o.dataFim) return 'Este ponto já terminou.';
+  if (o.promotoraId && o.promotoraId !== o.pessoaId) return 'Este ponto está atribuído a outra promotora.';
+  return null;
+}
