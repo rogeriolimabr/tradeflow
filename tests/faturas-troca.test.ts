@@ -53,7 +53,7 @@ test('trava: nasce EM_REVISAO com dados do servidor, em nome da promotora; dupli
     assert.ok(f.data && f.hora);
     const g = t.registros.criar(promotor, 'faturas_troca', { ...base, numero_original: '123', acao_id: acao.id, foto_hash: H1 }); // mesma compra, mesma foto
     assert.equal(g.foto_reutilizada_mesma_fatura, true);
-    assert.ok(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, loja_nome: 'Outra', acao_id: acao.id })).detalhes?.erros?.numero_original);
+    assert.equal(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, loja_nome: 'Outra', acao_id: acao.id })).status, 409);
     assert.ok(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, numero_original: '', acao_id: acao.id })).detalhes?.erros?.numero_original);
     assert.ok(erroDe(() => t.registros.criar(promotor, 'faturas_troca', { ...base, numero_original: '9', acao_id: 'nao-existe' })).detalhes?.erros?.acao_id);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'faturas_troca', String(f.id))).status >= 400);

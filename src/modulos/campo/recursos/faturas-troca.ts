@@ -53,7 +53,7 @@ export const faturasTroca = definirRecurso({
   pendencias: [{ chave: 'por_conferir', rotulo: 'Faturas de troca por conferir', teste: (r) => r.estado === 'EM_REVISAO' }],
   regras: {
     antesDeGravar(ctx) {
-      const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
+      const { atual, valores, final, erros, servicos, usuario, pode, falhar } = ctx;
       const fixar = (k: string, v: Valor) => { valores[k] = v; final[k] = v; };
       if (atual) { // a fatura fica como foi lançada; só a nota se escreve, pela supervisão e enquanto em revisão
         for (const k of Object.keys(valores)) {
@@ -79,7 +79,7 @@ export const faturasTroca = definirRecurso({
       const hash = vazio(final.foto_hash) ? null : String(final.foto_hash).toLowerCase();
       const anteriores = servicos.store.todos('faturas_troca').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id) as unknown as FaturaAnterior[]; // tipo-unknown: linha do armazenamento lida como FaturaAnterior
       const d = decidirFatura({ numeroMatch: match, loja: String(final.loja_nome), dataFatura, fotoHash: hash }, anteriores);
-      if (d.erro) { erros.numero_original = d.erro; return; }
+      if (d.erro) falhar(409, d.erro);
       fixar('numero_original', numero); fixar('numero_normalizado', normalizarNumeroFatura(numero)); fixar('numero_match', match);
       fixar('foto_hash', hash); fixar('foto_reutilizada_mesma_fatura', d.fotoReutilizada);
       if (vazio(final.valor_kz)) fixar('valor_kz', 0);
