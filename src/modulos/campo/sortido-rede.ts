@@ -19,7 +19,7 @@ export function chaveSortido(o: { rede?: string | null; lojaId?: string | null; 
 }
 
 /** Sortido que vale numa loja: o da loja (se tiver produtos ativos) tem prioridade sobre o da rede. */
-export function sortidoDaLoja<T extends { rede?: string | null; loja_id?: string | null; produto_id: string; ativo?: unknown }>(itens: T[], loja: { id: string; rede?: string | null }): T[] {
+export function sortidoDaLoja<T extends { rede?: string | null; loja_id?: string | null; produto_id: string; ativo?: boolean | number | null }>(itens: T[], loja: { id: string; rede?: string | null }): T[] {
   const ativos = itens.filter((i) => i.ativo === true || i.ativo === 1);
   const daLoja = ativos.filter((i) => i.loja_id === loja.id);
   if (daLoja.length) return daLoja;
