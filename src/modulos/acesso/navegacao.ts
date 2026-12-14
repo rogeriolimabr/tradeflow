@@ -87,6 +87,7 @@ export function navegacaoDoPerfil<U extends UsuarioNavegacao>(usuario: U | null,
     perfil === 'equipa' && Boolean(usuario.empresa_id) && pode(usuario, 'criar', 'visitas') && item('/campo', 'Trabalho de campo', 'telemovel'),
     veEquipaDaEmpresa && item('/relatorios', 'Relatório de execução', 'relatorio'),
     ler('kubuka_movimentos_stock') && item('/stock', 'Stock', 'armazem'),
+    ler('campanhas_gamificacao') && item('/ranking', 'Ranking das campanhas', 'lista'),
     item('/qualidade', 'Qualidade dos dados', 'qualidade'),
   ]);
   const grupos: GrupoNavegacao[] = [

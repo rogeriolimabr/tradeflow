@@ -116,3 +116,9 @@ export const quero = {
 export const kubuka = {
   saldos: (q) => api(`/kubuka/saldos${consulta(q)}`),
 };
+
+/** Organização: ranking MAIS_ATIVO de uma campanha (campanha_id) e dossiê executivo da empresa. */
+export const organizacao = {
+  ranking: (q) => api(`/organizacao/ranking${consulta(q)}`),
+  dossie: (q) => api(`/organizacao/dossie${consulta(q)}`),
+};
