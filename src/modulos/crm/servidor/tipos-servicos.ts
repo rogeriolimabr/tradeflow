@@ -11,7 +11,7 @@ export type ServicosCrmPortal = {
   portalLojas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; lojas: Array<Record<string, string | boolean | null | undefined>> };
   portalVendas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; valores_ocultos: boolean; vendas: Array<Record<string, string | number | null | undefined>> };
   portalMarketing(usuario: Usuario, pedido?: PedidoPortal & PedidoMarketing): { conta_id: string; sub: string; itens: LinhaMarketing[]; totais: Record<string, number>; fuso: string };
-  abordarEstabelecimento(usuario: Usuario, entrada: EntradaAbordarRota): { tarefa: Record<string, string | number | boolean | null | undefined>; cliente: Record<string, string | number | boolean | null | undefined>; abordagem_origem: string; idempotente: boolean };
+  abordarEstabelecimento(usuario: Usuario, entrada: EntradaAbordarRota): { tarefa: Record<string, string | number | boolean | null | undefined>; cliente: Record<string, string | number | boolean | null | undefined>; levantamento: Record<string, string | number | boolean | null | undefined> | null; abordagem_origem: string; idempotente: boolean };
   iniciarRota(usuario: Usuario, entrada: EntradaIniciarRota): { rota: Record<string, string | number | boolean | null | undefined>; idempotente: boolean };
   abordagensDaRota(usuario: Usuario, rotaId: string): Array<Record<string, string | number | boolean | null | undefined>>;
   importarSalao(usuario: Usuario, entrada: EntradaImportarSalao): { acao: 'criado' | 'atualizado' | 'igual'; cliente: Record<string, string | number | boolean | null | undefined> };

@@ -98,7 +98,7 @@ test('trava: paragem da rota herda data e vendedor, sem prospeto repetido nem vi
 });
 
 // T57g — abordagens em rota (crm.abordarEstabelecimento / abordagensDaRota).
-type Abord = { tarefa: Record<string, unknown>; cliente: Record<string, unknown>; abordagem_origem: string; idempotente: boolean }; // tipo-unknown: registos genéricos
+type Abord = { tarefa: Record<string, unknown>; cliente: Record<string, unknown>; levantamento: Record<string, unknown> | null; abordagem_origem: string; idempotente: boolean }; // tipo-unknown: registos genéricos
 type ServAbord = { abordarEstabelecimento(u: object, e: object): Abord; abordagensDaRota(u: object, id: string): object[]; iniciarRota(u: object, e: object): { rota: Record<string, unknown>; idempotente: boolean } }; // tipo-unknown: registos genéricos
 // tipo-unknown: o serviço é lido do ambiente de teste, que não declara tipos
 const serv = (t: Amb) => (t as unknown as { crm: ServAbord }).crm;
@@ -189,5 +189,34 @@ test('criar rota não aceita posição de início vinda do cliente', () => {
   try {
     const r = rota(t, t.gestor1, { iniciada_lat: 3, iniciada_lng: 4, iniciada_precisao: 5 }) as Record<string, unknown>; // tipo-unknown: registos genéricos
     assert.equal(r.iniciada_lat ?? null, null); assert.equal(r.iniciada_lng ?? null, null);
+  } finally { t.fechar(); }
+});
+
+// T57j — levantamento opcional na abordagem.
+test('abordar com levantamento: grava as declarações do cliente com autor do servidor; reenvio não duplica; sem levantamento devolve null', () => {
+  const t = ambiente();
+  try {
+    const id = rotaIniciada(t);
+    const sem = serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'l0', nome: 'Salao L0', telefone: '923111000' });
+    assert.equal(sem.levantamento, null);
+    const dados = { rota_id: id, request_id: 'l1', nome: 'Salao L1', telefone: '923111001', levantamento: { tipo_estabelecimento: 'Salão', responsavel: 'Ana', origens_json: '{"fornecedor":"X"}', vendedor_user_id: 'u-falso' } };
+    const a = serv(t).abordarEstabelecimento(t.gestor1, dados);
+    assert.ok(a.levantamento); assert.equal(a.levantamento.cliente_id, a.cliente.id);
+    assert.equal(a.levantamento.vendedor_user_id, 'u-g1'); assert.equal(a.levantamento.origem_dados, 'DECLARACAO_DO_CLIENTE');
+    const b = serv(t).abordarEstabelecimento(t.gestor1, dados);
+    assert.equal(b.idempotente, true); assert.equal(b.levantamento?.id, a.levantamento.id);
+    assert.equal(t.store.todos('crm_levantamentos_cliente').length, 1);
+  } finally { t.fechar(); }
+});
+
+test('abordar com levantamento inválido (JSON) recusa 422 sem criar cliente nem paragem', () => {
+  const t = ambiente();
+  try {
+    const id = rotaIniciada(t);
+    const antes = t.store.todos('crm_clientes').length;
+    assert.equal(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'l2', nome: 'Salao L2', telefone: '923111002', levantamento: { origens_json: '{mau' } })).status, 422);
+    assert.equal(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'l3', nome: 'Salao L3', telefone: '923111003', levantamento: { origens_json: '3' } })).status, 422);
+    assert.equal(t.store.todos('crm_clientes').length, antes);
+    assert.equal(serv(t).abordagensDaRota(t.gestor1, id).length, 0);
   } finally { t.fechar(); }
 });

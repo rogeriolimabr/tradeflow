@@ -186,6 +186,23 @@ export function criarServidorCrm({ store, registros }) {
     if (rota.status_execucao !== 'INICIADA') throw new ErroHttp(409, 'Inicie a rota antes de abordar estabelecimentos.');
     const nome = String(entrada.nome ?? '').trim();
     if (nome.length < 2) throw new ErroHttp(422, 'Indique o nome do estabelecimento (mínimo 2 caracteres).');
+    // Levantamento opcional (T57j): valida tudo antes de criar o que quer que seja, para a abordagem não ficar a meio.
+    const lev = entrada.levantamento ?? null;
+    if (lev) {
+      registros.exigir(usuario, 'criar', 'crm_levantamentos_cliente');
+      if (lev.origens_json) {
+        let j = null;
+        try { j = JSON.parse(String(lev.origens_json)); } catch { throw new ErroHttp(422, 'As origens de compra não são JSON válido.'); }
+        if (j === null || typeof j !== 'object') throw new ErroHttp(422, 'As origens de compra têm de ser um objeto ou uma lista JSON.');
+      }
+    }
+    const levantamentoDe = (cli) => {
+      const rid = `${entrada.request_id}:lev`;
+      const ja = store.todos('crm_levantamentos_cliente').find((l) => l.empresa_id === rota.empresa_id && l.request_id === rid);
+      if (ja) return registros.publico('crm_levantamentos_cliente', ja);
+      if (!lev) return null;
+      return registros.criar(usuario, 'crm_levantamentos_cliente', { ...lev, cliente_id: cli.id, empresa_id: rota.empresa_id, request_id: rid });
+    };
     const visivel = (c) => { try { registros.obterNoEscopo(usuario, 'crm_clientes', c.id); return true; } catch { return false; } };
     const paragemDe = (cli) => store.todos('crm_tarefas_prospeccao').find((t) => !t.arquivado && t.rota_id === rota.id && t.cliente_id === cli.id);
     let cliente; let origem = 'NOVO_CADASTRO';
@@ -195,23 +212,23 @@ export function criarServidorCrm({ store, registros }) {
       if (cliente.arquivado) throw new ErroHttp(409, `O cliente "${cliente.nome}" está arquivado: restaure-o no CRM.`);
       origem = 'CLIENTE_EXISTENTE';
     } else {
-      const { rota_id: _r, forcar_novo: forcar, reusar_cliente_id: _u, resultado: _res, proxima_acao: _pa, objetivo: _o, ...dados } = entrada;
+      const { rota_id: _r, forcar_novo: forcar, reusar_cliente_id: _u, resultado: _res, proxima_acao: _pa, objetivo: _o, levantamento: _l, ...dados } = entrada;
       const existentes = store.todos('crm_clientes').filter((c) => c.empresa_id === rota.empresa_id && visivel(c));
       const dec = decidirImportacao(existentes, { ...dados, nome });
       if (dec.acao === 'atualizar') {
         const ja = paragemDe(dec.existente);
-        if (ja) return { tarefa: registros.publico('crm_tarefas_prospeccao', ja), cliente: registros.publico('crm_clientes', dec.existente), abordagem_origem: 'CLIENTE_EXISTENTE', idempotente: true };
+        if (ja) return { tarefa: registros.publico('crm_tarefas_prospeccao', ja), cliente: registros.publico('crm_clientes', dec.existente), levantamento: levantamentoDe(dec.existente), abordagem_origem: 'CLIENTE_EXISTENTE', idempotente: true };
         if (!forcar) throw new ErroHttp(409, `Possível duplicação: ${dec.existente.nome}. Reutilize o cadastro existente ou confirme novo cadastro.`);
       }
       cliente = registros.criar(usuario, 'crm_clientes', { ...dados, nome, empresa_id: rota.empresa_id, tipo: 'SALAO_BELEZA', status: 'PROSPECT' }, { requestId: entrada.request_id });
     }
     const ja = paragemDe(cliente);
-    if (ja) return { tarefa: registros.publico('crm_tarefas_prospeccao', ja), cliente: registros.publico('crm_clientes', cliente), abordagem_origem: origem, idempotente: true };
+    if (ja) return { tarefa: registros.publico('crm_tarefas_prospeccao', ja), cliente: registros.publico('crm_clientes', cliente), levantamento: levantamentoDe(cliente), abordagem_origem: origem, idempotente: true };
     const tarefa = registros.criar(usuario, 'crm_tarefas_prospeccao', {
       cliente_id: cliente.id, rota_id: rota.id, empresa_id: rota.empresa_id, status: 'CONCLUIDA',
       objetivo: entrada.objetivo, resultado: entrada.resultado, proxima_acao: entrada.proxima_acao,
     }, { requestId: entrada.request_id });
-    return { tarefa, cliente: registros.publico('crm_clientes', cliente), abordagem_origem: origem, idempotente: false };
+    return { tarefa, cliente: registros.publico('crm_clientes', cliente), levantamento: levantamentoDe(cliente), abordagem_origem: origem, idempotente: false };
   }
 
   /**
