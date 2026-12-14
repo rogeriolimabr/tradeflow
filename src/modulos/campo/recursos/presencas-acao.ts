@@ -4,13 +4,13 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
 import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
-import { erroForcarFecho, erroHoraCheckout, erroReverterCheckout, erroMotivoSaida, estadoCheckout } from '../presenca-acao.ts';
+import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroReverterCheckout, erroMotivoSaida, estadoCheckout } from '../presenca-acao.ts';
 
 const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído', 'verde'), op('SAIU_SEM_CONCLUIR', 'Saiu sem concluir', 'amarelo'), op('INCOMPLETO', 'Incompleto', 'vermelho'), op('SAIDA_ANTECIPADA', 'Saída antecipada', 'roxo')];
 // Só o servidor mexe nestes campos.
 const SO_SERVIDOR = ['acao_nome', 'colaborador_nome', 'status', 'checkin_em', 'checkout_em', 'checkout_com_pendencias', 'saida_antecipada',
   'autorizado_por_id', 'autorizado_por_nome', 'autorizado_em', 'forcado_por_id', 'forcado_por_nome', 'forcado_em',
-  'checkout_revertido', 'checkout_revertido_motivo', 'checkout_revertido_por_id', 'checkout_revertido_por_nome', 'checkout_revertido_em', 'checkout_original_em', 'checkout_original_status'];
+  'checkout_revertido', 'checkout_revertido_motivo', 'checkout_revertido_por_id', 'checkout_revertido_por_nome', 'checkout_revertido_em', 'checkout_original_em', 'checkout_original_status', 'fechado_no_dia_seguinte', 'fechado_no_dia_seguinte_em'];
 // Depois do check-in só estes campos se escrevem (para as ações usarem), e só enquanto a visita está aberta.
 const EDITAVEIS = ['motivo_saida', 'pendencias_checkout', 'justificativa_fecho', 'checkout_lat', 'checkout_lng', 'request_id_checkout'];
 
@@ -71,6 +71,8 @@ export const presencasAcao = definirRecurso({
     { nome: 'forcado_por_nome', rotulo: 'Fecho forçado por', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'justificativa_fecho', rotulo: 'Justificação do fecho', tipo: 'texto', max: 1000 },
     { nome: 'checkout_revertido', rotulo: 'Check-out revertido', tipo: 'booleano', somenteLeitura: true, filtro: true },
+    { nome: 'fechado_no_dia_seguinte', rotulo: 'Fechada no dia seguinte', tipo: 'booleano', somenteLeitura: true, filtro: true },
+    { nome: 'fechado_no_dia_seguinte_em', rotulo: 'Fechada no dia seguinte em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'motivo_reversao', rotulo: 'Motivo da reversão', tipo: 'texto', max: 1000, ajuda: 'Preencha antes de reverter (mínimo 5 letras).' },
     { nome: 'checkout_revertido_motivo', rotulo: 'Motivo registado da reversão', tipo: 'texto', max: 1000, somenteLeitura: true },
     { nome: 'checkout_revertido_por_id', rotulo: 'Revertido por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
@@ -130,7 +132,7 @@ export const presencasAcao = definirRecurso({
       for (const k of SO_SERVIDOR) fixar(k, null);
       fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? ''));
       fixar('data', hoje); fixar('status', 'CHECKIN'); fixar('checkin_em', new Date().toISOString());
-      fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false); fixar('checkout_revertido', false);
+      fixar('checkout_com_pendencias', false); fixar('saida_antecipada', false); fixar('checkout_revertido', false); fixar('fechado_no_dia_seguinte', false);
       for (const k of ['checkout_lat', 'checkout_lng', 'request_id_checkout', 'motivo_saida', 'pendencias_checkout', 'justificativa_fecho', 'motivo_reversao']) fixar(k, null);
       // Repetir o mesmo pedido (rede instável) não cria outra presença: a unicidade por ação, pessoa e dia trata o resto.
       if (!vazio(final.request_id_checkin) && servicos.store.todos('presencas_acao').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.request_id_checkin === final.request_id_checkin)) {
@@ -161,6 +163,17 @@ export const presencasAcao = definirRecurso({
         return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
           status: estadoCheckout({ forcar: true, comPendencias: false }), checkout_em: agora, checkout_com_pendencias: false,
           forcado_por_id: usuario.id, forcado_por_nome: usuario.nome, forcado_em: agora,
+        } });
+      } },
+    { chave: 'fechar_dia_anterior', rotulo: 'Fechar visita de ontem', icone: 'acao', permissao: 'editar', visivel: (r) => r.status === 'CHECKIN' && !vazio(r.data) && String(r.data) < dataDeLuanda(),
+      executar: ({ registro, usuario, servicos, falhar }) => {
+        const e = erroFecharDiaAnterior({ estado: String(registro.status ?? ''), dia: vazio(registro.data) ? null : String(registro.data), hoje: dataDeLuanda() });
+        if (e) falhar(409, e);
+        const agora = new Date().toISOString();
+        // O check-in original mantém-se; conta como «saiu sem concluir» e fica marcada como fechada no dia seguinte.
+        return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
+          status: 'SAIU_SEM_CONCLUIR', checkout_em: agora, checkout_com_pendencias: false, fechado_no_dia_seguinte: true, fechado_no_dia_seguinte_em: agora,
+          motivo_saida: vazio(registro.motivo_saida) ? 'Fechado no dia seguinte' : String(registro.motivo_saida),
         } });
       } },
     { chave: 'reverter_checkout', rotulo: 'Reverter check-out', icone: 'acao', permissao: 'editar', tom: 'perigo', visivel: (r) => r.status !== 'CHECKIN' && !vazio(r.checkout_em) && !(r.checkout_revertido === true || r.checkout_revertido === 1),

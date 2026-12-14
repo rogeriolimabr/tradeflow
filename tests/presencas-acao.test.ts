@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { erroForcarFecho, erroHoraCheckout, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
+import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
@@ -182,4 +182,30 @@ test('regras puras: reverter check-out', () => {
   assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: null, jaRevertido: false, motivo: 'engano' })?.status, 409);
   assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: 'x', jaRevertido: true, motivo: 'engano' })?.status, 409);
   assert.equal(erroReverterCheckout({ veEquipa: true, checkoutEm: 'x', jaRevertido: false, motivo: 'engano' }), null);
+});
+
+test('regras puras: fechar visita de véspera', () => {
+  assert.ok(erroFecharDiaAnterior({ estado: 'CONCLUIDO', dia: '2026-12-07', hoje: '2026-12-08' }));
+  assert.ok(erroFecharDiaAnterior({ estado: 'CHECKIN', dia: '2026-12-08', hoje: '2026-12-08' }));
+  assert.ok(erroFecharDiaAnterior({ estado: 'CHECKIN', dia: null, hoje: '2026-12-08' }));
+  assert.equal(erroFecharDiaAnterior({ estado: 'CHECKIN', dia: '2026-12-07', hoje: '2026-12-08' }), null);
+});
+
+test('trava: a visita de hoje não se fecha como «dia anterior»; a de véspera fecha sem apagar o check-in e fica marcada', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior')).status >= 400);
+    // recua o dia da visita no armazenamento (simula a véspera)
+    const linha = t.store.todos('presencas_acao').find((r) => r.id === p.id);
+    assert.ok(linha);
+    linha.data = '2020-01-01';
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior');
+    const f = t.registros.obter(promotor, 'presencas_acao', String(p.id));
+    assert.equal(f.status, 'SAIU_SEM_CONCLUIR');
+    assert.equal(f.fechado_no_dia_seguinte, true);
+    assert.equal(f.motivo_saida, 'Fechado no dia seguinte');
+    assert.equal(f.checkin_em, p.checkin_em);
+    assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior')).status >= 400);
+  } finally { t.fechar(); }
 });

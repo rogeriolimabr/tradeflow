@@ -35,3 +35,10 @@ export function erroReverterCheckout(o: { veEquipa: boolean; checkoutEm: string 
   if (o.jaRevertido) return { status: 409, erro: 'Este check-out já foi revertido.' };
   return null;
 }
+
+/** Fechar a visita de véspera: só uma visita ainda aberta (CHECKIN) de um dia anterior a hoje (réplica de fechar_dia_anterior). */
+export function erroFecharDiaAnterior(o: { estado: string | null | undefined; dia: string | null | undefined; hoje: string }): string | null {
+  if (o.estado !== 'CHECKIN') return 'Esta visita já está fechada.';
+  if (!o.dia || o.dia >= o.hoje) return 'Não há visita aberta de dias anteriores para fechar.';
+  return null;
+}
