@@ -166,7 +166,7 @@ test('iniciar com localização: guarda posição, é idempotente e a posição 
     assert.equal(a.rota.iniciada_lat, -8.8383); assert.equal(a.rota.iniciada_lng, 13.2344); assert.equal(a.rota.iniciada_precisao, 12.5);
     const b = serv(t).iniciarRota(t.gestor1, { rota_id: r.id, latitude: 1, longitude: 2 });
     assert.equal(b.idempotente, true); assert.equal(b.rota.iniciada_lat, -8.8383);
-    const editada = t.registros.atualizar(t.gestor1, 'crm_rotas', r.id, { nome: 'Rota Talatona 2', iniciada_lat: 5, iniciada_lng: 6 }) as Record<string, unknown>;
+    const editada = t.registros.atualizar(t.gestor1, 'crm_rotas', r.id, { nome: 'Rota Talatona 2', iniciada_lat: 5, iniciada_lng: 6 }) as Record<string, unknown>; // tipo-unknown: registos genéricos
     assert.equal(editada.iniciada_lat, -8.8383); assert.equal(editada.iniciada_lng, 13.2344); assert.equal(editada.iniciada_precisao, 12.5);
   } finally { t.fechar(); }
 });
@@ -187,7 +187,7 @@ test('iniciar sem localização funciona; latitude sem longitude 422; concluída
 test('criar rota não aceita posição de início vinda do cliente', () => {
   const t = ambiente();
   try {
-    const r = rota(t, t.gestor1, { iniciada_lat: 3, iniciada_lng: 4, iniciada_precisao: 5 }) as Record<string, unknown>;
+    const r = rota(t, t.gestor1, { iniciada_lat: 3, iniciada_lng: 4, iniciada_precisao: 5 }) as Record<string, unknown>; // tipo-unknown: registos genéricos
     assert.equal(r.iniciada_lat ?? null, null); assert.equal(r.iniciada_lng ?? null, null);
   } finally { t.fechar(); }
 });
