@@ -96,3 +96,15 @@ test('trava: pontos no razão — atividade e bónus do roteiro completo, uma s�
     assert.equal(eventos().length, 3);
   } finally { t.fechar(); }
 });
+
+test('trava: ação com pontuação desligada não dá pontos nem bónus de roteiro', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Sem pontos', pontuacao_ativa: false });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const item = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar', pontos: 5 });
+    const e = t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: item.id, request_id: 'sp1', concluido: true });
+    assert.equal(e.pontos_ganhos, 0);
+    assert.equal(t.store.todos('eventos_performance_campo').filter((x) => x.acao_id === acao.id).length, 0);
+  } finally { t.fechar(); }
+});

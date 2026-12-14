@@ -35,6 +35,7 @@ export const acoes = definirRecurso({
     { nome: 'checkout_fim', rotulo: 'Janela de check-out (até)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
     { nome: 'permitir_fora_horario', rotulo: 'Permitir check-in fora do horário', tipo: 'booleano', padrao: false },
     { nome: 'exige_aprovacao_presenca', rotulo: 'Presença exige aprovação', tipo: 'booleano', padrao: false, ajuda: 'O check-out fica pendente até a supervisão aprovar ou contestar.' },
+    { nome: 'pontuacao_ativa', rotulo: 'Pontuação ativa', tipo: 'booleano', padrao: true, ajuda: 'Desligada, os passos do roteiro não dão pontos nem bónus nesta ação.' },
     { nome: 'horarios_por_dia', rotulo: 'Horário por dia da semana', tipo: 'textoLongo', padrao: '[]', ajuda: 'Lista de janelas por dia ISO (1 = segunda … 7 = domingo); dia sem linha = sem ação. Vazia: vale o horário único.' },
     { nome: 'objetivo', rotulo: 'Objetivo', tipo: 'texto', max: 1000 },
     { nome: 'resultados_esperados', rotulo: 'Resultados esperados', tipo: 'texto', max: 1000 },
