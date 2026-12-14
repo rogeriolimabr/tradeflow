@@ -1,0 +1,18 @@
+// Tipo dos serviços quero.* usados pelas rotas (o servidor do QUERO é JavaScript).
+import type { Usuario } from '../../../nucleo/tipos.ts';
+import type { CorpoAnularPedido, CorpoCancelarLote, CorpoReconciliar, CorpoVendaDireta } from '../entradas-http.ts';
+
+export type Resultado = Record<string, unknown> & { _repetido?: boolean };
+
+export type ServicosQuero = {
+  vendaDireta(usuario: Usuario, corpo: CorpoVendaDireta): Resultado;
+  anularPedido(usuario: Usuario, corpo: CorpoAnularPedido): Resultado;
+  cancelarVendasLote(usuario: Usuario, corpo: CorpoCancelarLote): Resultado;
+  reconciliarAnulacoes(usuario: Usuario, corpo: CorpoReconciliar): Resultado;
+};
+
+declare module '../../../nucleo/tipos.ts' {
+  interface Servicos {
+    quero: ServicosQuero;
+  }
+}

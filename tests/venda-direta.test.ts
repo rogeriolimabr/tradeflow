@@ -45,3 +45,17 @@ test('trava: stock insuficiente recusa tudo (409), promotor não vende (403) e c
     assert.equal(erroDe(() => t.vender({ request_id: 'req-vd-0004', cliente_id: 'nao-existe' })).status, 404);
   } finally { t.fechar(); }
 });
+
+test('T55g: entradas HTTP do QUERO — forma validada, regras ficam nos serviços', async () => {
+  const e = await import('../src/modulos/quero/entradas-http.ts');
+  assert.equal(e.EntradaVendaDireta.safeParse({ request_id: 'req-1', itens: [] }).success, false);
+  assert.equal(e.EntradaVendaDireta.safeParse({ request_id: 'req-1', itens: [{ produto_id: 'p', quantidade: 0 }] }).success, false);
+  assert.equal(e.EntradaVendaDireta.safeParse({ request_id: 'req-1', itens: [{ produto_id: 'p', quantidade: 2, preco_unitario_kz: 1.5 }] }).success, false);
+  assert.equal(e.EntradaVendaDireta.safeParse({ request_id: 'req-1', itens: [{ produto_id: 'p', quantidade: 2 }] }).success, true);
+  assert.equal(e.EntradaAnularPedido.safeParse({ motivo: 'x' }).success, false);
+  assert.equal(e.EntradaCancelarLote.safeParse({ modo: 'tudo' }).success, false);
+  assert.equal(e.EntradaCancelarLote.safeParse({ limite: 21 }).success, false);
+  assert.equal(e.EntradaCancelarLote.safeParse({ modo: 'selecao', pedido_ids: ['a'] }).success, true);
+  assert.equal(e.EntradaReconciliar.safeParse({ modo: 'lote' }).success, false);
+  assert.equal(e.EntradaReconciliar.safeParse({}).success, true);
+});
