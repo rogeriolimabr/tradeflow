@@ -214,6 +214,24 @@ export function criarServidorCrm({ store, registros }) {
     return { tarefa, cliente: registros.publico('crm_clientes', cliente), abordagem_origem: origem, idempotente: false };
   }
 
+  /**
+   * Iniciar rota com localização opcional (T57i, réplica de rotaOlive `iniciar`): mesma regra da ação `iniciar` (concluída 409,
+   * já iniciada devolve a rota sem mexer) e, se vier posição, guarda latitude, longitude e precisão; latitude e longitude vêm juntas.
+   */
+  function iniciarRota(usuario, entrada = {}) {
+    registros.exigir(usuario, 'editar', 'crm_rotas');
+    const rota = registros.obterNoEscopo(usuario, 'crm_rotas', String(entrada.rota_id ?? ''));
+    const temLat = entrada.latitude !== undefined && entrada.latitude !== null;
+    const temLng = entrada.longitude !== undefined && entrada.longitude !== null;
+    if (temLat !== temLng) throw new ErroHttp(422, 'Indique latitude e longitude juntas.');
+    if (rota.status_execucao === 'CONCLUIDA') throw new ErroHttp(409, 'Rota já concluída.');
+    if (rota.status_execucao === 'INICIADA') return { rota: registros.publico('crm_rotas', rota), idempotente: true };
+    const definir = { status_execucao: 'INICIADA', iniciada_em: new Date().toISOString() };
+    if (temLat) Object.assign(definir, { iniciada_lat: entrada.latitude, iniciada_lng: entrada.longitude, iniciada_precisao: entrada.precisao ?? null });
+    const nova = registros.atualizar(usuario, 'crm_rotas', String(rota.id), {}, { porServico: true, definir });
+    return { rota: nova, idempotente: false };
+  }
+
   /** Abordagens de uma rota (paragens de prospeção concluídas), mais recentes primeiro; só de quem vê a rota. */
   function abordagensDaRota(usuario, rotaId) {
     const rota = registros.obterNoEscopo(usuario, 'crm_rotas', String(rotaId ?? ''));
@@ -223,5 +241,5 @@ export function criarServidorCrm({ store, registros }) {
       .map((t) => registros.publico('crm_tarefas_prospeccao', t));
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao, abordarEstabelecimento, abordagensDaRota } };
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao, abordarEstabelecimento, abordagensDaRota, iniciarRota } };
 }

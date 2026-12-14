@@ -1,7 +1,7 @@
 // Tipo do serviço crm.portalConta para as rotas (o servidor do CRM é JavaScript).
 import type { Usuario } from '../../../nucleo/tipos.ts';
 import type { PedidoPortal } from '../portal-cliente.ts';
-import type { EntradaAbordarRota, EntradaImportarSalao } from '../entradas-http.ts';
+import type { EntradaAbordarRota, EntradaImportarSalao, EntradaIniciarRota } from '../entradas-http.ts';
 import type { LinhaMarketing, PedidoMarketing } from '../portal-marketing.ts';
 
 export type ServicosCrmPortal = {
@@ -12,6 +12,7 @@ export type ServicosCrmPortal = {
   portalVendas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; valores_ocultos: boolean; vendas: Array<Record<string, string | number | null | undefined>> };
   portalMarketing(usuario: Usuario, pedido?: PedidoPortal & PedidoMarketing): { conta_id: string; sub: string; itens: LinhaMarketing[]; totais: Record<string, number>; fuso: string };
   abordarEstabelecimento(usuario: Usuario, entrada: EntradaAbordarRota): { tarefa: Record<string, string | number | boolean | null | undefined>; cliente: Record<string, string | number | boolean | null | undefined>; abordagem_origem: string; idempotente: boolean };
+  iniciarRota(usuario: Usuario, entrada: EntradaIniciarRota): { rota: Record<string, string | number | boolean | null | undefined>; idempotente: boolean };
   abordagensDaRota(usuario: Usuario, rotaId: string): Array<Record<string, string | number | boolean | null | undefined>>;
   importarSalao(usuario: Usuario, entrada: EntradaImportarSalao): { acao: 'criado' | 'atualizado' | 'igual'; cliente: Record<string, string | number | boolean | null | undefined> };
 };

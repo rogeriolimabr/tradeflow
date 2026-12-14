@@ -6,6 +6,7 @@ import { pode } from '../../../nucleo/permissoes.ts';
 const MODALIDADES = [op('VISITA_CLIENTES', 'Visita a clientes', 'azul'), op('PROSPECCAO', 'Prospeção', 'verde'), op('MISTA', 'Mista', 'amarelo')];
 const EXECUCAO = [op('PLANEADA', 'Planeada', 'cinza'), op('INICIADA', 'Iniciada', 'azul'), op('CONCLUIDA', 'Concluída', 'verde')];
 const FIXOS = ['codigo', 'status_execucao', 'iniciada_em', 'concluida_em', 'is_teste', 'vendedor_nome'];
+const LOCALIZACAO_INICIO = ['iniciada_lat', 'iniciada_lng', 'iniciada_precisao'];
 
 /**
  * Rotas de visita e prospeção (réplica de Rota/rotaOlive do Base44). Código ROTA-NNNNNN, estado de execução, ambiente e nome do
@@ -39,6 +40,9 @@ export const crmRotas = definirRecurso({
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo', max: 2000 },
     { nome: 'iniciada_em', rotulo: 'Iniciada em', tipo: 'dataHora', somenteLeitura: true },
     { nome: 'concluida_em', rotulo: 'Concluída em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'iniciada_lat', rotulo: 'Latitude ao iniciar', tipo: 'coordenada', min: -90, max: 90, somenteLeitura: true },
+    { nome: 'iniciada_lng', rotulo: 'Longitude ao iniciar', tipo: 'coordenada', min: -180, max: 180, somenteLeitura: true },
+    { nome: 'iniciada_precisao', rotulo: 'Precisão ao iniciar (m)', tipo: 'numero', min: 0, somenteLeitura: true },
     { nome: 'request_id', rotulo: 'Identificador do pedido', tipo: 'texto', obrigatorio: true, max: 80, ajuda: 'Evita duplicar a rota ao reenviar.' },
     { nome: 'is_teste', rotulo: 'Ambiente de teste', tipo: 'booleano', padrao: false, somenteLeitura: true, filtro: true },
   ],
@@ -62,6 +66,7 @@ export const crmRotas = definirRecurso({
       if (atual) {
         if (!verTodos && atual.vendedor_user_id !== usuario.id) falhar(403, 'Rota fora da carteira atribuída.');
         for (const k of FIXOS) if (k in valores) fixar(k, k === 'is_teste' ? Boolean(atual[k]) : String(atual[k] ?? '') || null);
+        for (const k of LOCALIZACAO_INICIO) if (k in valores) fixar(k, atual[k] === null || atual[k] === undefined ? null : Number(atual[k]));
         fixar('request_id', String(atual.request_id));
         if (atual.status_execucao === 'CONCLUIDA') falhar(409, 'Rota concluída: não se altera.');
         if (atual.status_execucao === 'INICIADA' && (final.data !== atual.data || final.vendedor_user_id !== atual.vendedor_user_id)) {
@@ -78,7 +83,7 @@ export const crmRotas = definirRecurso({
         else if (final.vendedor_user_id !== usuario.id && !verTodos) erros.vendedor_user_id = 'Só quem vê todas as rotas atribui a outra pessoa.';
         const maior = servicos.store.todos('crm_rotas').filter((r) => r.empresa_id === empresa).reduce((a, r) => Math.max(a, Number(String(r.codigo).slice(5)) || 0), 0);
         fixar('codigo', `ROTA-${String(maior + 1).padStart(6, '0')}`);
-        fixar('status_execucao', 'PLANEADA'); fixar('iniciada_em', null); fixar('concluida_em', null); fixar('is_teste', false);
+        fixar('status_execucao', 'PLANEADA'); fixar('iniciada_em', null); fixar('concluida_em', null); fixar('iniciada_lat', null); fixar('iniciada_lng', null); fixar('iniciada_precisao', null); fixar('is_teste', false);
       }
       if (erros.vendedor_user_id) return;
       const responsavel = String(final.vendedor_user_id ?? '');

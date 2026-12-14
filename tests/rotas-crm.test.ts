@@ -99,7 +99,7 @@ test('trava: paragem da rota herda data e vendedor, sem prospeto repetido nem vi
 
 // T57g — abordagens em rota (crm.abordarEstabelecimento / abordagensDaRota).
 type Abord = { tarefa: Record<string, unknown>; cliente: Record<string, unknown>; abordagem_origem: string; idempotente: boolean }; // tipo-unknown: registos genéricos
-type ServAbord = { abordarEstabelecimento(u: object, e: object): Abord; abordagensDaRota(u: object, id: string): object[] };
+type ServAbord = { abordarEstabelecimento(u: object, e: object): Abord; abordagensDaRota(u: object, id: string): object[]; iniciarRota(u: object, e: object): { rota: Record<string, unknown>; idempotente: boolean } }; // tipo-unknown: registos genéricos
 // tipo-unknown: o serviço é lido do ambiente de teste, que não declara tipos
 const serv = (t: Amb) => (t as unknown as { crm: ServAbord }).crm;
 // tipo-unknown: valores de campo variados
@@ -153,5 +153,41 @@ test('abordar: rota de outro vendedor e cliente de outra empresa são recusados;
     const alheio = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Alheio', empresa_id: t.emp2.id, status: 'PROSPECT', tipo: 'SALAO_BELEZA', telefone: '921000000' }) as { id: string };
     assert.ok(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'c3', nome: 'Alheio', reusar_cliente_id: alheio.id })).status >= 403);
     assert.ok(erroDe(() => serv(t).abordagensDaRota(t.promotor1, id)).status >= 403);
+  } finally { t.fechar(); }
+});
+
+// T57i — iniciar rota com localização opcional (crm.iniciarRota).
+test('iniciar com localização: guarda posição, é idempotente e a posição não se altera depois', () => {
+  const t = ambiente();
+  try {
+    const r = rota(t, t.gestor1) as { id: string };
+    const a = serv(t).iniciarRota(t.gestor1, { rota_id: r.id, latitude: -8.8383, longitude: 13.2344, precisao: 12.5 });
+    assert.equal(a.idempotente, false); assert.equal(a.rota.status_execucao, 'INICIADA');
+    assert.equal(a.rota.iniciada_lat, -8.8383); assert.equal(a.rota.iniciada_lng, 13.2344); assert.equal(a.rota.iniciada_precisao, 12.5);
+    const b = serv(t).iniciarRota(t.gestor1, { rota_id: r.id, latitude: 1, longitude: 2 });
+    assert.equal(b.idempotente, true); assert.equal(b.rota.iniciada_lat, -8.8383);
+    const editada = t.registros.atualizar(t.gestor1, 'crm_rotas', r.id, { nome: 'Rota Talatona 2', iniciada_lat: 5, iniciada_lng: 6 }) as Record<string, unknown>;
+    assert.equal(editada.iniciada_lat, -8.8383); assert.equal(editada.iniciada_lng, 13.2344); assert.equal(editada.iniciada_precisao, 12.5);
+  } finally { t.fechar(); }
+});
+
+test('iniciar sem localização funciona; latitude sem longitude 422; concluída 409; de outro vendedor recusada', () => {
+  const t = ambiente();
+  try {
+    const r = rota(t, t.gestor1) as { id: string };
+    assert.equal(erroDe(() => serv(t).iniciarRota(t.gestor1, { rota_id: r.id, latitude: -8.8 })).status, 422);
+    assert.ok(erroDe(() => serv(t).iniciarRota(t.promotor1, { rota_id: r.id })).status >= 403);
+    const ok = serv(t).iniciarRota(t.gestor1, { rota_id: r.id });
+    assert.equal(ok.rota.status_execucao, 'INICIADA'); assert.equal(ok.rota.iniciada_lat ?? null, null);
+    acao(t, t.gestor1, r.id, 'concluir');
+    assert.equal(erroDe(() => serv(t).iniciarRota(t.gestor1, { rota_id: r.id })).status, 409);
+  } finally { t.fechar(); }
+});
+
+test('criar rota não aceita posição de início vinda do cliente', () => {
+  const t = ambiente();
+  try {
+    const r = rota(t, t.gestor1, { iniciada_lat: 3, iniciada_lng: 4, iniciada_precisao: 5 }) as Record<string, unknown>;
+    assert.equal(r.iniciada_lat ?? null, null); assert.equal(r.iniciada_lng ?? null, null);
   } finally { t.fechar(); }
 });

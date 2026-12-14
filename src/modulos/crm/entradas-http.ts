@@ -36,3 +36,12 @@ export const EntradaAbordarRota = z.object({
   proxima_acao: z.string().max(500).nullish(),
 }).strict();
 export type EntradaAbordarRota = z.infer<typeof EntradaAbordarRota>;
+
+/** Corpo de iniciar rota (T57i): a localização é opcional, mas latitude e longitude vêm juntas; precisão em metros. */
+export const EntradaIniciarRota = z.object({
+  rota_id: z.string().min(1).max(60),
+  latitude: z.number().min(-90).max(90).nullish(),
+  longitude: z.number().min(-180).max(180).nullish(),
+  precisao: z.number().min(0).max(100000).nullish(),
+}).strict();
+export type EntradaIniciarRota = z.infer<typeof EntradaIniciarRota>;
