@@ -3,7 +3,7 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
 import { erroAlterarExecucao, valorAnteriorExecucao } from '../execucao-roteiro.ts';
-import { erroEvidenciaPasso, erroRespostaPasso, listaDeTextosJson, passoVisivel, pontosDoPasso } from '../itens-roteiro.ts';
+import { BONUS_ROTEIRO_PADRAO, erroEvidenciaPasso, erroRespostaPasso, listaDeTextosJson, passoVisivel, pontosDoPasso, roteiroCompleto } from '../itens-roteiro.ts';
 
 const SO_SERVIDOR = ['pessoa_nome', 'pontos_ganhos', 'iniciado_em', 'concluido_em', 'corrigido', 'corrigido_em', 'corrigido_por_nome', 'valor_anterior'];
 
@@ -129,18 +129,28 @@ export const execucoesRoteiroCampo = definirRecurso({
       fixar('motivo_correcao', null);
     },
     // Passo concluído pela primeira vez → pontos do item entram no ranking (idempotente por execução; correções não repetem).
+    // Com todos os passos visíveis à pessoa feitos, lança também o bónus do roteiro completo (uma só vez por pessoa e ação).
     depois({ acao, registro, atual, usuario, servicos }) {
       if (acao !== 'criar' && acao !== 'editar') return;
       const agora = registro.concluido === true || registro.concluido === 1;
       const antes = !!atual && (atual.concluido === true || atual.concluido === 1);
+      if (!agora || antes || vazio(registro.colaborador_id)) return;
       const pontos = Number(registro.pontos_ganhos ?? 0);
-      if (!agora || antes || !(pontos > 0) || vazio(registro.colaborador_id)) return;
-      try {
-        servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'PASSO_ROTEIRO', pontos, motivo: String(registro.roteiro_titulo ?? ''), chave_idempotencia: `ROTEIRO:${registro.id}` }, {
-          porServico: true,
-          definir: { colaborador_id: registro.colaborador_id, acao_id: registro.acao_id, origem_id: String(registro.id) },
-        });
-      } catch { /* o ranking é auxiliar: nunca impede o passo */ }
+      const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
+      const lancar = (tipo: string, pts: number, motivo: string, chave: string) => {
+        if (!(pts > 0)) return;
+        try {
+          servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo, pontos: pts, motivo, chave_idempotencia: chave }, {
+            porServico: true,
+            definir: { colaborador_id: colab, acao_id: acaoId, origem_id: String(registro.id) },
+          });
+        } catch { /* o ranking é auxiliar: nunca impede o passo */ }
+      };
+      lancar('PASSO_ROTEIRO', pontos, String(registro.roteiro_titulo ?? ''), `ROTEIRO:${registro.id}`);
+      const pessoa = servicos.store.todos('colaboradores').find((c) => c.id === colab);
+      const visiveis = servicos.store.todos('itens_roteiro_acao').filter((i) => !i.arquivado && i.empresa_id === registro.empresa_id && i.acao_id === acaoId && passoVisivel(textos(i.publico), pessoa ? String(pessoa.funcao ?? '') : null)).map((i) => String(i.id));
+      const feitos = new Set(servicos.store.todos('execucoes_roteiro_campo').filter((x) => !x.arquivado && x.acao_id === acaoId && x.colaborador_id === colab && verdadeiro(x.concluido)).map((x) => String(x.roteiro_item_id)));
+      if (roteiroCompleto(visiveis, feitos)) lancar('OPERACAO_ROTEIRO_COMPLETO', BONUS_ROTEIRO_PADRAO, 'Roteiro completo', `ROTEIRO_COMPLETO:${acaoId}:${colab}`);
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um passo executado não se arquiva.'); },
   },
