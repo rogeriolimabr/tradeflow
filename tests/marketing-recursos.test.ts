@@ -103,3 +103,17 @@ test('trava: publicação exige campanha existente; influencer de outro ambiente
     assert.ok(erroDe(() => t.registros.atualizar(t.admin, 'crm_publicacoes', p.id, { campanha_id: c2.id })).detalhes?.erros.campanha_id);
   } finally { t.fechar(); }
 });
+
+test('edição com versão (T59c): alteração com versão antiga é recusada (409) e a campanha fica registada na auditoria', () => {
+  const t = ambiente();
+  try {
+    const c = t.registros.criar(t.admin, 'crm_campanhas', { nome: 'Verão', orcamento_previsto: 1000, empresa_id: t.emp1.id });
+    const v1 = Number(c.versao);
+    t.registros.atualizar(t.admin, 'crm_campanhas', c.id, { nome: 'Verão 2', versao: v1 });
+    assert.equal(erroDe(() => t.registros.atualizar(t.admin, 'crm_campanhas', c.id, { nome: 'Verão 3', versao: v1 })).status, 409);
+    assert.equal(t.store.obter('crm_campanhas', c.id)?.nome, 'Verão 2');
+    const lista = t.auditoria.listar(t.admin, { recurso: 'crm_campanhas', registro_id: c.id, por_pagina: '50' }).itens;
+    assert.ok(lista.some((e) => e.acao === 'criar'));
+    assert.ok(lista.some((e) => e.alteracoes && typeof e.alteracoes === 'object' && 'nome' in e.alteracoes));
+  } finally { t.fechar(); }
+});
