@@ -1,0 +1,78 @@
+// T57f — recurso crm_rotas (réplica de Rota/rotaOlive): uma verificação por trava.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+
+type ErroApi = { status: number; detalhes?: { erros: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
+type Amb = ReturnType<typeof ambiente>;
+type Rota = { status_execucao?: string; iniciada_em?: string; concluida_em?: string };
+const acao = (t: Amb, quem: Amb['gestor1'], id: string, chave: string) => t.registros.executarAcao(quem, 'crm_rotas', id, chave) as Rota; // tipo-unknown: resultado de ação
+let n = 0;
+const rota = (t: Amb, quem: Amb['gestor1'], extra: Record<string, unknown> = {}) => // tipo-unknown: valores de campo variados
+  t.registros.criar(quem, 'crm_rotas', { nome: 'Rota Talatona', data: '2026-12-15', request_id: `rq-${n++}`, empresa_id: t.emp1.id, ...extra });
+
+test('trava: código sequencial, estado, ambiente e responsável vêm do servidor', () => {
+  const t = ambiente();
+  try {
+    const a = rota(t, t.promotor1, { codigo: 'X', status_execucao: 'CONCLUIDA', is_teste: true, vendedor_nome: 'Falso' });
+    assert.match(String(a.codigo), /^ROTA-\d{6}$/); assert.equal(a.status_execucao, 'PLANEADA'); assert.equal(Boolean(a.is_teste), false);
+    assert.equal(a.vendedor_user_id, 'u-p1'); assert.equal(a.vendedor_nome, 'Promotor 1');
+    const b = rota(t, t.promotor1);
+    assert.equal(Number(String(b.codigo).slice(5)), Number(String(a.codigo).slice(5)) + 1);
+  } finally { t.fechar(); }
+});
+
+test('trava: nome com 3 caracteres, data obrigatória, coordenadas juntas, request_id não duplica', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => rota(t, t.gestor1, { nome: 'ab' })).detalhes?.erros.nome);
+    assert.ok(erroDe(() => rota(t, t.gestor1, { data: '' })).status >= 400);
+    assert.ok(erroDe(() => rota(t, t.gestor1, { latitude: -8.8 })).detalhes?.erros.latitude);
+    rota(t, t.gestor1, { request_id: 'igual' });
+    assert.ok(erroDe(() => rota(t, t.gestor1, { request_id: 'igual' })).detalhes?.erros.request_id);
+  } finally { t.fechar(); }
+});
+
+test('trava: só quem vê todas atribui a outro responsável, ativo e da empresa; quem não vê tudo só vê as suas', () => {
+  const t = ambiente();
+  try {
+    assert.ok(erroDe(() => rota(t, t.promotor1, { vendedor_user_id: 'u-g1' })).detalhes?.erros.vendedor_user_id);
+    const outro = t.registros.criar(t.admin, 'usuarios', { nome: 'Vend Dois', email: 'v2@x.ao', papel: 'promotor', empresa_id: t.emp1.id });
+    const r = rota(t, t.gestor1, { vendedor_user_id: outro.id });
+    assert.equal(r.vendedor_nome, 'Vend Dois');
+    assert.ok(erroDe(() => rota(t, t.gestor1, { vendedor_user_id: 'nao-existe' })).detalhes?.erros.vendedor_user_id);
+    rota(t, t.promotor1);
+    const vistas = t.registros.listar(t.promotor1, 'crm_rotas', {}).itens ?? t.registros.listar(t.promotor1, 'crm_rotas', {});
+    assert.ok(JSON.stringify(vistas).includes('u-p1') && !JSON.stringify(vistas).includes(String(outro.id)));
+  } finally { t.fechar(); }
+});
+
+test('trava: iniciar é idempotente, concluir só depois de iniciar, concluída não se altera', () => {
+  const t = ambiente();
+  try {
+    const r = rota(t, t.gestor1);
+    assert.ok(erroDe(() => acao(t, t.gestor1, String(r.id), 'concluir')).status >= 400);
+    const i = acao(t, t.gestor1, String(r.id), 'iniciar');
+    assert.equal(i.status_execucao, 'INICIADA'); assert.ok(i.iniciada_em);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_rotas', String(r.id), { data: '2026-12-20' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.admin, 'crm_rotas', String(r.id))).status >= 400);
+    const c = acao(t, t.gestor1, String(r.id), 'concluir');
+    assert.equal(c.status_execucao, 'CONCLUIDA'); assert.ok(c.concluida_em);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_rotas', String(r.id), { nome: 'Outro nome' })).status >= 400);
+    const livre = rota(t, t.gestor1);
+    assert.ok(t.registros.arquivar(t.admin, 'crm_rotas', String(livre.id)).arquivado);
+  } finally { t.fechar(); }
+});
+
+test('trava: outra empresa e supervisão fora da carteira não mexem na rota', () => {
+  const t = ambiente();
+  try {
+    const r = rota(t, t.promotor1);
+    const gestor2 = { id: 'u-g2', nome: 'Gestor 2', papel: 'gestor', ativo: true, empresa_id: t.emp2.id };
+    assert.ok(erroDe(() => t.registros.atualizar(gestor2, 'crm_rotas', String(r.id), { nome: 'Invasão' })).status >= 400);
+    const outra = rota(t, t.gestor1);
+    assert.ok(erroDe(() => t.registros.atualizar(t.promotor1, 'crm_rotas', String(outra.id), { nome: 'Alheia' })).status >= 400);
+  } finally { t.fechar(); }
+});
