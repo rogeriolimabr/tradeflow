@@ -96,3 +96,62 @@ test('trava: paragem da rota herda data e vendedor, sem prospeto repetido nem vi
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'crm_tarefas_prospeccao', { cliente_id: c.id, empresa_id: t.emp1.id, rota_id: 'nao-existe' })).status === 404);
   } finally { t.fechar(); }
 });
+
+// T57g — abordagens em rota (crm.abordarEstabelecimento / abordagensDaRota).
+type Abord = { tarefa: Record<string, unknown>; cliente: Record<string, unknown>; abordagem_origem: string; idempotente: boolean }; // tipo-unknown: registos genéricos
+type ServAbord = { abordarEstabelecimento(u: object, e: object): Abord; abordagensDaRota(u: object, id: string): object[] };
+// tipo-unknown: o serviço é lido do ambiente de teste, que não declara tipos
+const serv = (t: Amb) => (t as unknown as { crm: ServAbord }).crm;
+// tipo-unknown: valores de campo variados
+const rotaIniciada = (t: Amb, extra: Record<string, unknown> = {}) => {
+  const r = rota(t, t.gestor1, { modalidade: 'PROSPECCAO', ...extra }) as { id: string };
+  acao(t, t.gestor1, r.id, 'iniciar');
+  return r.id;
+};
+
+test('abordar: só rota de prospeção iniciada; cria PROSPECT e paragem concluída com data e vendedor da rota', () => {
+  const t = ambiente();
+  try {
+    const visitas = rota(t, t.gestor1, { modalidade: 'VISITA_CLIENTES' }) as { id: string };
+    acao(t, t.gestor1, visitas.id, 'iniciar');
+    assert.equal(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: visitas.id, request_id: 'a1', nome: 'Salao A' })).status, 409);
+    const planeada = rota(t, t.gestor1, { modalidade: 'PROSPECCAO' }) as { id: string };
+    assert.equal(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: planeada.id, request_id: 'a2', nome: 'Salao A' })).status, 409);
+    const id = rotaIniciada(t);
+    const r = serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'a3', nome: 'Salao Duquesa', telefone: '926209205', resultado: 'Interessada', proxima_acao: 'Voltar' });
+    assert.equal(r.abordagem_origem, 'NOVO_CADASTRO'); assert.equal(r.idempotente, false);
+    assert.equal(r.cliente.status, 'PROSPECT'); assert.equal(r.cliente.origem, 'CRM');
+    assert.equal(r.tarefa.status, 'CONCLUIDA'); assert.equal(r.tarefa.rota_id, id); assert.equal(r.tarefa.data, '2026-12-15');
+    assert.equal(r.tarefa.vendedor_user_id, 'u-g1');
+    assert.equal(serv(t).abordagensDaRota(t.gestor1, id).length, 1);
+  } finally { t.fechar(); }
+});
+
+test('abordar: duplicado recusa 409 (salvo forçar), reenvio é idempotente e reutilizar cliente não cria outro', () => {
+  const t = ambiente();
+  try {
+    const id = rotaIniciada(t);
+    const a = serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'b1', nome: 'Salao B', bairro: 'Maianga', telefone: '923000111' });
+    const igual = serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'b1', nome: 'Salao B', bairro: 'Maianga', telefone: '923000111' });
+    assert.equal(igual.idempotente, true); assert.equal(igual.tarefa.id, a.tarefa.id);
+    const outraRota = rotaIniciada(t);
+    assert.equal(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: outraRota, request_id: 'b2', nome: 'salao b', bairro: 'maianga', telefone: '923000222' })).status, 409);
+    const forcado = serv(t).abordarEstabelecimento(t.gestor1, { rota_id: outraRota, request_id: 'b3', nome: 'salao b', bairro: 'maianga', telefone: '923000222', forcar_novo: true });
+    assert.notEqual(forcado.cliente.id, a.cliente.id);
+    const reuso = serv(t).abordarEstabelecimento(t.gestor1, { rota_id: outraRota, request_id: 'b4', nome: 'Salao B', reusar_cliente_id: a.cliente.id });
+    assert.equal(reuso.abordagem_origem, 'CLIENTE_EXISTENTE'); assert.equal(reuso.cliente.id, a.cliente.id);
+    assert.equal(t.store.todos('crm_clientes').filter((c) => c.empresa_id === t.emp1.id).length, 2);
+  } finally { t.fechar(); }
+});
+
+test('abordar: rota de outro vendedor e cliente de outra empresa são recusados; nome curto 422', () => {
+  const t = ambiente();
+  try {
+    const id = rotaIniciada(t);
+    assert.ok(erroDe(() => serv(t).abordarEstabelecimento(t.promotor1, { rota_id: id, request_id: 'c1', nome: 'Salao C', telefone: '923000333' })).status >= 403);
+    assert.equal(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'c2', nome: 'X' })).status, 422);
+    const alheio = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Alheio', empresa_id: t.emp2.id, status: 'PROSPECT', tipo: 'SALAO_BELEZA', telefone: '921000000' }) as { id: string };
+    assert.ok(erroDe(() => serv(t).abordarEstabelecimento(t.gestor1, { rota_id: id, request_id: 'c3', nome: 'Alheio', reusar_cliente_id: alheio.id })).status >= 403);
+    assert.ok(erroDe(() => serv(t).abordagensDaRota(t.promotor1, id)).status >= 403);
+  } finally { t.fechar(); }
+});

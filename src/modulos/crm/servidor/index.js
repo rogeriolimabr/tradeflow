@@ -174,5 +174,54 @@ export function criarServidorCrm({ store, registros }) {
     return { acao: 'criado', cliente: novo };
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao } };
+  /**
+   * Abordar estabelecimento em rota de prospeção (T57g, réplica de rotaOlive `abordar`): só rotas PROSPECCAO/MISTA já INICIADAS e da
+   * carteira de quem aborda. Reutiliza o cliente indicado (no escopo) ou cria um PROSPECT; duplicado (telefone, ou nome + bairro)
+   * recusa 409 salvo `forcar_novo`. Regista a paragem como tarefa CONCLUIDA ligada à rota (data e vendedor são os da rota). Reenvio
+   * do mesmo estabelecimento na rota devolve a abordagem existente (idempotente). Rota sem conta ou GPS por visita: não existem aqui.
+   */
+  function abordarEstabelecimento(usuario, entrada = {}) {
+    const rota = registros.obterNoEscopo(usuario, 'crm_rotas', String(entrada.rota_id ?? ''));
+    if (!['PROSPECCAO', 'MISTA'].includes(String(rota.modalidade ?? 'VISITA_CLIENTES'))) throw new ErroHttp(409, 'Abordagem só em rotas de prospeção.');
+    if (rota.status_execucao !== 'INICIADA') throw new ErroHttp(409, 'Inicie a rota antes de abordar estabelecimentos.');
+    const nome = String(entrada.nome ?? '').trim();
+    if (nome.length < 2) throw new ErroHttp(422, 'Indique o nome do estabelecimento (mínimo 2 caracteres).');
+    const visivel = (c) => { try { registros.obterNoEscopo(usuario, 'crm_clientes', c.id); return true; } catch { return false; } };
+    const paragemDe = (cli) => store.todos('crm_tarefas_prospeccao').find((t) => !t.arquivado && t.rota_id === rota.id && t.cliente_id === cli.id);
+    let cliente; let origem = 'NOVO_CADASTRO';
+    if (entrada.reusar_cliente_id) {
+      cliente = registros.obterNoEscopo(usuario, 'crm_clientes', String(entrada.reusar_cliente_id));
+      if (cliente.empresa_id !== rota.empresa_id) throw new ErroHttp(403, 'Cliente de outra empresa.');
+      if (cliente.arquivado) throw new ErroHttp(409, `O cliente "${cliente.nome}" está arquivado: restaure-o no CRM.`);
+      origem = 'CLIENTE_EXISTENTE';
+    } else {
+      const { rota_id: _r, forcar_novo: forcar, reusar_cliente_id: _u, resultado: _res, proxima_acao: _pa, objetivo: _o, ...dados } = entrada;
+      const existentes = store.todos('crm_clientes').filter((c) => c.empresa_id === rota.empresa_id && visivel(c));
+      const dec = decidirImportacao(existentes, { ...dados, nome });
+      if (dec.acao === 'atualizar') {
+        const ja = paragemDe(dec.existente);
+        if (ja) return { tarefa: registros.publico('crm_tarefas_prospeccao', ja), cliente: registros.publico('crm_clientes', dec.existente), abordagem_origem: 'CLIENTE_EXISTENTE', idempotente: true };
+        if (!forcar) throw new ErroHttp(409, `Possível duplicação: ${dec.existente.nome}. Reutilize o cadastro existente ou confirme novo cadastro.`);
+      }
+      cliente = registros.criar(usuario, 'crm_clientes', { ...dados, nome, empresa_id: rota.empresa_id, tipo: 'SALAO_BELEZA', status: 'PROSPECT' }, { requestId: entrada.request_id });
+    }
+    const ja = paragemDe(cliente);
+    if (ja) return { tarefa: registros.publico('crm_tarefas_prospeccao', ja), cliente: registros.publico('crm_clientes', cliente), abordagem_origem: origem, idempotente: true };
+    const tarefa = registros.criar(usuario, 'crm_tarefas_prospeccao', {
+      cliente_id: cliente.id, rota_id: rota.id, empresa_id: rota.empresa_id, status: 'CONCLUIDA',
+      objetivo: entrada.objetivo, resultado: entrada.resultado, proxima_acao: entrada.proxima_acao,
+    }, { requestId: entrada.request_id });
+    return { tarefa, cliente: registros.publico('crm_clientes', cliente), abordagem_origem: origem, idempotente: false };
+  }
+
+  /** Abordagens de uma rota (paragens de prospeção concluídas), mais recentes primeiro; só de quem vê a rota. */
+  function abordagensDaRota(usuario, rotaId) {
+    const rota = registros.obterNoEscopo(usuario, 'crm_rotas', String(rotaId ?? ''));
+    return store.todos('crm_tarefas_prospeccao')
+      .filter((t) => !t.arquivado && t.rota_id === rota.id && t.status === 'CONCLUIDA')
+      .sort((a, b) => String(b.criado_em ?? '').localeCompare(String(a.criado_em ?? '')))
+      .map((t) => registros.publico('crm_tarefas_prospeccao', t));
+  }
+
+  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao, abordarEstabelecimento, abordagensDaRota } };
 }
