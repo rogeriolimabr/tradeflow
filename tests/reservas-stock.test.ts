@@ -125,3 +125,18 @@ test('sem contagem de abertura o pedido aprova (saldo desconhecido): reserva no 
     assert.deepEqual(t.posicao(), { fisico: null, reservado: 0, disponivel: null });
   } finally { t.fechar(); }
 });
+
+test('anular um pedido aprovado liberta a reserva (e repetir não liberta duas vezes)', () => {
+  const t = cenarioPedido(10);
+  try {
+    const p = t.enviado(4); t.acao(p.id, 'aprovar');
+    assert.equal(t.posicao().reservado, 4);
+    // tipo-unknown: o serviço quero é JS sem tipos; só se chama anularPedido
+    const quero = (t as unknown as { quero: { anularPedido(u: unknown, d: unknown): unknown } }).quero;
+    const corpo = { pedido_id: p.id, motivo: 'Cliente desistiu', request_id: 'req-anular-0001' };
+    quero.anularPedido(t.gestor1, corpo);
+    assert.deepEqual(t.posicao(), { fisico: 10, reservado: 0, disponivel: 10 });
+    quero.anularPedido(t.gestor1, corpo); // reenvio
+    assert.deepEqual(t.posicao(), { fisico: 10, reservado: 0, disponivel: 10 });
+  } finally { t.fechar(); }
+});
