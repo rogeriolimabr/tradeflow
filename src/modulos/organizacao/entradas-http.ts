@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-/** Candidatura por vídeo: a campanha e o post da rede social. */
+/** Corpo da candidatura por vídeo (T40n): só os dois ids; tudo o resto vem do servidor. */
 export const EntradaCandidatarVideo = z.object({
-  campanha_id: z.string().trim().min(1).max(80),
-  post_id: z.string().trim().min(1).max(80),
-});
+  post_id: z.string().min(1).max(80),
+  campanha_id: z.string().min(1).max(80),
+}).strict();

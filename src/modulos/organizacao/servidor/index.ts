@@ -5,13 +5,13 @@ import type { LinhaRanking } from '../ranking-mais-ativo.ts';
 import { dossieDaEmpresa, ErroDossie } from '../dossie-servidor.ts';
 import type { Dossie } from '../dossie-executivo.ts';
 import { rankingDaCampanha, ErroRanking } from '../ranking-campanha.ts';
-import { candidatarVideo as candidatarVideoRegras, ErroCandidatura } from '../candidatura-servidor.ts';
+import { candidatarVideo, ErroCandidatura } from '../candidatura-servidor.ts';
 
-type Nucleo = Parameters<typeof rankingDaCampanha>[0];
+type Nucleo = Parameters<typeof rankingDaCampanha>[0] & Parameters<typeof candidatarVideo>[0];
 
 export type ServicosOrganizacao = { ranking(usuario: Usuario, consulta?: { campanha_id?: string }): { campanha_id: string; linhas: LinhaRanking[] };
   dossie(usuario: Usuario, consulta?: { empresa_id?: string; data_inicio?: string; data_fim?: string }): Dossie;
-  candidatarVideo(usuario: Usuario, entrada?: { campanha_id?: string; post_id?: string }): { participacao_id: string; semana: string } };
+  candidatarVideo(usuario: Usuario, entrada: { post_id: string; campanha_id: string }): { ok: true; participacao: Record<string, string | number | boolean | null | undefined> } };
 
 declare module '../../../nucleo/tipos.ts' {
   interface Servicos {
@@ -39,14 +39,14 @@ export function criarServidorOrganizacao(nucleo: Nucleo) {
       throw e;
     }
   }
-  /** Candidata o vídeo do próprio post a uma campanha (campanhasCandidatarVideo). */
-  function candidatarVideo(usuario: Usuario, entrada: { campanha_id?: string; post_id?: string } = {}) {
+  /** Candidata um vídeo da rede social a uma campanha (campanhasCandidatarVideo): cria a participação RECEBIDA. */
+  function candidatarVideoServico(usuario: Usuario, entrada: { post_id: string; campanha_id: string }) {
     try {
-      return candidatarVideoRegras(nucleo, usuario, entrada);
+      return { ok: true as const, participacao: candidatarVideo(nucleo, usuario, entrada) as unknown as Record<string, string | number | boolean | null | undefined> }; // tipo-unknown: registo genérico
     } catch (e) {
       if (e instanceof ErroCandidatura) throw new ErroHttp(e.status, e.message);
       throw e;
     }
   }
-  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo } };
+  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo: candidatarVideoServico } };
 }
