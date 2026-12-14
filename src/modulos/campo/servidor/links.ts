@@ -42,7 +42,8 @@ export function criarLinks({ store, registros }: Servicos) {
     }
     return { httpCode: diag.httpCode, motivo: diag.motivo, mensagem: diag.mensagem, acao: diag.motivo || !acaoReg ? null : { id: String(acaoReg.id), nome: String(acaoReg.nome ?? '') } };
   }
-  const soDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(-9); // o telefone pode vir com o indicativo (+244)
+  // tipo-unknown: o telefone vem do pedido público sem tipo garantido; o indicativo (+244) é ignorado (últimos 9 dígitos)
+  const soDigitos = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(-9);
 
   /** Ficha da pessoa na empresa do link: pelo telefone (como no Base44) e, sem telefone igual, pelo e-mail. */
   function fichaDe(empresaId: string, telefone: string, email: string): Registro | null {

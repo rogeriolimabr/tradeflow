@@ -50,6 +50,7 @@ import { ambiente } from './ajuda.js';
 
 type Insc = (p: { token: string; nome?: string; email?: string; telefone?: string }) => { httpCode: number; resultado: string | null; liberado: boolean };
 type Serv = { campo: { inscreverAcao: Insc; estadoInscricaoAcao: (p: { token: string; email?: string; telefone?: string }) => { httpCode: number; inscrito: boolean; liberado: boolean } } };
+// tipo-unknown: o serviço é lido do ambiente de teste sem tipos
 const serv = (t: object) => (t as unknown as Serv).campo;
 
 test('serviço: inscrição cria ficha e vínculo RESERVA; repetir não duplica; token de outro tipo = 401', () => {
