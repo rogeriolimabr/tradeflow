@@ -71,3 +71,10 @@ export function anuncioNaJanela(a: { ativo: boolean; exibeDe: string; exibeAte: 
   if (a.exibeAte && hoje > a.exibeAte) return false;
   return true;
 }
+
+/** Duração de uma sessão da TV em segundos inteiros (nunca negativa; datas inválidas dão 0). */
+export function duracaoSessaoTv(entrouEm: string, saiuEm: string): number {
+  const a = Date.parse(entrouEm); const b = Date.parse(saiuEm);
+  if (Number.isNaN(a) || Number.isNaN(b)) return 0;
+  return Math.max(0, Math.round((b - a) / 1000));
+}
