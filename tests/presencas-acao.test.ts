@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import { erroPontoDoCheckin } from '../src/modulos/campo/pontos-acao.ts';
-import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
+import { erroDecidirPresenca, erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
@@ -237,5 +237,47 @@ test('trava: check-in num ponto da ação — nome do servidor, ponto de outra a
     assert.equal(p.ponto, 'Kero Viana');
     assert.equal(p.acao_ponto_id, lig.id);
     assert.equal(p.colaborador_id, ana.id);
+  } finally { t.fechar(); }
+});
+
+test('regras puras: decidir a aprovação da presença', () => {
+  assert.equal(estadoCheckout({ forcar: false, comPendencias: false, exigeAprovacao: true }), 'PENDENTE_APROVACAO');
+  assert.equal(estadoCheckout({ forcar: false, comPendencias: true, exigeAprovacao: true }), 'SAIU_SEM_CONCLUIR');
+  const b = { veEquipa: true, estado: 'PENDENTE_APROVACAO', decisao: 'APROVADO' as const, motivo: '', checkinEm: '2026-12-14T08:00:00Z', checkoutEm: '2026-12-14T09:00:00Z' };
+  assert.equal(erroDecidirPresenca(b), null);
+  assert.equal(erroDecidirPresenca({ ...b, veEquipa: false })?.status, 403);
+  assert.equal(erroDecidirPresenca({ ...b, estado: 'APROVADO' })?.status, 409);
+  assert.equal(erroDecidirPresenca({ ...b, decisao: 'CONTESTADO' })?.status, 422);
+  assert.equal(erroDecidirPresenca({ ...b, decisao: 'CONTESTADO', motivo: 'Foto em falta' }), null);
+  assert.equal(erroDecidirPresenca({ ...b, checkoutEm: '2026-12-14T07:00:00Z' })?.status, 409);
+});
+
+test('trava: ação que exige aprovação deixa o check-out pendente; só a supervisão aprova ou contesta, uma só vez', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { exige_aprovacao_presenca: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    assert.equal(t.registros.obter(promotor, 'presencas_acao', String(p.id)).status, 'PENDENTE_APROVACAO');
+    assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'aprovar_presenca')).status >= 400);
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'contestar_presenca')).status >= 400);
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), { motivo_decisao: 'Sem foto' });
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'contestar_presenca');
+    const c = t.registros.obter(t.gestor1, 'presencas_acao', String(p.id));
+    assert.equal(c.status, 'CONTESTADO');
+    assert.equal(c.motivo_contestacao, 'Sem foto');
+    assert.ok(c.aprovado_por_nome);
+    assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'aprovar_presenca')).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: aprovar a presença pendente', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { exige_aprovacao_presenca: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'aprovar_presenca');
+    assert.equal(t.registros.obter(t.gestor1, 'presencas_acao', String(p.id)).status, 'APROVADO');
   } finally { t.fechar(); }
 });

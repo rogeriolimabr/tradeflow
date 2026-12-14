@@ -1,6 +1,6 @@
 // Regras puras da presença por ação (réplica de RegistroPresencaAcao / presencaAcao do Base44). Não lê nem grava nada.
 
-export type EstadoPresencaAcao = 'CHECKIN' | 'CONCLUIDO' | 'SAIU_SEM_CONCLUIR' | 'INCOMPLETO' | 'SAIDA_ANTECIPADA';
+export type EstadoPresencaAcao = 'CHECKIN' | 'CONCLUIDO' | 'SAIU_SEM_CONCLUIR' | 'INCOMPLETO' | 'SAIDA_ANTECIPADA' | 'PENDENTE_APROVACAO' | 'APROVADO' | 'CONTESTADO';
 
 /** Motivo de sair sem concluir: mínimo 5 letras (regra de sair_sem_concluir). */
 export function erroMotivoSaida(motivo: string | null | undefined): string | null {
@@ -22,9 +22,19 @@ export function erroForcarFecho(veEquipa: boolean, justificacao: string | null |
 }
 
 /** Estado do check-out: forçado → INCOMPLETO; «sair mesmo assim» → SAIU_SEM_CONCLUIR (conta para assiduidade); senão CONCLUIDO. */
-export function estadoCheckout(o: { forcar: boolean; comPendencias: boolean }): EstadoPresencaAcao {
+export function estadoCheckout(o: { forcar: boolean; comPendencias: boolean; exigeAprovacao?: boolean }): EstadoPresencaAcao {
   if (o.forcar) return 'INCOMPLETO';
-  return o.comPendencias ? 'SAIU_SEM_CONCLUIR' : 'CONCLUIDO';
+  if (o.comPendencias) return 'SAIU_SEM_CONCLUIR';
+  return o.exigeAprovacao ? 'PENDENTE_APROVACAO' : 'CONCLUIDO';
+}
+
+/** Decidir a aprovação (réplica de decidir_aprovacao): só a supervisão, uma só vez; contestar exige motivo; aprovar exige check-out válido. */
+export function erroDecidirPresenca(o: { veEquipa: boolean; estado: string | null | undefined; decisao: 'APROVADO' | 'CONTESTADO'; motivo: string | null | undefined; checkinEm: string | null | undefined; checkoutEm: string | null | undefined }): { status: number; erro: string } | null {
+  if (!o.veEquipa) return { status: 403, erro: 'Só a supervisão valida presenças.' };
+  if (o.estado !== 'PENDENTE_APROVACAO') return { status: 409, erro: 'Este registo já foi decidido.' };
+  if (o.decisao === 'CONTESTADO') return (o.motivo ?? '').trim() ? null : { status: 422, erro: 'Motivo obrigatório.' };
+  const h = erroHoraCheckout(o.checkinEm, o.checkoutEm ?? '');
+  return h ? { status: 409, erro: h } : null;
 }
 
 /** Reverter um check-out por engano: só a supervisão, com motivo (mínimo 5 letras), uma só vez, e só se houver check-out (réplica de reverter_checkout). */
