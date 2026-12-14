@@ -131,6 +131,10 @@ test('abandono: fecha a presença aberta, baixa os cupões como PERDA e conta as
   const promotor = { ...c.promotor1, colaborador_id: String(c.ana.id) };
   c.r.criar(c.gestor1, 'movimentos_cupao', { acao_id: c.acao.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: c.ana.id, loja_nome: 'Kero Kilamba', quantidade: 20, serie_inicial: '50001', serie_final: '50020' });
   const pres = c.r.criar(promotor, 'presencas_acao', { acao_id: c.acao.id });
+  c.r.criar(c.gestor1, 'mecanicas_voucher', { acao_id: c.acao.id });
+  const fatura = c.r.criar(promotor, 'faturas_troca', { acao_id: c.acao.id, numero_original: '100', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  const troca = c.r.criar(promotor, 'participantes_voucher', { acao_id: c.acao.id, troca_id: fatura.id, nome_completo: 'João Silva', telefone: '923 456 789', embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-abandono' });
+  const emRevisao = troca.estado_troca === 'EM_REVISAO' ? 1 : 0;
   // abandono sem substituição é recusado
   assert.ok(erroDe(() => c.aloc(c.bia, { abandono: true })).detalhes.erros.abandono);
   const criada = c.aloc(c.bia, { substitui_alocacao_id: velha.id, motivo_substituicao: 'Desistiu', abandono: true });
@@ -138,7 +142,8 @@ test('abandono: fecha a presença aberta, baixa os cupões como PERDA e conta as
   assert.equal(nova.abandono, true);
   assert.equal(nova.abandono_presencas_fechadas, 1);
   assert.equal(nova.abandono_cupoes_perdidos, 20);
-  assert.equal(nova.abandono_trocas_em_revisao, 0);
+  assert.equal(nova.abandono_trocas_em_revisao, emRevisao);
+  assert.equal(emRevisao, 1);
   const p = c.r.obter(c.gestor1, 'presencas_acao', String(pres.id));
   assert.equal(p.status, 'INCOMPLETO');
   assert.match(String(p.justificativa_fecho), /Abandono/);
@@ -147,4 +152,13 @@ test('abandono: fecha a presença aberta, baixa os cupões como PERDA e conta as
   assert.match(String(perda?.motivo), /não devolvidos/);
   // o resumo é só do servidor e a marca não se edita
   assert.equal(c.r.atualizar(c.gestor1, 'alocacoes_acao', String(nova.id), { abandono: false, abandono_cupoes_perdidos: 0 }).abandono_cupoes_perdidos, 20);
+});
+
+test('abandono: recusado na substituição de quem não é promotora', () => {
+  const c = cenario();
+  const chefe = c.r.criar(c.gestor1, 'colaboradores', { nome: 'Chefe', funcao: 'SUPERVISOR' });
+  const chefe2 = c.r.criar(c.gestor1, 'colaboradores', { nome: 'Chefe2', funcao: 'SUPERVISOR' });
+  const v = c.r.criar(c.gestor1, 'alocacoes_acao', { acao_id: c.acao.id, pessoa_tipo: 'SUPERVISOR', pessoa_id: chefe.id });
+  const e = erroDe(() => c.r.criar(c.gestor1, 'alocacoes_acao', { acao_id: c.acao.id, pessoa_tipo: 'SUPERVISOR', pessoa_id: chefe2.id, substitui_alocacao_id: v.id, motivo_substituicao: 'x', abandono: true }));
+  assert.ok(e.detalhes.erros.abandono);
 });
