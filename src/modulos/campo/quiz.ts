@@ -56,3 +56,42 @@ export function corrigirQuiz(perguntas: PerguntaCorrecao[], respostas: RespostaQ
   const score = Math.round((acertos / total) * 100);
   return { resultado: { acertos, total, score, aprovado: score >= NOTA_MINIMA_QUIZ_CAMPO, quizVersao: Math.max(...perguntas.map((p) => p.versao)) } };
 }
+
+// ---- Quiz de produtos Cowbell (réplica de PerguntaQuizCowbell/TentativaQuizCowbell; função treinamentoProdutosCowbell do Base44) ----
+export const NOTA_MINIMA_COWBELL = 80;
+export const PONTOS_MAX_COWBELL = 20;
+export const PERGUNTAS_POR_LOTE_COWBELL = 5;
+export const OPCOES_COWBELL = 4;
+
+/** Erros de uma pergunta Cowbell: enunciado ≤800, exatamente 4 opções não vazias (≤300), resposta 0 a 3. */
+export function errosPerguntaCowbell(o: { enunciado: string; opcoes: string[] | null; respostaCorreta: number }): Record<string, string> {
+  const erros: Record<string, string> = {};
+  if (!o.enunciado.trim()) erros.enunciado = 'Escreva a pergunta.';
+  else if (o.enunciado.trim().length > 800) erros.enunciado = 'A pergunta pode ter até 800 letras.';
+  if (!o.opcoes || o.opcoes.length !== OPCOES_COWBELL) erros.opcoes = `Indique exatamente ${OPCOES_COWBELL} opções.`;
+  else if (o.opcoes.some((x) => !x.trim() || x.trim().length > 300)) erros.opcoes = 'Cada opção tem de ter texto, até 300 letras.';
+  if (!Number.isInteger(o.respostaCorreta) || o.respostaCorreta < 0 || o.respostaCorreta >= OPCOES_COWBELL) erros.resposta_correta = 'A resposta correta tem de ser de 0 a 3.';
+  return erros;
+}
+
+/** Lê a lista de respostas [n, n, n, n, n] (inteiros 0 a 3, uma por pergunta, por ordem); outra forma ⇒ null. */
+// tipo-unknown: JSON vindo do cliente, validado dentro da função
+export function lerRespostasCowbell(bruto: unknown): number[] | null {
+  let v: unknown; // tipo-unknown: JSON do cliente, validado a seguir
+  try { v = JSON.parse(String(bruto)); } catch { return null; }
+  if (!Array.isArray(v) || v.length !== PERGUNTAS_POR_LOTE_COWBELL) return null;
+  return v.every((x) => Number.isInteger(x) && x >= 0 && x < OPCOES_COWBELL) ? (v as number[]) : null;
+}
+
+export type ResultadoCowbell = { acertos: number; total: number; score: number; aprovado: boolean; pontos: number };
+
+/** Corrige um lote (respostas pela ordem das perguntas). Pontos = 20 × nota/100 só na primeira aprovação da pessoa. */
+export function corrigirCowbell(respostasCorretas: number[], respostas: number[], jaAprovado: boolean): { resultado: ResultadoCowbell } | { erro: string } {
+  if (respostasCorretas.length !== PERGUNTAS_POR_LOTE_COWBELL) return { erro: `O lote tem de ter ${PERGUNTAS_POR_LOTE_COWBELL} perguntas ativas.` };
+  if (respostas.length !== respostasCorretas.length) return { erro: `O quiz precisa de ${PERGUNTAS_POR_LOTE_COWBELL} respostas.` };
+  const acertos = respostas.filter((r, i) => r === respostasCorretas[i]).length;
+  const total = respostasCorretas.length;
+  const score = Math.round((acertos * 100) / total);
+  const aprovado = score >= NOTA_MINIMA_COWBELL;
+  return { resultado: { acertos, total, score, aprovado, pontos: aprovado && !jaAprovado ? Math.round(PONTOS_MAX_COWBELL * (score / 100)) : 0 } };
+}

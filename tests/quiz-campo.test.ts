@@ -52,3 +52,39 @@ test('trava: perguntas só da gestão, tentativa corrigida e numerada pelo servi
     assert.equal(nova.versao_quiz, 2);
   } finally { t.fechar(); }
 });
+
+test('Cowbell: regras puras de pergunta, leitura e correção (80 %, pontos só na 1.ª aprovação)', async () => {
+  const q = await import('../src/modulos/campo/quiz.ts');
+  assert.deepEqual(q.errosPerguntaCowbell({ enunciado: 'P', opcoes: ['a', 'b', 'c', 'd'], respostaCorreta: 3 }), {});
+  assert.ok(q.errosPerguntaCowbell({ enunciado: 'P', opcoes: ['a', 'b', 'c'], respostaCorreta: 0 }).opcoes);
+  assert.ok(q.errosPerguntaCowbell({ enunciado: 'P', opcoes: ['a', 'b', 'c', 'd'], respostaCorreta: 4 }).resposta_correta);
+  assert.deepEqual(q.lerRespostasCowbell('[0,1,2,3,0]'), [0, 1, 2, 3, 0]);
+  assert.equal(q.lerRespostasCowbell('[0,1,2,3]'), null);
+  assert.equal(q.lerRespostasCowbell('[0,1,2,3,4]'), null);
+  const certas = [0, 1, 2, 3, 0];
+  assert.deepEqual(q.corrigirCowbell(certas, certas, false), { resultado: { acertos: 5, total: 5, score: 100, aprovado: true, pontos: 20 } });
+  assert.equal((q.corrigirCowbell(certas, [0, 1, 2, 3, 1], false) as { resultado: { score: number; aprovado: boolean; pontos: number } }).resultado.pontos, 16);
+  assert.equal((q.corrigirCowbell(certas, certas, true) as { resultado: { pontos: number } }).resultado.pontos, 0);
+  const mau = q.corrigirCowbell(certas, [0, 1, 2, 0, 1], false) as { resultado: { score: number; aprovado: boolean } };
+  assert.equal(mau.resultado.score, 60); assert.equal(mau.resultado.aprovado, false);
+});
+
+test('trava Cowbell: lote de 5 só da gestão, tentativa corrigida pelo servidor, pontos só na 1.ª aprovação, imutável', () => {
+  const t = ambiente();
+  try {
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana' });
+    const ps = [0, 1, 2, 3, 0].map((r, i) => t.registros.criar(t.gestor1, 'perguntas_quiz_cowbell', { lote_id: 'L1', ordem: i + 1, enunciado: `P${i + 1}`, opcoes_json: '["a","b","c","d"]', resposta_correta: r }));
+    assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'perguntas_quiz_cowbell', { lote_id: 'L2', ordem: 1, enunciado: 'X', opcoes_json: '["a","b","c","d"]', resposta_correta: 0 })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'perguntas_quiz_cowbell', { lote_id: 'L1', ordem: 1, enunciado: 'Dup', opcoes_json: '["a","b","c","d"]', resposta_correta: 0 })).detalhes?.erros?.ordem);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'perguntas_quiz_cowbell', { lote_id: 'L2', ordem: 1, enunciado: 'X', opcoes_json: '["a","b"]', resposta_correta: 0 })).detalhes?.erros?.opcoes);
+    assert.equal(ps.length, 5);
+    const a = t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: ana.id, respostas_json: '[0,1,2,3,1]', score: 1, pontos_ganhos: 99 });
+    assert.equal(a.score, 80); assert.equal(a.aprovado, 'SIM'); assert.equal(a.pontos_ganhos, 16); assert.equal(a.tentativa, 1); assert.equal(a.pessoa_nome, 'Ana');
+    const b = t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: ana.id, respostas_json: '[0,1,2,3,0]' });
+    assert.equal(b.pontos_ganhos, 0); assert.equal(b.tentativa, 2);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: ana.id, respostas_json: '[0,1]' })).detalhes?.erros?.respostas_json);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'Nada', colaborador_id: ana.id, respostas_json: '[0,1,2,3,0]' })).detalhes?.erros?.lote_id);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'tentativas_quiz_cowbell', a.id, { score: 0 })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'tentativas_quiz_cowbell', a.id)).status >= 400);
+  } finally { t.fechar(); }
+});

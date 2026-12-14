@@ -176,3 +176,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 14/12/2026 — Quiz de formação do campo (T48)
 - Entidades PerguntaQuizCampo/TentativaQuizCampo/PerguntaQuizCowbell/TentativaQuizCowbell do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras próprias (campo/quiz.ts), recursos no padrão do módulo campo.
+
+## 14/12/2026 — Quiz Cowbell (T48b)
+Sem biblioteca externa: réplica das regras de treinamentoProdutosCowbell (Base44) sobre o mesmo padrão do quiz de formação (T48a).
