@@ -77,3 +77,22 @@ test('trava: ao concluir, o passo tem de existir na ação, cumprir a resposta, 
     assert.equal(fim.pontos_ganhos, 6);
   } finally { t.fechar(); }
 });
+
+test('trava: pontos no razão — atividade e bónus do roteiro completo, uma só vez por pessoa', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const i1 = String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'A', pontos: 3 }).id);
+    const i2 = String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'B', pontos: 2 }).id);
+    const eventos = () => t.registros.listar(t.gestor1, 'eventos_performance_campo', {}).itens.map((e) => ({ tipo: String(e.tipo), pontos: Number(e.pontos) }));
+    const passo = (item: string, rid: string) => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: item, request_id: rid, concluido: true });
+    passo(i1, 'p1');
+    assert.deepEqual(eventos().map((e) => [e.tipo, e.pontos]), [['PASSO_ROTEIRO', 3]]);
+    const e2 = passo(i2, 'p2');
+    assert.deepEqual(eventos().map((e) => e.tipo).sort(), ['OPERACAO_ROTEIRO_COMPLETO', 'PASSO_ROTEIRO', 'PASSO_ROTEIRO']);
+    assert.equal(eventos().find((e) => e.tipo === 'OPERACAO_ROTEIRO_COMPLETO')?.pontos, 10);
+    t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e2.id), { resposta: 'x', motivo_correcao: 'Correção' });
+    assert.equal(eventos().length, 3);
+  } finally { t.fechar(); }
+});
