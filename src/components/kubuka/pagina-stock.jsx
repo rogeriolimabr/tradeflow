@@ -22,7 +22,7 @@ export function PaginaStock() {
 
   return (
     <div>
-      <CabecalhoPagina titulo="Stock" descricao="Saldo calculado do livro de movimentos. Corrija sempre com um movimento de ajuste." />
+      <CabecalhoPagina titulo="Stock" descricao="Saldo físico, reservado pelos pedidos aprovados e disponível, calculados do livro de movimentos. Corrija sempre com um movimento de ajuste." />
       <div className="relative mb-4">
         <Search className="text-muted-foreground absolute top-2.5 left-3 size-4" aria-hidden="true" />
         <Input className="pl-9" placeholder="Procurar produto ou local…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Procurar" />
@@ -37,6 +37,8 @@ export function PaginaStock() {
             { chave: 'produto', rotulo: 'Produto', principal: true, render: (l) => l.produto },
             { chave: 'local', rotulo: 'Local', render: (l) => l.local },
             { chave: 'saldo', rotulo: 'Saldo', render: (l) => (l.saldo === null ? <Badge variant="amarelo">Por contar</Badge> : <span className={`tabular-nums ${l.saldo <= 0 ? 'text-destructive' : ''}`}>{formatarNumero(l.saldo, l.saldo % 1 ? 2 : 0)}</span>) },
+            { chave: 'reservado', rotulo: 'Reservado', render: (l) => <span className="tabular-nums">{formatarNumero(l.reservado)}</span> },
+            { chave: 'disponivel', rotulo: 'Disponível', render: (l) => (l.disponivel === null ? <Badge variant="amarelo">Por contar</Badge> : <span className={`tabular-nums ${l.disponivel <= 0 ? 'text-destructive' : ''}`}>{formatarNumero(l.disponivel)}</span>) },
             { chave: 'ultimo', rotulo: 'Último movimento', render: (l) => formatarDataHora(l.ultimo_movimento_em) },
             { chave: 'empresa', rotulo: 'Empresa', render: (l) => l.empresa },
           ]}

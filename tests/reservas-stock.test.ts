@@ -89,6 +89,18 @@ test('aprovar escreve a reserva no livro; o seguinte só aprova com o disponíve
   } finally { t.fechar(); }
 });
 
+test('a consulta de saldos devolve físico, reservado e disponível (a página de stock mostra-os)', () => {
+  const t = cenarioPedido(10);
+  try {
+    t.acao(t.enviado(4).id, 'aprovar');
+    // tipo-unknown: o serviço kubuka é JS sem tipos; só se lê o resultado da consulta
+    const servico = (t as unknown as { kubuka: { saldos: (u: typeof t.gestor1) => { produto_id: string; saldo: number; reservado: number; disponivel: number }[] } }).kubuka;
+    const l = servico.saldos(t.gestor1).find((x) => x.produto_id === t.produto.id);
+    assert.ok(l);
+    assert.equal(l.saldo, 10); assert.equal(l.reservado, 4); assert.equal(l.disponivel, 6);
+  } finally { t.fechar(); }
+});
+
 test('cancelar e rejeitar libertam a reserva; confirmar troca a reserva pela baixa da entrega', () => {
   const t = cenarioPedido(10);
   try {

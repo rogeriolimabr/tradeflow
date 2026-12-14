@@ -153,21 +153,12 @@ export function criarServidorKubuka(nucleo) {
     }
   }
 
-  /** Posição por produto e local (físico, reservado, disponível; físico e disponível NULL = nunca contado). */
-  function posicoes(usuario, { local_id: localId } = {}) {
-    registros.exigir(usuario, 'ler', 'kubuka_movimentos_stock');
-    const empresa = usuario.empresa_id;
-    // sql-seguro: o trecho interpolado é texto fixo; o valor da empresa vai em '?'
-    const linhas = store.db.prepare(`SELECT empresa_id, produto_id, local_id, fisico, reservado, disponivel FROM kubuka_posicoes ${empresa ? 'WHERE empresa_id = ?' : ''}`).all(...(empresa ? [empresa] : []));
-    return linhas.filter((l) => !localId || l.local_id === localId).map((l) => ({ ...l, produto: store.obter('produtos', l.produto_id)?.nome ?? l.produto_id }));
-  }
-
-  /** Saldos por produto e local (NULL = nunca contado). */
+  /** Saldos por produto e local (NULL = nunca contado), com o reservado pelos pedidos aprovados e o disponível (físico − reservado). */
   function saldos(usuario, { local_id: localId } = {}) {
     registros.exigir(usuario, 'ler', 'kubuka_movimentos_stock');
     const empresa = usuario.empresa_id;
     // sql-seguro: o trecho interpolado é texto fixo; o valor da empresa vai em '?'
-    const linhas = store.db.prepare(`SELECT empresa_id, produto_id, local_id, saldo, ultimo_movimento_em FROM kubuka_saldos ${empresa ? 'WHERE empresa_id = ?' : ''}`).all(...(empresa ? [empresa] : []));
+    const linhas = store.db.prepare(`SELECT s.empresa_id, s.produto_id, s.local_id, s.saldo, s.ultimo_movimento_em, p.reservado, p.disponivel FROM kubuka_saldos s JOIN kubuka_posicoes p ON p.empresa_id = s.empresa_id AND p.produto_id = s.produto_id AND p.local_id = s.local_id ${empresa ? 'WHERE s.empresa_id = ?' : ''}`).all(...(empresa ? [empresa] : []));
     return linhas.filter((l) => !localId || l.local_id === localId).map((l) => ({
       ...l,
       produto: store.obter('produtos', l.produto_id)?.nome ?? l.produto_id,
@@ -179,7 +170,7 @@ export function criarServidorKubuka(nucleo) {
   return {
     nome: 'kubuka',
     servicos: {
-      localPrincipal, planearEntrega, pendentePorItem, sair, entregar, saldos, posicoes, reservarPedido, libertarReservaPedido,
+      localPrincipal, planearEntrega, pendentePorItem, sair, entregar, saldos, reservarPedido, libertarReservaPedido,
       recusar: (u, id) => encerrarSemEntregar(u, id, ['EM_ROTA'], 'RECUSADA'),
       cancelar: (u, id) => encerrarSemEntregar(u, id, ['PLANEADA'], 'CANCELADA'),
     },
