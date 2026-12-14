@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { defDoSelo, estadoInicialSelo, erroDecidirSelo, semanaIso, mesDoDia, baldeDoEvento, limitarPontosEvento, rankingDePontos } from '../src/modulos/campo/selos.ts';
+import { defDoSelo, estadoInicialSelo, erroDecidirSelo, semanaIso, mesDoDia, baldeDoEvento, limitarPontosEvento, rankingDePontos, diaDoEvento, rankingDoPeriodo, perfilDePerformance } from '../src/modulos/campo/selos.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -76,4 +76,24 @@ test('trava: evento de performance com pontos cortados, pessoa do servidor, chav
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'eventos_performance_campo', String(e.id), { tipo: 'OUTRO' })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'eventos_performance_campo', String(e.id))).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('regras puras: dia de Luanda, ranking por dia/semana/mês e perfil de performance', () => {
+  assert.equal(diaDoEvento('2026-12-14T23:30:00.000Z'), '2026-12-15');
+  assert.equal(diaDoEvento('lixo'), '');
+  const ev = [
+    { colaborador_id: 'a', pessoa_nome: 'Ana', tipo: 'CHECKIN', pontos: 5, data_hora: '2026-12-14T08:00:00.000Z' },
+    { colaborador_id: 'a', pessoa_nome: 'Ana', tipo: 'MERITO_DIA', pontos: 10, data_hora: '2026-12-10T08:00:00.000Z' },
+    { colaborador_id: 'b', pessoa_nome: 'Bia', tipo: 'QUIZ', pontos: 20, data_hora: '2026-11-30T08:00:00.000Z' },
+    { colaborador_id: 'b', pessoa_nome: 'Bia', tipo: 'CHECKIN', pontos: 1, data_hora: 'sem data' },
+  ];
+  assert.deepEqual(rankingDoPeriodo(ev, 'dia', '2026-12-14').map((r) => [r.colaborador_id, r.total]), [['a', 5]]);
+  assert.deepEqual(rankingDoPeriodo(ev, 'semana', '2026-12-14').map((r) => [r.colaborador_id, r.total]), [['a', 5]]);
+  assert.deepEqual(rankingDoPeriodo(ev, 'mes', '2026-12-14').map((r) => [r.colaborador_id, r.total]), [['a', 15]]);
+  assert.deepEqual(rankingDoPeriodo(ev, 'mes', '2026-11-05').map((r) => [r.colaborador_id, r.total]), [['b', 20]]);
+  const p = perfilDePerformance(ev, 'a');
+  assert.deepEqual([p.total, p.operacao, p.merito, p.eventos, p.posicao, p.ultima_atividade], [15, 5, 10, 2, 2, '2026-12-14T08:00:00.000Z']);
+  const b = perfilDePerformance(ev, 'b');
+  assert.deepEqual([b.total, b.treinamento, b.eventos, b.posicao], [21, 20, 2, 1]);
+  assert.deepEqual(perfilDePerformance(ev, 'zz'), { colaborador_id: 'zz', nome: '', operacao: 0, treinamento: 0, merito: 0, total: 0, eventos: 0, ultima_atividade: null, posicao: null });
 });

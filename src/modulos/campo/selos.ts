@@ -73,3 +73,33 @@ export function rankingDePontos(eventos: ReadonlyArray<{ colaborador_id?: unknow
   }
   return [...mapa.values()].sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
 }
+
+// tipo-unknown: linha vinda do armazenamento, lida com conversão a cada campo
+type LinhaEvento = { colaborador_id?: unknown; pessoa_nome?: unknown; tipo?: unknown; pontos?: unknown; data_hora?: unknown };
+
+/** Dia AAAA-MM-DD (hora de Luanda, UTC+1) de uma data e hora ISO; '' se não for uma data válida. */
+// tipo-unknown: data vinda do armazenamento, validada ao converter
+export function diaDoEvento(dataHora: unknown): string {
+  const t = new Date(String(dataHora ?? '')).getTime();
+  return Number.isNaN(t) ? '' : new Date(t + 3600_000).toISOString().slice(0, 10);
+}
+
+/** Ranking de um período: 'dia' (o próprio dia), 'semana' (semana ISO do dia) ou 'mes' (mês do dia). Eventos sem data válida ficam de fora. */
+// tipo-unknown: linhas vindas do armazenamento, lidas com conversão a cada campo
+export function rankingDoPeriodo(eventos: ReadonlyArray<LinhaEvento>, periodo: 'dia' | 'semana' | 'mes', dia: string) {
+  const mesmo = (d: string): boolean => (periodo === 'dia' ? d === dia : periodo === 'semana' ? semanaIso(d) === semanaIso(dia) : mesDoDia(d) === mesDoDia(dia));
+  return rankingDePontos(eventos.filter((e) => { const d = diaDoEvento(e.data_hora); return d !== '' && mesmo(d); }));
+}
+
+export type PerfilPerformance = TotaisPontos & { colaborador_id: string; nome: string; eventos: number; ultima_atividade: string | null; posicao: number | null };
+
+/** Perfil de performance de uma pessoa (réplica de PerfilPerformanceCampo): totais por balde, nº de eventos, última atividade e posição no ranking geral. */
+// tipo-unknown: linhas vindas do armazenamento, lidas com conversão a cada campo
+export function perfilDePerformance(eventos: ReadonlyArray<LinhaEvento>, colaboradorId: string): PerfilPerformance {
+  const ranking = rankingDePontos(eventos);
+  const indice = ranking.findIndex((r) => r.colaborador_id === colaboradorId);
+  const meus = eventos.filter((e) => String(e.colaborador_id ?? '') === colaboradorId);
+  const datas = meus.map((e) => String(e.data_hora ?? '')).filter((d) => !Number.isNaN(new Date(d).getTime())).sort();
+  const base = indice >= 0 ? ranking[indice]! : { colaborador_id: colaboradorId, nome: '', operacao: 0, treinamento: 0, merito: 0, total: 0 };
+  return { ...base, eventos: meus.length, ultima_atividade: datas.length ? datas[datas.length - 1]! : null, posicao: indice >= 0 ? indice + 1 : null };
+}
