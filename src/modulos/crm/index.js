@@ -8,6 +8,7 @@ import { contasContratantes } from './recursos/contas-contratantes.ts';
 import { crmAprovacoesProspeccao } from './recursos/aprovacoes-prospeccao.ts';
 import { crmTarefasProspeccao, crmClassificacoesVisita } from './recursos/tarefas-prospeccao.ts';
 import { crmRotas } from './recursos/rotas.ts';
+import { crmLevantamentosCliente } from './recursos/levantamentos-cliente.ts';
 import { crmInfluencers, crmCampanhas, crmPublicacoes } from './recursos/marketing.ts';
 
 const HISTORICO = ['ler', 'criar'];
@@ -19,11 +20,11 @@ export const crm = definirModulo({
   icone: 'grupo',
   descricao: 'Clientes, carteira, prospeção e oportunidades.',
   cor: 'azul',
-  recursos: [crmClientes, crmOportunidades, crmCondicoes, crmInteracoes, contasContratantes, crmInfluencers, crmCampanhas, crmPublicacoes, crmAprovacoesProspeccao, crmTarefasProspeccao, crmClassificacoesVisita, crmRotas],
+  recursos: [crmClientes, crmOportunidades, crmCondicoes, crmInteracoes, contasContratantes, crmInfluencers, crmCampanhas, crmPublicacoes, crmAprovacoesProspeccao, crmTarefasProspeccao, crmClassificacoesVisita, crmRotas, crmLevantamentosCliente],
   permissoes: {
-    gestor: { contas_contratantes: SO_LEITURA, crm_clientes: ACOES_CRUD, crm_oportunidades: ACOES_CRUD, crm_condicoes_pagamento: ACOES_CRUD, crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['ler', 'criar', 'editar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar', 'ver_todos'], crm_classificacoes_visita: ['ler', 'criar', 'editar'], crm_rotas: ['ler', 'criar', 'editar', 'ver_todos'] },
-    supervisor: { crm_clientes: ['ler', 'criar', 'editar'], crm_oportunidades: ACOES_CRUD, crm_condicoes_pagamento: SO_LEITURA, crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['ler', 'criar', 'editar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar', 'ver_todos'], crm_classificacoes_visita: ['ler', 'criar', 'editar'], crm_rotas: ['ler', 'criar', 'editar', 'ver_todos'] },
-    promotor: { crm_clientes: ['ler', 'criar'], crm_oportunidades: ['ler', 'criar', 'editar'], crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['criar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar'], crm_classificacoes_visita: ['ler', 'criar', 'editar'], crm_rotas: ['ler', 'criar', 'editar'] },
+    gestor: { contas_contratantes: SO_LEITURA, crm_clientes: ACOES_CRUD, crm_oportunidades: ACOES_CRUD, crm_condicoes_pagamento: ACOES_CRUD, crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['ler', 'criar', 'editar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar', 'ver_todos'], crm_classificacoes_visita: ['ler', 'criar', 'editar'], crm_rotas: ['ler', 'criar', 'editar', 'ver_todos'], crm_levantamentos_cliente: ['ler', 'criar', 'ver_todos'] },
+    supervisor: { crm_clientes: ['ler', 'criar', 'editar'], crm_oportunidades: ACOES_CRUD, crm_condicoes_pagamento: SO_LEITURA, crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['ler', 'criar', 'editar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar', 'ver_todos'], crm_classificacoes_visita: ['ler', 'criar', 'editar'], crm_rotas: ['ler', 'criar', 'editar', 'ver_todos'], crm_levantamentos_cliente: ['ler', 'criar', 'ver_todos'] },
+    promotor: { crm_clientes: ['ler', 'criar'], crm_oportunidades: ['ler', 'criar', 'editar'], crm_interacoes: HISTORICO, crm_aprovacoes_prospeccao: ['criar'], crm_tarefas_prospeccao: ['ler', 'criar', 'editar'], crm_classificacoes_visita: ['ler', 'criar', 'editar'], crm_rotas: ['ler', 'criar', 'editar'], crm_levantamentos_cliente: ['ler', 'criar'] },
     cliente: { crm_clientes: SO_LEITURA, crm_oportunidades: SO_LEITURA, crm_interacoes: SO_LEITURA },
   },
 });
