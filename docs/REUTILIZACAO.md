@@ -158,3 +158,6 @@ uma entrada para cada módulo em `src/modulos/` e para cada ferramenta nova em `
 
 ## 08/12/2026 — Tarefas de prospeção (T62c)
 - Regras de TarefasProspeccao/classificarVisitaOlive do Base44 (só leitura); nada externo a reutilizar (a chamada à IA fica para o ecrã). **Decisão:** regras puras próprias, zod já existente.
+
+## 13/12/2026 — Módulo de IA do núcleo (TIAa)
+- **@anthropic-ai/sdk** (MIT): SDK oficial. **Não usado**: o núcleo só precisa de uma chamada HTTP à API de mensagens, com adaptador trocável por fornecedor, tempo limite e repetição próprios; evita dependência nova. **Decisão:** adaptador `fetch` em src/nucleo/servidor/ia.ts, zod já existente.
