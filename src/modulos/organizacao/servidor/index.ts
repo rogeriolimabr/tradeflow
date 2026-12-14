@@ -5,11 +5,13 @@ import type { LinhaRanking } from '../ranking-mais-ativo.ts';
 import { dossieDaEmpresa, ErroDossie } from '../dossie-servidor.ts';
 import type { Dossie } from '../dossie-executivo.ts';
 import { rankingDaCampanha, ErroRanking } from '../ranking-campanha.ts';
+import { candidatarVideo as candidatarVideoRegras, ErroCandidatura } from '../candidatura-servidor.ts';
 
 type Nucleo = Parameters<typeof rankingDaCampanha>[0];
 
 export type ServicosOrganizacao = { ranking(usuario: Usuario, consulta?: { campanha_id?: string }): { campanha_id: string; linhas: LinhaRanking[] };
-  dossie(usuario: Usuario, consulta?: { empresa_id?: string; data_inicio?: string; data_fim?: string }): Dossie };
+  dossie(usuario: Usuario, consulta?: { empresa_id?: string; data_inicio?: string; data_fim?: string }): Dossie;
+  candidatarVideo(usuario: Usuario, entrada?: { campanha_id?: string; post_id?: string }): { participacao_id: string; semana: string } };
 
 declare module '../../../nucleo/tipos.ts' {
   interface Servicos {
@@ -37,5 +39,14 @@ export function criarServidorOrganizacao(nucleo: Nucleo) {
       throw e;
     }
   }
-  return { nome: 'organizacao', servicos: { ranking, dossie } };
+  /** Candidata o vídeo do próprio post a uma campanha (campanhasCandidatarVideo). */
+  function candidatarVideo(usuario: Usuario, entrada: { campanha_id?: string; post_id?: string } = {}) {
+    try {
+      return candidatarVideoRegras(nucleo, usuario, entrada);
+    } catch (e) {
+      if (e instanceof ErroCandidatura) throw new ErroHttp(e.status, e.message);
+      throw e;
+    }
+  }
+  return { nome: 'organizacao', servicos: { ranking, dossie, candidatarVideo } };
 }
