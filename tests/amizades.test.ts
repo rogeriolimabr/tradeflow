@@ -54,3 +54,22 @@ test('trava: recusar só o destinatário, cancelar só o solicitante; estado nã
     assert.equal(erroDe(() => pedir(t, t.promotor1, ana.id)).status, 409);
   } finally { t.fechar(); }
 });
+
+test('trava: pessoa inativa não recebe pedido', () => {
+  const t = ambiente();
+  try {
+    const ana = nova(t, 'Ana', t.emp1.id);
+    t.registros.atualizar(t.admin, 'usuarios', ana.id, { ativo: false });
+    assert.ok(erroDe(() => pedir(t, t.promotor1, ana.id)).detalhes?.erros.destinatario_id);
+  } finally { t.fechar(); }
+});
+
+test('trava: a gestão da empresa vê as amizades (ver_todos); terceiro promotor não', () => {
+  const t = ambiente();
+  try {
+    const ana = nova(t, 'Ana', t.emp1.id); const bia = nova(t, 'Bia', t.emp1.id);
+    const a = pedir(t, t.promotor1, ana.id);
+    assert.equal(String(t.registros.obter(t.gestor1, 'amizades_rede_social', String(a.id)).id), String(a.id));
+    assert.equal(erroDe(() => t.registros.obter(bia, 'amizades_rede_social', String(a.id))).status, 404);
+  } finally { t.fechar(); }
+});
