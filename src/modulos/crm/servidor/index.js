@@ -156,12 +156,16 @@ export function criarServidorCrm({ store, registros }) {
     if (!empresaId) throw new ErroHttp(422, 'Indique a empresa.');
     if (!entrada.nome && !entrada.telefone) throw new ErroHttp(422, 'Indique o nome ou o telefone do salão.');
     const { empresa_id: _e, ...salao } = entrada;
-    const daEmpresa = store.todos('crm_clientes').filter((c) => c.empresa_id === empresaId);
+    // Segurança (#244): importar cria ou completa clientes; exige as duas permissões e só vê duplicados do escopo do utilizador.
+    registros.exigir(usuario, 'criar', 'crm_clientes');
+    registros.exigir(usuario, 'editar', 'crm_clientes');
+    const visivel = (c) => { try { registros.obterNoEscopo(usuario, 'crm_clientes', c.id); return true; } catch { return false; } };
+    const daEmpresa = store.todos('crm_clientes').filter((c) => c.empresa_id === empresaId && visivel(c));
     const decisao = decidirImportacao(daEmpresa, salao);
     if (decisao.acao === 'atualizar') {
       if (decisao.existente.arquivado) throw new ErroHttp(409, `O cliente "${decisao.existente.nome}" está arquivado: restaure-o no CRM.`);
       const { potencial_comercial: _p, ...patch } = decisao.patch;
-      if (Object.keys(patch).length === 0) return { acao: 'igual', cliente: decisao.existente };
+      if (Object.keys(patch).length === 0) return { acao: 'igual', cliente: registros.publico('crm_clientes', decisao.existente) };
       return { acao: 'atualizado', cliente: registros.atualizar(usuario, 'crm_clientes', decisao.existente.id, { ...patch, versao: decisao.existente.versao }) };
     }
     if (!salao.nome) throw new ErroHttp(422, 'Indique o nome do salão.');

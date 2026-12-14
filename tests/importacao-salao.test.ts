@@ -81,3 +81,17 @@ test('importar: sem nome nem telefone é 422; sem empresa (admin) é 422; duplic
     assert.ok([401, 403].includes((erroDe(() => imp({ id: 'u-c', nome: 'Consulta', papel: 'consulta', ativo: true, empresa_id: t.emp1.id }, { nome: 'Salao Z', telefone: '955555555' })) as { status: number }).status));
   } finally { t.fechar(); }
 });
+
+test('importar (#244): consulta não recebe cliente existente (igual nem arquivado) e o resultado passa por publico', () => {
+  const t = ambiente();
+  try {
+    const imp = importar(t);
+    const consulta = { id: 'u-c', nome: 'Consulta', papel: 'consulta', ativo: true, empresa_id: t.emp1.id };
+    const c = imp(t.admin, { empresa_id: t.emp1.id, nome: 'Salao Real', telefone: '966666666' }).cliente;
+    assert.ok([401, 403].includes((erroDe(() => imp(consulta, { telefone: '966666666' })) as { status: number }).status));
+    t.registros.arquivar(t.admin, 'crm_clientes', String(c.id));
+    assert.ok([401, 403].includes((erroDe(() => imp(consulta, { nome: 'Salao Real', telefone: '966666666' })) as { status: number }).status));
+    assert.equal(imp(t.admin, { empresa_id: t.emp1.id, nome: 'Outro', telefone: '977777777' }).acao, 'criado');
+    assert.equal(imp(t.admin, { empresa_id: t.emp1.id, nome: 'Outro', telefone: '977777777' }).acao, 'igual');
+  } finally { t.fechar(); }
+});
