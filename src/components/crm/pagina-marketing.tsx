@@ -1,7 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useSessao } from '@/components/app/sessao';
+import { pode } from '@/nucleo/permissoes';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
@@ -9,16 +14,18 @@ import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { formatarKz } from '@/nucleo/texto';
-import { resumirCampanhas, totaisAtivas, type CampanhaEcra, type InfluencerEcra, type PublicacaoEcra } from '@/modulos/crm/marketing-ecra';
+import { publicacoesPorAprovar, resumirCampanhas, totaisAtivas, type CampanhaEcra, type InfluencerEcra, type PublicacaoEcra } from '@/modulos/crm/marketing-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type Lista<T> = { itens: T[] };
 
 /**
  * Marketing (réplica de Marketing.jsx): campanhas com orçamento, influenciadores e publicações por aprovar.
- * Só mostra; criar, editar e aprovar continuam nos recursos (só a administração) e o servidor decide tudo.
+ * Mostra e aprova publicações (ação `aprovar` do recurso, só quem pode editar); o servidor decide tudo.
  */
 export function PaginaMarketing() {
+  const { usuario } = useSessao();
+  const [aAprovar, setAAprovar] = useState<string | null>(null);
   const camps = useCarregar(() => recursos.listar('crm_campanhas', { limite: 100 }), []) as Carga<Lista<CampanhaEcra>>;
   const infs = useCarregar(() => recursos.listar('crm_influencers', { limite: 200 }), []) as Carga<Lista<InfluencerEcra>>;
   const pubs = useCarregar(() => recursos.listar('crm_publicacoes', { limite: 200 }), []) as Carga<Lista<PublicacaoEcra>>;
@@ -26,6 +33,20 @@ export function PaginaMarketing() {
   const pronto = camps.dados && infs.dados && pubs.dados;
   const resumos = pronto ? resumirCampanhas(camps.dados!.itens, infs.dados!.itens, pubs.dados!.itens) : [];
   const t = totaisAtivas(resumos);
+  const porAprovar = pronto ? publicacoesPorAprovar(camps.dados!.itens, pubs.dados!.itens) : [];
+  const podeAprovar = pode(usuario, 'editar', 'crm_publicacoes');
+  const aprovar = async (id: string) => {
+    setAAprovar(id);
+    try {
+      await recursos.acao('crm_publicacoes', id, 'aprovar');
+      toast.success('Publicação aprovada.');
+      pubs.recarregar();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Não foi possível aprovar.');
+    } finally {
+      setAAprovar(null);
+    }
+  };
   const recarregar = () => { camps.recarregar(); infs.recarregar(); pubs.recarregar(); };
 
   return (
@@ -56,6 +77,19 @@ export function PaginaMarketing() {
               </li>
             ))}
           </ul>
+          {porAprovar.length > 0 && (
+            <section className="mt-4" aria-label="Publicações por aprovar">
+              <h2 className="mb-2 text-sm font-medium">Por aprovar</h2>
+              <ul className="grid gap-2">
+                {porAprovar.map((p) => (
+                  <li key={p.id} className="bg-card flex items-center justify-between gap-3 rounded-xl border p-3 text-sm">
+                    <span className="min-w-0 truncate">{p.campanha} · {p.canal}</span>
+                    {podeAprovar && <Button size="sm" variant="default" className="" disabled={aAprovar === p.id} onClick={() => aprovar(p.id)}>Aprovar</Button>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>

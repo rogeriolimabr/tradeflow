@@ -1,7 +1,7 @@
 // T59 — regras puras do ecrã de Marketing.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resumirCampanhas, totaisAtivas, type CampanhaEcra } from '../src/modulos/crm/marketing-ecra.ts';
+import { publicacoesPorAprovar, resumirCampanhas, totaisAtivas, type CampanhaEcra } from '../src/modulos/crm/marketing-ecra.ts';
 
 const infs = [{ id: 'i1', nome: 'Ana', fee_acordado: 50000 }, { id: 'i2', nome: 'Rui', fee_acordado: 30000 }, { id: 'i3', nome: 'Velho', fee_acordado: 9, arquivado: true }];
 const camps: CampanhaEcra[] = [
@@ -34,4 +34,9 @@ test('sem previsto a % é 0 e nunca passa de 100', () => {
 test('totais só das campanhas ativas', () => {
   const t = totaisAtivas(resumirCampanhas(camps, infs, pubs));
   assert.deepEqual(t, { campanhas: 1, previsto: 200000, executado: 50000, porAprovar: 1 });
+});
+
+test('por aprovar: só não aprovadas, não canceladas, não arquivadas e de campanha viva', () => {
+  const lista = publicacoesPorAprovar(camps, [...pubs, { id: 'p5', campanha_id: 'c3', status: 'PLANEADA', aprovada: false, canal: 'X' }, { id: 'p6', campanha_id: 'c1', status: 'PLANEADA', aprovada: false, canal: ' Instagram ' }]);
+  assert.deepEqual(lista, [{ id: 'p2', campanha: 'Natal', canal: 'Sem canal' }, { id: 'p6', campanha: 'Natal', canal: 'Instagram' }]);
 });
