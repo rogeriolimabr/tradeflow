@@ -50,6 +50,7 @@ export function criarServidorQuero(nucleo) {
         if (excedeLimiteCredito(condicao.limite_credito, exposto, totalPedido(itens))) throw new ErroHttp(409, `Limite de crédito excedido (limite ${condicao.limite_credito} Kz, em aberto ${exposto} Kz).`);
       }
       const rid = requestId ?? pedido.request_id;
+      if (pedido.status === 'APROVADO') nucleo.kubuka.libertarReservaPedido(usuario, pedido); // a baixa da entrega substitui a reserva
       const confirmado = registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, requestId: rid, definir: { status: 'CONFIRMADO', confirmado_em: new Date().toISOString() } });
       const entrega = nucleo.kubuka.planearEntrega(usuario, confirmado, { requestId: rid });
       nucleo.crm.registrarInteracao(usuario, {
@@ -76,15 +77,12 @@ export function criarServidorQuero(nucleo) {
     }
   }
 
-  /** Aprovar reserva stock: o pedido tem de caber no saldo do armazém principal, descontado o que outros aprovados já reservaram. */
+  /** Aprovar reserva stock: o pedido tem de caber no disponível (físico − reservado no livro) do armazém principal. Saldo desconhecido não bloqueia. */
   function verificarStockDisponivel(pedido) {
     const local = nucleo.kubuka.localPrincipal(pedido.empresa_id);
-    const somar = (itens) => itens.reduce((m, i) => m.set(i.produto_id, (m.get(i.produto_id) ?? 0) + Number(i.quantidade)), new Map());
-    const necessario = somar(itensDo(pedido.id));
-    const saldos = new Map(store.db.prepare('SELECT produto_id, saldo FROM kubuka_saldos WHERE empresa_id = ? AND local_id = ?').all(pedido.empresa_id, local.id).map((l) => [l.produto_id, l.saldo]));
-    const outros = store.todos('quero_pedidos').filter((p) => p.id !== pedido.id && p.empresa_id === pedido.empresa_id && p.status === 'APROVADO' && !p.arquivado);
-    const reservado = somar(outros.flatMap((p) => itensDo(p.id)));
-    const faltas = faltasDeStock(necessario, saldos, reservado);
+    const necessario = itensDo(pedido.id).reduce((m, i) => m.set(i.produto_id, (m.get(i.produto_id) ?? 0) + Number(i.quantidade)), new Map());
+    const disponiveis = new Map(store.db.prepare('SELECT produto_id, disponivel FROM kubuka_posicoes WHERE empresa_id = ? AND local_id = ?').all(pedido.empresa_id, local.id).map((l) => [l.produto_id, l.disponivel]));
+    const faltas = faltasDeStock(necessario, disponiveis, new Map());
     if (faltas.length) {
       const nome = (id) => store.obter('produtos', id)?.nome ?? id;
       throw new ErroHttp(409, `Stock disponível insuficiente: ${faltas.map((f) => `${nome(f.produto_id)} (precisa ${f.necessario}, disponível ${f.disponivel})`).join('; ')}.`);
@@ -119,6 +117,7 @@ export function criarServidorQuero(nucleo) {
       if (pedido.status !== 'ENVIADO') throw new ErroHttp(409, 'Pedido não está em estado ENVIADO.');
       verificarPedido(pedido);
       verificarStockDisponivel(pedido);
+      nucleo.kubuka.reservarPedido(usuario, pedido);
       const agora = new Date().toISOString();
       const condicao = pedido.modalidade_pagamento === 'CREDITO' ? store.todos('crm_condicoes_pagamento').find((c) => c.cliente_id === pedido.cliente_id && c.ativo && !c.arquivado) : null;
       const prazo = condicao ? Number(condicao.prazo_dias) : 0;
@@ -137,6 +136,7 @@ export function criarServidorQuero(nucleo) {
       if (!['ENVIADO', 'APROVADO'].includes(pedido.status)) throw new ErroHttp(409, 'Pedido não pode ser rejeitado.');
       if (vazio(pedido.motivo_cancelamento)) throw new ErroHttp(422, 'Escreva o motivo da rejeição (no motivo) e grave antes.');
       if (store.todos('kubuka_entregas').some((e) => e.pedido_id === pedido.id && !['CANCELADA', 'RECUSADA'].includes(e.status))) throw new ErroHttp(409, 'Pedido tem entrega activa; cancele a entrega primeiro.');
+      nucleo.kubuka.libertarReservaPedido(usuario, pedido);
       return registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'REJEITADO', cancelado_em: new Date().toISOString() } });
     });
   }
@@ -162,6 +162,7 @@ export function criarServidorQuero(nucleo) {
         if (vazio(e.motivo)) registros.atualizar(usuario, 'kubuka_entregas', e.id, { motivo: `Pedido cancelado: ${pedido.motivo_cancelamento}` }, { porServico: true });
         nucleo.kubuka.cancelar(usuario, e.id);
       }
+      nucleo.kubuka.libertarReservaPedido(usuario, pedido);
       const r = registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: { status: 'CANCELADO', cancelado_em: new Date().toISOString() } });
       if (pedido.status !== 'RASCUNHO') {
         nucleo.crm.registrarInteracao(usuario, {
@@ -391,6 +392,7 @@ export function criarServidorQuero(nucleo) {
       }
       // O pedido só passa a CANCELADO por uma transição que a base permite (até CONFIRMADO); um pedido já em entrega/entregue mantém o estado,
       // e a anulação fica na venda (ANULADA, mercadoria por receber) e no motivo — mudar essa regra da base é decisão do dono.
+      nucleo.kubuka.libertarReservaPedido(usuario, pedido);
       const cancelavel = ['RASCUNHO', 'ENVIADO', 'APROVADO', 'CONFIRMADO'].includes(pedido.status);
       registros.atualizar(usuario, 'quero_pedidos', pedido.id, {}, { porServico: true, definir: cancelavel ? { status: 'CANCELADO', cancelado_em: agora, motivo_cancelamento: motivo } : { motivo_cancelamento: motivo } });
       let reembolso = null;

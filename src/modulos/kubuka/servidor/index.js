@@ -132,6 +132,36 @@ export function criarServidorKubuka(nucleo) {
     });
   }
 
+  /**
+   * Reserva de stock do pedido aprovado (réplica de mapearEfeitoStock): um movimento RESERVA por linha do pedido no armazém principal.
+   * Não mexe no saldo físico, só no reservado; a base recusa reservar mais do que o disponível conhecido e reservar duas vezes a mesma linha.
+   */
+  function reservarPedido(usuario, pedido, requestId = null) {
+    const local = localPrincipal(pedido.empresa_id);
+    for (const item of itensDoPedido(pedido.id)) {
+      movimento(usuario, pedido.empresa_id, { produtoId: item.produto_id, localId: local.id, tipo: 'RESERVA', quantidade: Number(item.quantidade), origemTipo: 'quero_pedido_itens', origemId: item.id }, requestId);
+    }
+  }
+
+  /** Liberta o que o pedido ainda tem reservado (confirmar, rejeitar, cancelar, anular); repetir não liberta duas vezes. */
+  function libertarReservaPedido(usuario, pedido, requestId = null) {
+    const ids = new Set(store.todos('quero_pedido_itens').filter((i) => i.pedido_id === pedido.id).map((i) => i.id));
+    const doPedido = store.todos('kubuka_movimentos_stock').filter((m) => m.origem_tipo === 'quero_pedido_itens' && ids.has(m.origem_id));
+    for (const r of doPedido.filter((m) => m.tipo === 'RESERVA')) {
+      if (doPedido.some((m) => m.tipo === 'RESERVA_LIBERACAO' && m.origem_id === r.origem_id && m.local_id === r.local_id)) continue;
+      movimento(usuario, pedido.empresa_id, { produtoId: r.produto_id, localId: r.local_id, tipo: 'RESERVA_LIBERACAO', quantidade: Number(r.quantidade), origemTipo: 'quero_pedido_itens', origemId: r.origem_id }, requestId);
+    }
+  }
+
+  /** Posição por produto e local (físico, reservado, disponível; físico e disponível NULL = nunca contado). */
+  function posicoes(usuario, { local_id: localId } = {}) {
+    registros.exigir(usuario, 'ler', 'kubuka_movimentos_stock');
+    const empresa = usuario.empresa_id;
+    // sql-seguro: o trecho interpolado é texto fixo; o valor da empresa vai em '?'
+    const linhas = store.db.prepare(`SELECT empresa_id, produto_id, local_id, fisico, reservado, disponivel FROM kubuka_posicoes ${empresa ? 'WHERE empresa_id = ?' : ''}`).all(...(empresa ? [empresa] : []));
+    return linhas.filter((l) => !localId || l.local_id === localId).map((l) => ({ ...l, produto: store.obter('produtos', l.produto_id)?.nome ?? l.produto_id }));
+  }
+
   /** Saldos por produto e local (NULL = nunca contado). */
   function saldos(usuario, { local_id: localId } = {}) {
     registros.exigir(usuario, 'ler', 'kubuka_movimentos_stock');
@@ -149,7 +179,7 @@ export function criarServidorKubuka(nucleo) {
   return {
     nome: 'kubuka',
     servicos: {
-      localPrincipal, planearEntrega, pendentePorItem, sair, entregar, saldos,
+      localPrincipal, planearEntrega, pendentePorItem, sair, entregar, saldos, posicoes, reservarPedido, libertarReservaPedido,
       recusar: (u, id) => encerrarSemEntregar(u, id, ['EM_ROTA'], 'RECUSADA'),
       cancelar: (u, id) => encerrarSemEntregar(u, id, ['PLANEADA'], 'CANCELADA'),
     },

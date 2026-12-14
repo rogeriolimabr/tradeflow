@@ -61,3 +61,55 @@ test('trava: pessoa não regista reservas à mão e o mesmo item não reserva du
     assert.ok(erroDe(() => t.r.criar(t.gestor1, 'kubuka_movimentos_stock', { empresa_id: t.gestor1.empresa_id, produto_id: t.produto.id, local_id: t.local.id, tipo: 'RESERVA', quantidade: 1 }, { porServico: true, definir: { origem_modulo: 'QUERO', origem_tipo: 'x', origem_id: 'mesmo' } })).status >= 400);
   } finally { t.fechar(); }
 });
+
+// ---- ligação ao pedido (aprovar reserva, confirmar/rejeitar/cancelar libertam) ----
+function cenarioPedido(stock: number | null = 10) {
+  const t = cenario(stock);
+  const { r, gestor1, produto } = t;
+  const cliente = r.criar(gestor1, 'crm_clientes', { nome: 'Salão Bermar', telefone: '923000111' });
+  const enviado = (qtd: number) => {
+    const p = r.criar(gestor1, 'quero_pedidos', { cliente_id: cliente.id, canal: 'VENDEDOR', modalidade_pagamento: 'A_VISTA' });
+    r.criar(gestor1, 'quero_pedido_itens', { pedido_id: p.id, produto_id: produto.id, quantidade: qtd, preco_unitario_kz: 1000 });
+    r.executarAcao(gestor1, 'quero_pedidos', p.id, 'submeter');
+    return p;
+  };
+  const acao = (id: string, nome: string) => r.executarAcao(gestor1, 'quero_pedidos', id, nome);
+  const motivo = (id: string) => r.atualizar(gestor1, 'quero_pedidos', id, { motivo_cancelamento: 'Cliente desistiu' });
+  return { ...t, enviado, acao, motivo };
+}
+
+test('aprovar escreve a reserva no livro; o seguinte só aprova com o disponível que sobra', () => {
+  const t = cenarioPedido(5);
+  try {
+    const a = t.enviado(3); const b = t.enviado(3);
+    t.acao(a.id, 'aprovar');
+    assert.deepEqual(t.posicao(), { fisico: 5, reservado: 3, disponivel: 2 });
+    assert.equal(erroDe(() => t.acao(b.id, 'aprovar')).status, 409);
+    assert.equal(t.posicao().reservado, 3); // a recusa não deixou reserva
+  } finally { t.fechar(); }
+});
+
+test('cancelar e rejeitar libertam a reserva; confirmar troca a reserva pela baixa da entrega', () => {
+  const t = cenarioPedido(10);
+  try {
+    const a = t.enviado(4); t.acao(a.id, 'aprovar'); t.motivo(a.id); t.acao(a.id, 'cancelar');
+    assert.deepEqual(t.posicao(), { fisico: 10, reservado: 0, disponivel: 10 });
+    const b = t.enviado(2); t.acao(b.id, 'aprovar'); t.motivo(b.id); t.acao(b.id, 'rejeitar');
+    assert.deepEqual(t.posicao(), { fisico: 10, reservado: 0, disponivel: 10 });
+    const c = t.enviado(3); t.acao(c.id, 'aprovar');
+    assert.equal(t.posicao().reservado, 3);
+    t.acao(c.id, 'confirmar'); // planeia a entrega e baixa o stock
+    assert.deepEqual(t.posicao(), { fisico: 7, reservado: 0, disponivel: 7 });
+  } finally { t.fechar(); }
+});
+
+test('sem contagem de abertura o pedido aprova (saldo desconhecido): reserva no livro e físico continua desconhecido', () => {
+  const t = cenarioPedido(null);
+  try {
+    const p = t.enviado(2);
+    t.acao(p.id, 'aprovar');
+    assert.deepEqual(t.posicao(), { fisico: null, reservado: 2, disponivel: null });
+    t.motivo(p.id); t.acao(p.id, 'cancelar');
+    assert.deepEqual(t.posicao(), { fisico: null, reservado: 0, disponivel: null });
+  } finally { t.fechar(); }
+});
