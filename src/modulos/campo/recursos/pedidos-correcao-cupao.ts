@@ -1,0 +1,100 @@
+import type { DefAcao } from '../../../nucleo/tipos.ts';
+import { definirRecurso } from '../../../nucleo/definir.ts';
+import { op } from '../../../nucleo/opcoes.ts';
+import { vazio } from '../../../nucleo/texto.ts';
+import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { erroDecidirCorrecao, errosPedidoCorrecao, lojaAtribuida } from '../correcao-cupao.ts';
+
+const MOTIVOS = [op('NUMERO_ILEGIVEL', 'Número ilegível', 'amarelo'), op('CUPOM_DANIFICADO', 'Cupão danificado', 'vermelho'), op('ENGANO_COPIAR', 'Engano ao copiar', 'azul'), op('OUTRO', 'Outro', 'cinza')];
+const ESTADOS = [op('PENDENTE', 'Pendente', 'amarelo'), op('APROVADO', 'Aprovado', 'verde'), op('RECUSADO', 'Recusado', 'vermelho')];
+const SO_SERVIDOR = ['status', 'decidido_por_id', 'decidido_por_nome', 'decidido_em', 'motivo_decisao', 'solicitado_em', 'data', 'acao_nome', 'colaborador_nome'];
+
+/**
+ * Pedido de correção do número de um cupão (réplica de PedidoCorrecaoCupao / pedir_revisao_numero e decidir_pedido_correcao do Base44):
+ * a promotora pede (número anterior com 5 dígitos, novo vazio ou com 5, motivo; «Outro» exige detalhe) para uma loja que lhe está atribuída
+ * na ação; nasce PENDENTE; o mesmo pedido pendente no mesmo dia não se duplica; só a supervisão decide, uma só vez. A aplicação da correção
+ * à troca (ParticipanteVoucher/FaturaTroca) espera a réplica dessas entidades.
+ */
+export const pedidosCorrecaoCupao = definirRecurso({
+  nome: 'pedidos_correcao_cupao',
+  rotulo: 'Pedidos de correção de cupões',
+  singular: 'Pedido de correção de cupão',
+  icone: 'etiqueta',
+  campoTitulo: 'numero_anterior',
+  ordemPadrao: '-criado_em',
+  descricao: 'A promotora pede para corrigir o número de um cupão; a supervisão aprova ou recusa.',
+  campos: [
+    { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', obrigatorio: true, lista: true, filtro: true },
+    { nome: 'acao_nome', rotulo: 'Nome da ação', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'loja_nome', rotulo: 'Loja', tipo: 'texto', max: 200, obrigatorio: true, lista: true },
+    { nome: 'colaborador_id', rotulo: 'Promotora', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
+    { nome: 'colaborador_nome', rotulo: 'Nome da promotora', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'numero_anterior', rotulo: 'Número atual', tipo: 'texto', max: 5, obrigatorio: true, lista: true },
+    { nome: 'numero_novo', rotulo: 'Número novo', tipo: 'texto', max: 5, lista: true },
+    { nome: 'motivo', rotulo: 'Motivo', tipo: 'enum', opcoes: MOTIVOS, obrigatorio: true, filtro: true },
+    { nome: 'detalhe', rotulo: 'Detalhe', tipo: 'texto', max: 500 },
+    { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: ESTADOS, padrao: 'PENDENTE', somenteLeitura: true, lista: true, filtro: true },
+    { nome: 'solicitado_em', rotulo: 'Pedido em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'data', rotulo: 'Dia', tipo: 'data', somenteLeitura: true, filtro: true },
+    { nome: 'decidido_por_id', rotulo: 'Decidido por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
+    { nome: 'decidido_por_nome', rotulo: 'Decidido por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'decidido_em', rotulo: 'Decidido em', tipo: 'dataHora', somenteLeitura: true },
+    { nome: 'motivo_decisao', rotulo: 'Nota da decisão', tipo: 'texto', max: 500, ajuda: 'A nota do supervisor ao aprovar ou recusar.' },
+  ],
+  escopo: escopoDoColaborador,
+  distribuicoes: [{ titulo: 'Pedidos por estado', campo: 'status' }],
+  pendencias: [{ chave: 'por_decidir', rotulo: 'Correções de cupões por decidir', teste: (r) => r.status === 'PENDENTE' }],
+  regras: {
+    antesDeGravar(ctx) {
+      const { atual, valores, final, erros, servicos, usuario, pode } = ctx;
+      const fixar = (k: string, v: string | null) => { valores[k] = v; final[k] = v; };
+      if (atual) { // o pedido fica como foi feito; só a nota da decisão se escreve, pela supervisão e enquanto pendente
+        for (const k of Object.keys(valores)) {
+          if (k === 'motivo_decisao' && veEquipa(pode) && atual.status === 'PENDENTE') continue;
+          fixar(k, (atual[k] as string | null | undefined) ?? null);
+        }
+        return;
+      }
+      const e = fixarColaborador(ctx);
+      if (e) { erros.colaborador_id = e; return; }
+      for (const k of SO_SERVIDOR) fixar(k, null);
+      fixar('status', 'PENDENTE');
+      fixar('motivo', String(final.motivo ?? '').trim().toUpperCase());
+      Object.assign(erros, errosPedidoCorrecao({ motivo: String(final.motivo ?? ''), detalhe: vazio(final.detalhe) ? null : String(final.detalhe),
+        numeroAnterior: vazio(final.numero_anterior) ? null : String(final.numero_anterior), numeroNovo: vazio(final.numero_novo) ? null : String(final.numero_novo), loja: vazio(final.loja_nome) ? null : String(final.loja_nome) }));
+      let acao;
+      try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
+      let pessoa = null;
+      try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { pessoa = null; }
+      if (!pessoa) { erros.colaborador_id = 'Pessoa inexistente.'; return; }
+      if (Object.keys(erros).length) return;
+      if (!veEquipa(pode)) {
+        const pontos = servicos.store.todos('alocacoes_acao').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id
+          && r.pessoa_id === final.colaborador_id && r.status === 'ATIVA' && !r.substituido_por_alocacao_id).map((r) => (vazio(r.ponto_principal) ? null : String(r.ponto_principal)));
+        if (!lojaAtribuida(String(final.loja_nome), pontos)) { erros.loja_nome = 'Esta loja não está atribuída à sua conta nesta ação.'; return; }
+      }
+      const repetido = servicos.store.todos('pedidos_correcao_cupao').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.status === 'PENDENTE' && r.data === dataDeLuanda()
+        && r.acao_id === final.acao_id && r.colaborador_id === final.colaborador_id && r.numero_anterior === String(final.numero_anterior).trim() && String(r.numero_novo ?? '') === String(final.numero_novo ?? '').trim()
+        && String(r.loja_nome).trim().toLowerCase() === String(final.loja_nome).trim().toLowerCase());
+      if (repetido) { erros.numero_anterior = 'Já existe um pedido pendente igual hoje.'; return; }
+      fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? ''));
+      fixar('numero_anterior', String(final.numero_anterior).trim()); fixar('numero_novo', vazio(final.numero_novo) ? null : String(final.numero_novo).trim());
+      fixar('solicitado_em', new Date().toISOString()); fixar('data', dataDeLuanda());
+    },
+    antesDeArquivar({ falhar }) { falhar(422, 'Um pedido de correção não se arquiva.'); },
+  },
+  acoes: [
+    ...(['APROVADO', 'RECUSADO'] as const).map((dec): DefAcao => ({
+      chave: dec === 'APROVADO' ? 'aprovar' : 'recusar', rotulo: dec === 'APROVADO' ? 'Aprovar' : 'Recusar', icone: 'acao', permissao: 'editar',
+      tom: dec === 'RECUSADO' ? 'perigo' : undefined, visivel: (r) => r.status === 'PENDENTE',
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        const e = erroDecidirCorrecao({ veEquipa: veEquipa(pode), estado: String(registro.status ?? '') });
+        if (e) falhar(e.status, e.erro);
+        const nota = vazio(registro.motivo_decisao) ? null : String(registro.motivo_decisao).trim().slice(0, 500);
+        return servicos.registros.atualizar(usuario, 'pedidos_correcao_cupao', String(registro.id), {}, { porServico: true, definir: {
+          status: dec, decidido_por_id: usuario.id, decidido_por_nome: usuario.nome, decidido_em: new Date().toISOString(), motivo_decisao: nota ?? (dec === 'APROVADO' ? 'Aprovado' : null),
+        } });
+      },
+    })),
+  ],
+});
