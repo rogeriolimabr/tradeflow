@@ -48,7 +48,7 @@ export const errosSistemaCampo = definirRecurso({
   ],
   regras: {
     antesDeGravar({ atual, valores, final, erros, usuario, falhar }) {
-      const fixar = (k: string, v: unknown) => { valores[k] = v; final[k] = v; };
+      const fixar = (k: string, v: string | number | boolean | null) => { valores[k] = v; final[k] = v; };
       if (atual) {
         for (const c of Object.keys(final)) {
           if (c === 'resolvido' || c === 'atualizado_em' || c === 'atualizado_por' || c === 'versao') continue;

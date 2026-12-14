@@ -32,4 +32,5 @@ export function decidirExposicao(origem: string, autoNaSemana: number, ultimaAut
 }
 
 /** Texto do registo de erro: aparado e cortado ao máximo (o registo de erros nunca deve falhar por tamanho). */
+// tipo-unknown: o valor vem de um pedido por validar
 export const cortar = (v: unknown, max: number): string => (typeof v === 'string' ? v.trim().slice(0, max) : '');
