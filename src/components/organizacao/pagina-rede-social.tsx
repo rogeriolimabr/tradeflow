@@ -1,0 +1,71 @@
+'use client';
+
+import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
+import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { Carregando } from '@/components/comum/carregando';
+import { ErroCarga } from '@/components/comum/erro-carga';
+import { EstadoVazio } from '@/components/comum/estado-vazio';
+import { useCarregar } from '@/hooks/use-carregar';
+import { recursos } from '@/lib/api';
+import { comentariosPorPost, feedVisivel, storiesAtivos, type ComentarioEcra, type PostEcra, type StoryEcra } from '@/modulos/organizacao/rede-social-ecra';
+
+type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
+type Lista<T> = { itens: T[] };
+
+/**
+ * Rede social interna (réplica de RedeSocial.jsx, só leitura): stories ativos (24 h) e feed com curtidas e comentários.
+ * O servidor decide o que cada pessoa vê; publicar, curtir e comentar fazem-se nas fichas do recurso.
+ */
+export function PaginaRedeSocial() {
+  const posts = useCarregar(() => recursos.listar('posts_rede_social', { limite: 100 }), []) as Carga<Lista<PostEcra>>;
+  const stories = useCarregar(() => recursos.listar('stories_rede_social', { limite: 100 }), []) as Carga<Lista<StoryEcra>>;
+  const comentarios = useCarregar(() => recursos.listar('comentarios_rede_social', { limite: 200 }), []) as Carga<Lista<ComentarioEcra>>;
+  const erro = posts.erro ?? stories.erro ?? comentarios.erro;
+  const pronto = posts.dados && stories.dados && comentarios.dados;
+  const feed = posts.dados ? feedVisivel(posts.dados.itens) : [];
+  const ativos = stories.dados ? storiesAtivos(stories.dados.itens, new Date()) : [];
+  const nComentarios = comentarios.dados ? comentariosPorPost(comentarios.dados.itens) : new Map<string, number>();
+
+  return (
+    <div>
+      <CabecalhoPagina titulo="Rede social" descricao="Stories do dia e publicações da equipa." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      {erro && <ErroCarga erro={erro} aoTentar={() => { posts.recarregar(); stories.recarregar(); comentarios.recarregar(); }} />}
+      {!pronto && !erro && <Carregando />}
+      {pronto && !feed.length && !ativos.length && <EstadoVazio titulo="Sem publicações" texto="As publicações e os stories da equipa aparecem aqui." acao={null} />}
+      {pronto && ativos.length > 0 && (
+        <section className="mb-4">
+          <h2 className="mb-2 text-sm font-medium">Stories ({ativos.length})</h2>
+          <ul className="grid gap-2">
+            {ativos.map((s) => (
+              <li key={s.id} className="bg-card flex items-center justify-between gap-3 rounded-xl border p-3">
+                <div className="min-w-0">
+                  <Link href={`/r/stories_rede_social/${s.id}`} className="block truncate font-medium underline-offset-2 hover:underline">{s.autor_nome ?? '—'}</Link>
+                  <p className="text-muted-foreground truncate text-xs">{s.legenda || '—'}</p>
+                </div>
+                <Badge variant="outline" className="shrink-0">{s.vistas} visualização(ões)</Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {pronto && feed.length > 0 && (
+        <section className="mb-4">
+          <h2 className="mb-2 text-sm font-medium">Publicações ({feed.length})</h2>
+          <ul className="grid gap-2">
+            {feed.map((p) => (
+              <li key={p.id} className="bg-card rounded-xl border p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <Link href={`/r/posts_rede_social/${p.id}`} className="truncate font-medium underline-offset-2 hover:underline">{p.autor_nome ?? '—'}</Link>
+                  {p.tipo && p.tipo !== 'POST' && <Badge variant="outline" className="shrink-0">{p.tipo}</Badge>}
+                </div>
+                <p className="mt-1 line-clamp-3 text-sm">{p.texto}</p>
+                <p className="text-muted-foreground mt-1 text-xs tabular-nums">{p.curtidas ?? 0} curtida(s) · {nComentarios.get(p.id) ?? 0} comentário(s)</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
