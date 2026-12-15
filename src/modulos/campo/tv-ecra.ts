@@ -40,8 +40,12 @@ export function agruparPorCanal(conteudos: readonly ConteudoTvEcra[]): { canal: 
   return grupos;
 }
 
-/** Curtidas de um conteúdo e se a pessoa já curtiu (uma por pessoa; o servidor devolve 409 se repetir). */
-export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: string, userId: string | null | undefined) {
+/**
+ * Curtidas de um conteúdo e se a pessoa já curtiu (uma por pessoa; o servidor devolve 409 se repetir).
+ * O servidor só lista à promotora as curtidas dela, por isso o total só é real para quem vê a equipa (`veTodas`);
+ * para os outros é `null` (não se mostra um número errado). Issue #353.
+ */
+export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: string, userId: string | null | undefined, veTodas = false) {
   const deste = curtidas.filter((x) => x.conteudo_id === conteudoId);
-  return { total: deste.length, curtiu: Boolean(userId) && deste.some((x) => x.user_id === userId) };
+  return { total: veTodas ? deste.length : null, curtiu: Boolean(userId) && deste.some((x) => x.user_id === userId) };
 }
