@@ -14,7 +14,7 @@ export function lojasDoDia(texto: string | null | undefined): string[] {
   try {
     const v: unknown = JSON.parse(String(texto ?? '[]')); // tipo-unknown: JSON de texto livre, validado abaixo
     if (!Array.isArray(v)) return [];
-    return v.map((x) => (x && typeof x === 'object' ? String((x as { loja_nome?: unknown }).loja_nome ?? '') : '')).filter(Boolean);
+    return v.map((x) => (x && typeof x === 'object' ? String((x as { loja_nome?: unknown }).loja_nome ?? '') : '')).filter(Boolean); // tipo-unknown: campo lido de JSON, convertido para texto
   } catch { return []; }
 }
 
