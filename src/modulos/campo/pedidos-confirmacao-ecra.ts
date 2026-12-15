@@ -2,8 +2,8 @@
 
 export type PedidoConfirmacaoEcra = { id: string; titulo: string; tipo?: string | null; status: string; prioridade?: string | null; colaborador_nome?: string | null; loja_nome?: string | null; criado_em?: string | null };
 
-export const ROTULO_PEDIDO: Record<string, string> = { PENDENTE: 'Pendente', APROVADO: 'Aprovado', REPROVADO: 'Recusado' };
-const EM_ABERTO = ['PENDENTE'];
+export const ROTULO_PEDIDO: Record<string, string> = { PENDENTE: 'Pendente', EM_ANALISE: 'Em análise', APROVADO: 'Aprovado', REPROVADO: 'Recusado' };
+const EM_ABERTO = ['PENDENTE', 'EM_ANALISE'];
 const PRIORIDADE: Record<string, number> = { URGENTE: 0, ALTA: 1, NORMAL: 2, BAIXA: 3 };
 
 export function pedidoEmAberto(p: Pick<PedidoConfirmacaoEcra, 'status'>): boolean {

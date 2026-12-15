@@ -14,8 +14,9 @@ test('pedidos: pendentes por prioridade e antiguidade, decididos no fim', () => 
   assert.deepEqual(o.map((p) => p.id), ['3', '4', '2', '1', '5']);
 });
 
-test('pedidos: só PENDENTE está em aberto', () => {
+test('pedidos: pendente e em análise estão em aberto', () => {
   assert.equal(pedidoEmAberto({ status: 'PENDENTE' }), true);
+  assert.equal(pedidoEmAberto({ status: 'EM_ANALISE' }), true);
   assert.equal(pedidoEmAberto({ status: 'APROVADO' }), false);
   assert.equal(pedidoEmAberto({ status: 'REPROVADO' }), false);
 });
