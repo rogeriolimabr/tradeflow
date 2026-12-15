@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { acaoRapidaEntrega, agruparEntregas, contarEntregas, resumoRetornos } from '../src/modulos/kubuka/entregas-ecra.ts';
+import { acaoRapidaEntrega, acoesEntrega, agruparEntregas, contarEntregas, motivoEntrega, resumoRetornos } from '../src/modulos/kubuka/entregas-ecra.ts';
 
 const entregas = [
   { id: 'a', numero: 'E-1', status: 'PLANEADA', data_prevista: '2026-12-15', motorista_id: 'm1' },
@@ -47,4 +47,23 @@ test('retornos: por receber, com retido e unidades retidas; anuladas e arquivada
     { id: '5', status: 'PENDENTE', arquivado: true },
   ]);
   assert.deepEqual(r, { porReceber: 2, comRetido: 2, unidadesRetidas: 5 });
+});
+
+test('entregas: ações pelo estado (planeada → sair/cancelar; em rota → entregar/recusar; fechadas e arquivadas sem ações)', () => {
+  assert.deepEqual(acoesEntrega({ status: 'PLANEADA' }).map((a) => a.chave), ['sair', 'cancelar']);
+  assert.deepEqual(acoesEntrega({ status: 'EM_ROTA' }).map((a) => a.chave), ['entregar', 'recusar']);
+  assert.deepEqual(acoesEntrega({ status: 'ENTREGUE' }), []);
+  assert.deepEqual(acoesEntrega({ status: 'PLANEADA', arquivado: true }), []);
+});
+
+test('entregas: só recusar e cancelar pedem motivo', () => {
+  const pedem = [...acoesEntrega({ status: 'PLANEADA' }), ...acoesEntrega({ status: 'EM_ROTA' })].filter((a) => a.pedeMotivo).map((a) => a.chave);
+  assert.deepEqual(pedem, ['cancelar', 'recusar']);
+});
+
+test('entregas: motivo sem espaços nas pontas, não vazio e até 500 caracteres', () => {
+  assert.equal(motivoEntrega('  cliente ausente '), 'cliente ausente');
+  assert.equal(motivoEntrega('   '), null);
+  assert.equal(motivoEntrega('x'.repeat(501)), null);
+  assert.equal(motivoEntrega('x'.repeat(500)), 'x'.repeat(500));
 });

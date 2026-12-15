@@ -45,6 +45,25 @@ export function acaoRapidaEntrega(e: Pick<EntregaEcra, 'status' | 'arquivado' | 
   return !e.arquivado && e.status === 'PLANEADA' ? 'sair' : null;
 }
 
+export type AcaoEntrega = { chave: 'sair' | 'entregar' | 'recusar' | 'cancelar'; rotulo: string; pedeMotivo: boolean };
+
+/**
+ * Ações disponíveis no próprio ecrã, pelo estado (as mesmas do recurso `kubuka_entregas`): planeada → sair ou cancelar;
+ * em rota → confirmar entrega ou cliente recusou. Recusar e cancelar exigem motivo (o servidor recusa sem ele).
+ */
+export function acoesEntrega(e: Pick<EntregaEcra, 'status' | 'arquivado'>): AcaoEntrega[] {
+  if (e.arquivado) return [];
+  if (e.status === 'PLANEADA') return [{ chave: 'sair', rotulo: 'Saiu', pedeMotivo: false }, { chave: 'cancelar', rotulo: 'Cancelar', pedeMotivo: true }];
+  if (e.status === 'EM_ROTA') return [{ chave: 'entregar', rotulo: 'Entregue', pedeMotivo: false }, { chave: 'recusar', rotulo: 'Recusou', pedeMotivo: true }];
+  return [];
+}
+
+/** Motivo pronto a gravar: sem espaços nas pontas, não vazio e até 500 caracteres; senão `null`. */
+export function motivoEntrega(texto: string): string | null {
+  const t = texto.trim();
+  return t.length > 0 && t.length <= 500 ? t : null;
+}
+
 /** Contagem do resumo do topo; «sem motorista» só conta entregas ainda por fazer. */
 export function contarEntregas(entregas: readonly EntregaEcra[]): { planeadas: number; emRota: number; semMotorista: number } {
   const c = { planeadas: 0, emRota: 0, semMotorista: 0 };
