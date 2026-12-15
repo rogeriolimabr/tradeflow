@@ -25,3 +25,31 @@ test('rede social: stories só os não expirados, com contagem de quem viu (JSON
   ], agora);
   assert.deepEqual(s.map((x) => [x.id, x.vistas]), [['4', 0], ['1', 2]]);
 });
+
+import { pessoasSugeridas, resumoAmizades } from '../src/modulos/organizacao/rede-social-ecra.ts';
+
+const AM = [
+  { id: '1', solicitante_id: 'eu', destinatario_id: 'b', destinatario_nome: 'Bela', status: 'PENDENTE' },
+  { id: '2', solicitante_id: 'c', solicitante_nome: 'Carlos', destinatario_id: 'eu', status: 'PENDENTE' },
+  { id: '3', solicitante_id: 'd', solicitante_nome: 'Dina', destinatario_id: 'eu', status: 'ACEITE' },
+  { id: '4', solicitante_id: 'eu', destinatario_id: 'e', destinatario_nome: 'Eva', status: 'ACEITE' },
+  { id: '5', solicitante_id: 'eu', destinatario_id: 'f', status: 'RECUSADA' },
+  { id: '6', solicitante_id: 'x', destinatario_id: 'y', status: 'ACEITE' },
+];
+
+test('rede social: resumo das amizades separa recebidos, enviados e amigos (só da pessoa)', () => {
+  const r = resumoAmizades(AM, 'eu');
+  assert.deepEqual(r.recebidos.map((a) => a.id), ['2']);
+  assert.deepEqual(r.enviados.map((a) => a.id), ['1']);
+  assert.deepEqual(r.amigos.map((a) => a.nome), ['Dina', 'Eva']);
+});
+
+test('rede social: sugestões excluem eu, pedidos, amigos, inativos e clientes; recusadas voltam; termo sem acentos', () => {
+  const p = [
+    { id: 'eu', nome: 'Eu' }, { id: 'b', nome: 'Bela' }, { id: 'c', nome: 'Carlos' }, { id: 'd', nome: 'Dina' }, { id: 'e', nome: 'Eva' },
+    { id: 'f', nome: 'Fátima' }, { id: 'g', nome: 'Gil', ativo: false }, { id: 'h', nome: 'Hélio', papel: 'cliente' }, { id: 'i', nome: 'Inês' },
+  ];
+  assert.deepEqual(pessoasSugeridas(p, AM, 'eu').map((x) => x.id), ['f', 'i']);
+  assert.deepEqual(pessoasSugeridas(p, AM, 'eu', 'FATIMA').map((x) => x.id), ['f']);
+  assert.equal(pessoasSugeridas(p, AM, 'eu', '', 1).length, 1);
+});
