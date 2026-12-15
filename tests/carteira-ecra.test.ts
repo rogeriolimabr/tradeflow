@@ -1,7 +1,7 @@
 // T33g — regras puras do ecrã da carteira do cliente.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { estadoCarteira, lerValorRecarga, recargasPendentes, sinalMovimento } from '../src/modulos/organizacao/carteira-ecra.ts';
+import { corpoPedidoRecarga, estadoCarteira, lerValorRecarga, recargasPendentes, sinalMovimento } from '../src/modulos/organizacao/carteira-ecra.ts';
 
 test('estado: bloqueada e saldo baixo avisam; ativa não; desconhecido não rebenta', () => {
   assert.equal(estadoCarteira('ativo').aviso, null);
@@ -21,4 +21,11 @@ test('movimentos: recarga confirmada soma, débito subtrai, pendente não conta'
   assert.equal(sinalMovimento({ tipo: 'DEBITO_DIARIO', estado: 'CONFIRMADO', valor_kz: 1 }).sinal, '-');
   assert.equal(sinalMovimento({ tipo: 'RECARGA', estado: 'PENDENTE', valor_kz: 1 }).conta, false);
   assert.equal(recargasPendentes([{ tipo: 'RECARGA', estado: 'PENDENTE', valor_kz: 1 }, { tipo: 'RECARGA', estado: 'CONFIRMADO', valor_kz: 1 }, { tipo: 'DEBITO_DIARIO', estado: 'CONFIRMADO', valor_kz: 1 }]), 1);
+});
+
+test('corpo do pedido: o comprovativo só segue se existir e couber (300)', () => {
+  assert.deepEqual(corpoPedidoRecarga(5000, ''), { valor_kz: 5000 });
+  assert.deepEqual(corpoPedidoRecarga(5000, '  '), { valor_kz: 5000 });
+  assert.deepEqual(corpoPedidoRecarga(5000, ' /arquivos/a.jpg '), { valor_kz: 5000, comprovativo_url: '/arquivos/a.jpg' });
+  assert.deepEqual(corpoPedidoRecarga(5000, 'x'.repeat(301)), { valor_kz: 5000 });
 });

@@ -28,3 +28,9 @@ export function sinalMovimento(m: MovimentoEcra): { sinal: '+' | '-' | ''; conta
 
 /** Quantas recargas estão por aprovar (para avisar o cliente). */
 export const recargasPendentes = (ms: MovimentoEcra[]): number => ms.filter((m) => m.tipo === 'RECARGA' && m.estado === 'PENDENTE').length;
+
+/** Corpo do pedido de recarga (T33): valor em Kz e, se houver, o comprovativo (foto já enviada); vazio ou longo demais não segue. */
+export function corpoPedidoRecarga(kz: number, comprovativo: string): { valor_kz: number; comprovativo_url?: string } {
+  const c = comprovativo.trim();
+  return c !== '' && c.length <= 300 ? { valor_kz: kz, comprovativo_url: c } : { valor_kz: kz };
+}

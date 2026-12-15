@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ControloImagem } from '@/components/recurso/controlo-imagem';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
@@ -12,7 +13,7 @@ import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { organizacao } from '@/lib/api';
 import { formatarKz } from '@/nucleo/texto';
-import { estadoCarteira, lerValorRecarga, recargasPendentes, sinalMovimento } from '@/modulos/organizacao/carteira-ecra';
+import { corpoPedidoRecarga, estadoCarteira, lerValorRecarga, recargasPendentes, sinalMovimento } from '@/modulos/organizacao/carteira-ecra';
 import type { MinhaCarteira } from '@/modulos/organizacao/carteira-servidor';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
@@ -24,6 +25,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 export function PaginaCarteira() {
   const carga = useCarregar(() => organizacao.minhaCarteira({}), []) as Carga<MinhaCarteira>;
   const [valor, setValor] = useState('');
+  const [comprovativo, setComprovativo] = useState('');
   const [aEnviar, setAEnviar] = useState(false);
   const c = carga.dados?.carteira ?? null;
   const movimentos = carga.dados?.movimentos ?? [];
@@ -35,9 +37,10 @@ export function PaginaCarteira() {
     if (kz === null) return;
     setAEnviar(true);
     try {
-      await organizacao.pedirRecarga({ valor_kz: kz });
+      await organizacao.pedirRecarga(corpoPedidoRecarga(kz, comprovativo));
       toast.success('Pedido de recarga enviado. O saldo atualiza quando for aprovado.');
       setValor('');
+      setComprovativo('');
       carga.recarregar();
     } catch (e) {
       toast.error((e as Error).message || 'Não foi possível pedir a recarga.');
@@ -67,6 +70,10 @@ export function PaginaCarteira() {
             <div className="flex flex-wrap items-center gap-2">
               <Input type="text" inputMode="numeric" className="max-w-48" placeholder="Valor em Kz" aria-label="Valor da recarga em Kz" value={valor} onChange={(ev: { target: { value: string } }) => setValor(ev.target.value)} />
               <Button className="" variant="default" size="default" disabled={kz === null || aEnviar} onClick={pedir}>{aEnviar ? 'A enviar…' : 'Pedir recarga'}</Button>
+            </div>
+            <div className="mt-3">
+              <p className="text-muted-foreground mb-1 text-xs">Comprovativo da transferência (opcional)</p>
+              <ControloImagem id="recarga-comprovativo" valor={comprovativo} aoMudar={(v: string) => setComprovativo(v)} empresaId={c.cliente_id} invalido={false} />
             </div>
             {valor !== '' && kz === null && <p className="text-muted-foreground mt-1 text-xs">Indique um valor inteiro em Kz, maior que zero.</p>}
             {pendentes > 0 && <p className="text-muted-foreground mt-2 text-xs">{pendentes} recarga(s) por aprovar.</p>}
