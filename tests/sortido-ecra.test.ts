@@ -13,11 +13,11 @@ const dados = [
 test('sortido: agrupa por rede e por loja, sem inativos, produtos por nome', () => {
   const g = agruparSortido(dados);
   assert.deepEqual(g.map((x) => x.titulo), ['Talatona · Sadadel', 'Toda a rede Sadadel']);
-  assert.deepEqual(g[1].itens.map((i) => i.id), ['2', '1']);
+  assert.deepEqual(g[1]!.itens.map((i) => i.id), ['2', '1']);
 });
 
 test('sortido: sem rede cai em «Sem rede»', () => {
-  assert.equal(agruparSortido([{ id: '1', produto_nome: 'x' }])[0].titulo, 'Toda a rede Sem rede');
+  assert.equal(agruparSortido([{ id: '1', produto_nome: 'x' }])[0]!.titulo, 'Toda a rede Sem rede');
 });
 
 test('sortido: resumo conta só ativos', () => {
