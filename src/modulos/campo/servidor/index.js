@@ -4,10 +4,11 @@ import { criarHoje } from './hoje.js';
 import { criarRelatorio } from './relatorio.js';
 import { criarEquipa } from './equipa.js';
 import { criarLinks } from './links.ts';
+import { criarPesquisaConsumidor } from './pesquisa-consumidor.ts';
 
 export function criarServidorCampo({ store, registros }) {
   return {
     nome: 'campo',
-    servicos: { ...criarSincronizacao({ store, registros }), ...criarHoje({ registros }), ...criarRelatorio({ store, registros }), ...criarEquipa({ store, registros }), ...criarLinks({ store, registros }) },
+    servicos: { ...criarSincronizacao({ store, registros }), ...criarHoje({ registros }), ...criarRelatorio({ store, registros }), ...criarEquipa({ store, registros }), ...criarLinks({ store, registros }), ...criarPesquisaConsumidor({ registros }) },
   };
 }

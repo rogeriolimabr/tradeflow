@@ -37,3 +37,26 @@ export function errosConsumidor(p: { nome: string | null; perguntas: { id: strin
   if (p.idade !== null && !(Number.isInteger(p.idade) && p.idade >= 1 && p.idade <= 120)) return { campo: 'consumidor_idade', mensagem: 'A idade vai de 1 a 120.' };
   return null;
 }
+
+export interface PerguntaConsumidor { id: string; enunciado: string; tipo: 'OPCAO' | 'TEXTO'; opcoes: string[] }
+interface LinhaBanco { id: string; enunciado: string | null; funcao_alvo: string | null; acao_id: string | null; tipo_resposta: string | null; opcoes: string | null; ordem: number | null; ativo: boolean | null }
+
+/**
+ * Perguntas do consumidor de uma ação (gerar_pesquisa do Base44, passo «banco»): só perguntas ativas para CONSUMIDOR,
+ * da própria ação ou sem ação, por ordem. Sem nenhuma devolve lista vazia (o ecrã oculta o bloco); nunca inventa perguntas.
+ * Máximo MAX_PERGUNTAS_CONSUMIDOR. A configuração própria da ação (pesquisa_consumidor_json) ainda não existe no TradeFlow.
+ */
+export function perguntasDoConsumidor(banco: LinhaBanco[], acaoId: string): PerguntaConsumidor[] {
+  return banco
+    .filter((b) => b.ativo !== false && b.funcao_alvo === 'CONSUMIDOR' && (!b.acao_id || b.acao_id === acaoId) && (b.enunciado ?? '').trim())
+    .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))
+    .slice(0, MAX_PERGUNTAS_CONSUMIDOR)
+    .map((b) => {
+      let opcoes: string[] = [];
+      try {
+        const v: unknown = JSON.parse(b.opcoes ?? '[]'); // tipo-unknown: JSON gravado, validado a seguir
+        if (Array.isArray(v)) opcoes = v.filter((x): x is string => typeof x === 'string');
+      } catch { opcoes = []; }
+      return { id: b.id, enunciado: (b.enunciado ?? '').trim().slice(0, 500), tipo: b.tipo_resposta === 'OPCAO' || opcoes.length ? 'OPCAO' : 'TEXTO', opcoes };
+    });
+}
