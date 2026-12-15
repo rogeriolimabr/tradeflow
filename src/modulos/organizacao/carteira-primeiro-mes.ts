@@ -20,11 +20,23 @@ export function abrirCarteiraPrimeiroMes(s: Alvo, usuario: Usuario, clienteId: s
   if (!ehAdmin(usuario)) throw new ErroCarteira(403, 'Só o administrador abre a carteira do 1.º mês.');
   if (!clienteId) throw new ErroCarteira(422, 'Indique o cliente (cliente_id).');
   const existente = s.store.todos('carteiras_cliente').find((c) => c.cliente_id === clienteId);
-  if (existente) return { criada: false, carteira_id: String(existente.id), saldo_kz: Number(existente.saldo_kz) || 0, motivo: 'O cliente já tem carteira.' };
   const mensal = mensalPorCliente(s.store.todos('contratos').filter((c) => !c.arquivado) as { cliente_id?: string | null; status?: string | null; valor_mensal?: number | null }[]).get(clienteId) ?? 0; // tipo-unknown: registo genérico de contrato
+  if (existente) {
+    // #298: carteira criada mas sem saldo nem movimentos (falha a meio dos três passos) → completa a recarga no reenvio.
+    const semMovimentos = !s.store.todos('transacoes_carteira').some((m) => m.carteira_id === existente.id);
+    if ((Number(existente.saldo_kz) || 0) === 0 && semMovimentos && mensal > 0) {
+      recarregar(s, usuario, String(existente.id), mensal);
+      return { criada: false, carteira_id: String(existente.id), saldo_kz: mensal, motivo: 'Recarga do 1.º mês completada (a carteira ficara sem saldo).' };
+    }
+    return { criada: false, carteira_id: String(existente.id), saldo_kz: Number(existente.saldo_kz) || 0, motivo: 'O cliente já tem carteira.' };
+  }
   if (mensal <= 0) throw new ErroCarteira(409, 'O cliente não tem contratos ativos com mensalidade.');
   const c = s.registros.criar(usuario, 'carteiras_cliente', { cliente_id: clienteId });
-  const m = s.registros.criar(usuario, 'transacoes_carteira', { carteira_id: String(c.id), valor_kz: mensal, descricao: '1.º mês pré-pago (carteira automática)' });
-  s.registros.executarAcao(usuario, 'transacoes_carteira', String(m.id), 'aprovar');
+  recarregar(s, usuario, String(c.id), mensal);
   return { criada: true, carteira_id: String(c.id), saldo_kz: mensal };
+}
+
+function recarregar(s: Alvo, usuario: Usuario, carteiraId: string, mensal: number): void {
+  const m = s.registros.criar(usuario, 'transacoes_carteira', { carteira_id: carteiraId, valor_kz: mensal, descricao: '1.º mês pré-pago (carteira automática)' });
+  s.registros.executarAcao(usuario, 'transacoes_carteira', String(m.id), 'aprovar');
 }

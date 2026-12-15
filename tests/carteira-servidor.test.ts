@@ -97,6 +97,20 @@ test('T33f: abre a carteira com 1 mensalidade (ativa, sem débito) e repetir nã
   } finally { t.fechar(); }
 });
 
+test('#298: carteira sem saldo nem movimentos (falha a meio) é completada no reenvio, sem duplicar', () => {
+  const t = ambiente();
+  try {
+    t.registros.criar(t.admin, 'contratos', { cliente_id: t.emp1.id, valor_mensal: 330000, status: 'ATIVO' });
+    const c = t.registros.criar(t.admin, 'carteiras_cliente', { cliente_id: t.emp1.id });
+    const r = abrirCarteiraPrimeiroMes(t, t.admin, t.emp1.id);
+    assert.deepEqual([r.criada, r.carteira_id, r.saldo_kz], [false, String(c.id), 330000]);
+    assert.equal(t.registros.obter(t.admin, 'carteiras_cliente', String(c.id)).saldo_kz, 330000);
+    const outra = abrirCarteiraPrimeiroMes(t, t.admin, t.emp1.id);
+    assert.equal(outra.saldo_kz, 330000);
+    assert.equal(t.registros.listar(t.admin, 'transacoes_carteira', {}).itens.length, 1);
+  } finally { t.fechar(); }
+});
+
 test('T33f: sem contrato ativo → 409 (não inventa valor); não administrador → 403; sem cliente → 422', () => {
   const t = ambiente();
   try {
