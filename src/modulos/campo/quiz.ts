@@ -22,6 +22,22 @@ export type RespostaQuiz = { pergunta_id: string; escolha: number };
 export type PerguntaCorrecao = { id: string; resposta_correta: number; versao: number };
 export type ResultadoQuiz = { acertos: number; total: number; score: number; aprovado: boolean; quizVersao: number };
 
+export type PerguntaParaResponder = { id: string; enunciado: string; opcoes: string[]; ordem: number };
+
+/** Perguntas ativas de um treinamento para quem vai responder: só id, enunciado, opções e ordem (nunca a resposta correta nem a explicação). */
+// tipo-unknown: linhas genéricas do armazenamento, lidas só pelos campos da regra
+export function perguntasParaResponder(linhas: Record<string, unknown>[], treinamentoId: string): PerguntaParaResponder[] {
+  const out: PerguntaParaResponder[] = [];
+  for (const r of linhas) {
+    if (r.arquivado || !r.ativa || r.treinamento_id !== treinamentoId) continue;
+    let v: unknown; // tipo-unknown: JSON gravado pela gestão, validado a seguir
+    try { v = JSON.parse(String(r.opcoes_json)); } catch { continue; }
+    if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) continue;
+    out.push({ id: String(r.id), enunciado: String(r.enunciado ?? ''), opcoes: v as string[], ordem: Number(r.ordem) || 0 });
+  }
+  return out.sort((a, b) => a.ordem - b.ordem || a.id.localeCompare(b.id));
+}
+
 /** Lê a lista de respostas [{pergunta_id, escolha}]; qualquer outra forma ⇒ null. */
 // tipo-unknown: JSON vindo do cliente, validado dentro da função
 export function lerRespostasQuiz(bruto: unknown): RespostaQuiz[] | null {

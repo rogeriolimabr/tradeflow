@@ -88,3 +88,22 @@ test('trava Cowbell: lote de 5 só da gestão, tentativa corrigida pelo servidor
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'tentativas_quiz_cowbell', a.id)).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava #264: quem faz o quiz lê as perguntas ativas sem resposta correta nem explicação', () => {
+  const t = ambiente();
+  try {
+    const trein = t.registros.criar(t.admin, 'treinamentos', { empresa_id: t.emp1.id, titulo: 'Produto Y', youtube_url: 'https://youtu.be/dQw4w9WgXcQ' });
+    t.registros.criar(t.gestor1, 'perguntas_quiz_campo', { treinamento_id: trein.id, ordem: 2, enunciado: 'Segunda', opcoes_json: '["a","b"]', resposta_correta: 1, explicacao: 'porque sim' });
+    const p1 = t.registros.criar(t.gestor1, 'perguntas_quiz_campo', { treinamento_id: trein.id, ordem: 1, enunciado: 'Primeira', opcoes_json: '["x","y","z"]', resposta_correta: 2 });
+    const off = t.registros.criar(t.gestor1, 'perguntas_quiz_campo', { treinamento_id: trein.id, ordem: 3, enunciado: 'Inativa', opcoes_json: '["a","b"]', resposta_correta: 0 });
+    t.registros.atualizar(t.gestor1, 'perguntas_quiz_campo', off.id, { ativa: false });
+    const r = t.campo.perguntasQuiz(t.promotor1, { treinamento_id: trein.id });
+    assert.deepEqual(r.perguntas.map((p) => p.enunciado), ['Primeira', 'Segunda']);
+    assert.equal(r.perguntas[0]?.id, p1.id);
+    assert.deepEqual(r.perguntas[0]?.opcoes, ['x', 'y', 'z']);
+    const texto = JSON.stringify(r);
+    assert.ok(!texto.includes('resposta_correta') && !texto.includes('explicacao') && !texto.includes('porque sim'));
+    assert.equal(erroDe(() => t.campo.perguntasQuiz(t.promotor1, {})).status, 422);
+    assert.equal(erroDe(() => t.campo.perguntasQuiz(t.promotor1, { treinamento_id: 'nao-existe' })).status, 404);
+  } finally { t.fechar(); }
+});
