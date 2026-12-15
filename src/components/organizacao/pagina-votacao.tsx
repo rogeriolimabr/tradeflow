@@ -11,11 +11,12 @@ import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { formatarNumero } from '@/nucleo/texto';
-import { candidatosParaVotar, podeVotarNoEcra, type ParticipacaoEcra } from '@/modulos/organizacao/votacao-ecra';
+import { useSessao } from '@/components/app/sessao';
+import { candidatosParaVotar, jaVotouNoEcra, podeVotarNoEcra, type ParticipacaoEcra } from '@/modulos/organizacao/votacao-ecra';
 
 type Pagina<T> = { itens: T[] };
 type Campanha = { id: string; nome: string; premio_texto?: string | null; ativa: boolean };
-type Voto = { id: string; participacao_id: string };
+type Voto = { id: string; participacao_id: string; votante_id?: string | null };
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
 
@@ -35,7 +36,8 @@ export function PaginaVotacao() {
   const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoEcra> | null>;
   const votos = useCarregar(() => (campanhaId ? recursos.listar('votos_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<Voto> | null>;
   const candidatos = candidatosParaVotar(partes.dados?.itens ?? []);
-  const jaVotou = (votos.dados?.itens.length ?? 0) > 0;
+  const { usuario } = useSessao() as { usuario: { id?: string } | null };
+  const jaVotou = jaVotouNoEcra(votos.dados?.itens ?? [], usuario?.id);
 
   async function votar(participacaoId: string) {
     setAVotar(participacaoId);

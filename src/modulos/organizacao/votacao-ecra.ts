@@ -12,3 +12,9 @@ export function candidatosParaVotar(partes: ParticipacaoEcra[]): ParticipacaoEcr
 export function podeVotarNoEcra(campanhaAtiva: boolean, jaVotou: boolean): boolean {
   return campanhaAtiva && !jaVotou;
 }
+
+/** #289: quem vê todos os votos (gestão) só conta como «já votou» os votos com o seu próprio votante_id. */
+export function jaVotouNoEcra(votos: { votante_id?: string | null }[], usuarioId: string | null | undefined): boolean {
+  if (!usuarioId) return false;
+  return votos.some((v) => v.votante_id === usuarioId);
+}
