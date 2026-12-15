@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.join(process.cwd(), 'db', 'esquema');
-const arquivos = fs.readdirSync(dir).filter((f) => /^\d{3}_.+\.sql$/.test(f)).sort();
+const arquivos = fs.readdirSync(dir).filter((f: string) => /^\d{3}_.+\.sql$/.test(f)).sort();
 
 // Prefixos que já tinham mais de um ficheiro em 2026-12-15. Não acrescentar nada a esta lista.
 const REPETIDOS_CONGELADOS = new Set([
@@ -18,18 +18,18 @@ const REPETIDOS_CONGELADOS = new Set([
 ]);
 
 function porPrefixo() {
-  const mapa = new Map();
+  const mapa = new Map<string, string[]>();
   for (const f of arquivos) mapa.set(f.slice(0, 3), [...(mapa.get(f.slice(0, 3)) ?? []), f]);
   return mapa;
 }
 
 test('todos os ficheiros de db/esquema seguem NNN_nome.sql', () => {
-  const todos = fs.readdirSync(dir).filter((f) => f.endsWith('.sql'));
-  assert.deepEqual(todos.filter((f) => !/^\d{3}_[a-z0-9_]+\.sql$/.test(f)), []);
+  const todos = fs.readdirSync(dir).filter((f: string) => f.endsWith('.sql'));
+  assert.deepEqual(todos.filter((f: string) => !/^\d{3}_[a-z0-9_]+\.sql$/.test(f)), []);
 });
 
 test('nenhum prefixo novo de esquema é repetido (reservar o próximo número livre)', () => {
-  const novos = [...porPrefixo()].filter(([p, fs_]) => fs_.length > 1 && !REPETIDOS_CONGELADOS.has(p)).map(([p, fs_]) => `${p}: ${fs_.join(', ')}`);
+  const novos = [...porPrefixo()].filter(([p, fs_]: [string, string[]]) => fs_.length > 1 && !REPETIDOS_CONGELADOS.has(p)).map(([p, fs_]: [string, string[]]) => `${p}: ${fs_.join(', ')}`);
   assert.deepEqual(novos, [], `Prefixo repetido em db/esquema. Use o próximo número livre (${String(Math.max(...arquivos.map((f) => Number(f.slice(0, 3)))) + 5).padStart(3, '0')}_…).`);
 });
 
