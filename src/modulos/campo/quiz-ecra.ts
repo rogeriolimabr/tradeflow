@@ -6,7 +6,10 @@ export type TentativaEcra = { treinamento_id: string; score?: number | null; apr
 
 /** Perguntas por responder (pela ordem do quiz). */
 export function perguntasEmFalta(perguntas: readonly PerguntaParaResponder[], escolhas: EscolhasQuiz): PerguntaParaResponder[] {
-  return perguntas.filter((p) => !Number.isInteger(escolhas[p.id]) || escolhas[p.id] < 0 || escolhas[p.id] >= p.opcoes.length);
+  return perguntas.filter((p) => {
+    const e = escolhas[p.id];
+    return e === undefined || !Number.isInteger(e) || e < 0 || e >= p.opcoes.length;
+  });
 }
 
 /** Só se pode enviar com pelo menos uma pergunta e todas respondidas. */
@@ -16,7 +19,7 @@ export const podeEnviarQuiz = (perguntas: readonly PerguntaParaResponder[], esco
 /** Texto JSON [{pergunta_id, escolha}] pela ordem do quiz, como o servidor espera; null se faltar alguma resposta. */
 export function respostasEmJson(perguntas: readonly PerguntaParaResponder[], escolhas: EscolhasQuiz): string | null {
   if (!podeEnviarQuiz(perguntas, escolhas)) return null;
-  return JSON.stringify(perguntas.map((p) => ({ pergunta_id: p.id, escolha: escolhas[p.id] })));
+  return JSON.stringify(perguntas.map((p) => ({ pergunta_id: p.id, escolha: escolhas[p.id] ?? 0 })));
 }
 
 export type ResumoTreinamento = { tentativas: number; melhorNota: number | null; aprovado: boolean };
