@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-14 · I271 (faixa B, Issues) · PR (ver título 'I271') · a verificar · 1 passo: #271 `escopo` dos recursos ganha `obter` (leitura do store); `comentarios_rede_social` segue o escopo do post (AMIGOS/removido do feed ocultos a quem não vê o post) e recusa comentar post que não se vê (403); docstring corrigido (só a gestão arquiva). 1 teste novo. Fecha #271.
 - 2026-12-14 · I298 (faixa B, Issues) · PR (ver título 'I298') · a verificar · 1 passo: #298 `abrirCarteiraPrimeiroMes` no reenvio completa a recarga quando a carteira existe sem saldo nem movimentos (falha a meio); não duplica. 1 teste novo. Fecha #298. Resta #271 (decisão).
 - 2026-12-14 · limpeza (faixa A) · PR (ver título 'limpeza 2026-12-14') · a verificar · PASSAGEM arquivada além das 15 entradas (docs/agentes/arquivo/2026-12.md; fecha #227); nada no Git excluído pelo .gitignore; apagar branches remotas continua recusado pelo proxy (403, #202); issues de PR duplicado já fechado (#331, #309, #295, #278) fechadas.
 - 2026-12-14 · T49b (faixa C) · PR (ver título 'T49b') · a verificar · `links_gestao_empresa` (só hash do token, `novo_token` devolve-o uma vez, revogar definitivo) e `pessoas_gestao`; regras `diagnosticarLinkGestao` em campo/gestao-empresa.ts; 4 testes. Só 1 passo (o resto da T49 é rota pública/decisão do dono ou EmpresaCampo, que cai em organizacao/empresas). Restante [C]: ecrãs e decisões do dono.

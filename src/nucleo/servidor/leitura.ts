@@ -49,7 +49,7 @@ export function criarLeitura({ store }: { store: StoreSqlite }) {
     if (d.inquilino) return r.id === usuario.empresa_id;
     if (!r.empresa_id || r.empresa_id !== usuario.empresa_id) return false;
     // Restrição extra dentro da empresa declarada pelo módulo (ex.: cada um vê só o que é seu).
-    return d.escopo ? Boolean(d.escopo(r, { usuario, pode: (acao, chave) => pode(usuario, acao, chave) })) : true;
+    return d.escopo ? Boolean(d.escopo(r, { usuario, pode: (acao, chave) => pode(usuario, acao, chave), obter: (recurso, id) => store.obter(recurso, id) })) : true;
   }
 
   /** Título de um registro. Se o campoTitulo for uma referência, usa o título do registro apontado. */
