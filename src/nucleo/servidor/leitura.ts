@@ -43,13 +43,27 @@ export function criarLeitura({ store }: { store: StoreSqlite }) {
     return c;
   }
 
-  function noEscopo(usuario: Usuario, nome: string, r: Registro): boolean {
+  /** Índice por (recurso, campo, valor) para `achar`, válido só durante uma listagem (#390): evita varrer o recurso por cada registo. Guarda o 1.º registo, como o `find`. */
+  type IndiceAchar = Map<string, Map<unknown, Registro>>; // tipo-unknown: valor de campo genérico
+  function acharComIndice(indice: IndiceAchar | undefined, recurso: string, campo: string, valor: string): Registro | null {
+    if (!indice) return store.todos(recurso).find((x) => x[campo] === valor) ?? null;
+    const chave = `${recurso}\u0000${campo}`;
+    let m = indice.get(chave);
+    if (!m) {
+      m = new Map();
+      for (const x of store.todos(recurso)) if (!m.has(x[campo])) m.set(x[campo], x);
+      indice.set(chave, m);
+    }
+    return m.get(valor) ?? null;
+  }
+
+  function noEscopo(usuario: Usuario, nome: string, r: Registro, indice?: IndiceAchar): boolean {
     if (ehAdmin(usuario)) return true;
     const d = def(nome);
     if (d.inquilino) return r.id === usuario.empresa_id;
     if (!r.empresa_id || r.empresa_id !== usuario.empresa_id) return false;
     // Restrição extra dentro da empresa declarada pelo módulo (ex.: cada um vê só o que é seu).
-    return d.escopo ? Boolean(d.escopo(r, { usuario, pode: (acao, chave) => pode(usuario, acao, chave), obter: (recurso, id) => store.obter(recurso, id), achar: (recurso, campo, valor) => store.todos(recurso).find((x) => x[campo] === valor) ?? null })) : true;
+    return d.escopo ? Boolean(d.escopo(r, { usuario, pode: (acao, chave) => pode(usuario, acao, chave), obter: (recurso, id) => store.obter(recurso, id), achar: (recurso, campo, valor) => acharComIndice(indice, recurso, campo, valor) })) : true;
   }
 
   /** Título de um registro. Se o campoTitulo for uma referência, usa o título do registro apontado. */
@@ -74,7 +88,8 @@ export function criarLeitura({ store }: { store: StoreSqlite }) {
 
   function visiveis(usuario: Usuario, nome: string, { empresaId, arquivados }: { empresaId?: string | undefined; arquivados?: string | undefined } = {}): Registro[] {
     const d = def(nome);
-    let itens = store.todos(nome).filter((r) => noEscopo(usuario, nome, r));
+    const indice: IndiceAchar = new Map();
+    let itens = store.todos(nome).filter((r) => noEscopo(usuario, nome, r, indice));
     if (empresaId && ehAdmin(usuario)) itens = itens.filter((r) => (d.inquilino ? r.id === empresaId : r.empresa_id === empresaId));
     if (arquivados === 'so') return itens.filter((r) => r.arquivado);
     if (arquivados === 'todos') return itens;
