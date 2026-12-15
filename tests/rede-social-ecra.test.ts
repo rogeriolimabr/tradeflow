@@ -44,10 +44,10 @@ test('rede social: resumo das amizades separa recebidos, enviados e amigos (só 
   assert.deepEqual(r.amigos.map((a) => a.nome), ['Dina', 'Eva']);
 });
 
-test('rede social: sugestões excluem eu, pedidos, amigos, inativos e clientes; recusadas voltam; termo sem acentos', () => {
+test('rede social: sugestões excluem eu, pedidos, amigos e inativos; recusadas voltam; termo sem acentos', () => {
   const p = [
     { id: 'eu', nome: 'Eu' }, { id: 'b', nome: 'Bela' }, { id: 'c', nome: 'Carlos' }, { id: 'd', nome: 'Dina' }, { id: 'e', nome: 'Eva' },
-    { id: 'f', nome: 'Fátima' }, { id: 'g', nome: 'Gil', ativo: false }, { id: 'h', nome: 'Hélio', papel: 'cliente' }, { id: 'i', nome: 'Inês' },
+    { id: 'f', nome: 'Fátima' }, { id: 'g', nome: 'Gil', ativo: false }, { id: 'i', nome: 'Inês' },
   ];
   assert.deepEqual(pessoasSugeridas(p, AM, 'eu').map((x) => x.id), ['f', 'i']);
   assert.deepEqual(pessoasSugeridas(p, AM, 'eu', 'FATIMA').map((x) => x.id), ['f']);

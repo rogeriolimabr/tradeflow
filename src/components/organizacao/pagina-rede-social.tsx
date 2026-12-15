@@ -7,8 +7,9 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { useSessao } from '@/components/app/sessao';
 import { recursos } from '@/lib/api';
-import { comentariosPorPost, feedVisivel, storiesAtivos, type ComentarioEcra, type PostEcra, type StoryEcra } from '@/modulos/organizacao/rede-social-ecra';
+import { comentariosPorPost, feedVisivel, pessoasSugeridas, resumoAmizades, storiesAtivos, type AmizadeEcra, type ComentarioEcra, type PessoaEcra, type PostEcra, type StoryEcra } from '@/modulos/organizacao/rede-social-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type Lista<T> = { itens: T[] };
@@ -21,6 +22,13 @@ export function PaginaRedeSocial() {
   const posts = useCarregar(() => recursos.listar('posts_rede_social', { limite: 100 }), []) as Carga<Lista<PostEcra>>;
   const stories = useCarregar(() => recursos.listar('stories_rede_social', { limite: 100 }), []) as Carga<Lista<StoryEcra>>;
   const comentarios = useCarregar(() => recursos.listar('comentarios_rede_social', { limite: 200 }), []) as Carga<Lista<ComentarioEcra>>;
+  const { usuario } = useSessao();
+  const amizades = useCarregar(() => recursos.listar('amizades_rede_social', { limite: 200 }), []) as Carga<Lista<AmizadeEcra>>;
+  const pessoas = useCarregar(() => recursos.listar('usuarios', { limite: 200 }), []) as Carga<Lista<PessoaEcra>>;
+  const euId = String((usuario as { id?: string } | null)?.id ?? '');
+  const resumo = resumoAmizades(amizades.dados?.itens ?? [], euId);
+  // sem permissão para listar utilizadores, a lista de sugestões fica vazia (não é erro do ecrã)
+  const sugeridas = pessoasSugeridas(pessoas.dados?.itens ?? [], amizades.dados?.itens ?? [], euId, '', 5);
   const erro = posts.erro ?? stories.erro ?? comentarios.erro;
   const pronto = posts.dados && stories.dados && comentarios.dados;
   const feed = posts.dados ? feedVisivel(posts.dados.itens) : [];
@@ -32,6 +40,31 @@ export function PaginaRedeSocial() {
       <CabecalhoPagina titulo="Rede social" descricao="Stories do dia e publicações da equipa." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {erro && <ErroCarga erro={erro} aoTentar={() => { posts.recarregar(); stories.recarregar(); comentarios.recarregar(); }} />}
       {!pronto && !erro && <Carregando />}
+      {amizades.dados && (resumo.recebidos.length > 0 || resumo.amigos.length > 0 || sugeridas.length > 0) && (
+        <section className="mb-4">
+          <h2 className="mb-2 text-sm font-medium">Amigos</h2>
+          <ul className="grid gap-2">
+            {resumo.recebidos.map((a) => (
+              <li key={a.id} className="bg-card flex items-center justify-between gap-3 rounded-xl border p-3">
+                <Link href={`/r/amizades_rede_social/${a.id}`} className="truncate font-medium underline-offset-2 hover:underline">{a.solicitante_nome ?? '—'}</Link>
+                <Badge variant="outline" className="shrink-0">Pedido por responder</Badge>
+              </li>
+            ))}
+            {resumo.amigos.map((a) => (
+              <li key={a.id} className="bg-card flex items-center justify-between gap-3 rounded-xl border p-3">
+                <Link href={`/r/amizades_rede_social/${a.id}`} className="truncate font-medium underline-offset-2 hover:underline">{a.nome}</Link>
+                <Badge variant="outline" className="shrink-0">Amigo</Badge>
+              </li>
+            ))}
+            {sugeridas.map((p) => (
+              <li key={p.id} className="bg-card text-muted-foreground flex items-center justify-between gap-3 rounded-xl border p-3">
+                <span className="truncate">{p.nome ?? '—'}</span>
+                <Link href="/r/amizades_rede_social/novo" className="shrink-0 text-xs underline-offset-2 hover:underline">Sugestão: pedir amizade</Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {pronto && !feed.length && !ativos.length && <EstadoVazio titulo="Sem publicações" texto="As publicações e os stories da equipa aparecem aqui." acao={null} />}
       {pronto && ativos.length > 0 && (
         <section className="mb-4">

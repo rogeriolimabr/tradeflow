@@ -57,7 +57,7 @@ export function pessoasSugeridas(pessoas: readonly PessoaEcra[], amizades: reado
   }
   const t = semAcentos(termo.trim());
   return pessoas
-    .filter((p) => p.id !== euId && p.ativo !== false && p.papel !== 'cliente' && !ocupadas.has(p.id) && (!t || semAcentos(p.nome ?? '').includes(t)))
+    .filter((p) => p.id !== euId && p.ativo !== false && !ocupadas.has(p.id) && (!t || semAcentos(p.nome ?? '').includes(t)))
     .sort((a, b) => String(a.nome ?? '').localeCompare(String(b.nome ?? ''), 'pt'))
     .slice(0, Math.max(0, limite));
 }
