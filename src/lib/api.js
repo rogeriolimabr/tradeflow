@@ -114,6 +114,8 @@ export const quero = {
   criarPedido: (corpo) => api('/quero/pedidos', { metodo: 'POST', corpo }),
   /** Apuramento das metas comerciais do mês (mes AAAA-MM, vendedor_id opcional). */
   metas: (q) => api(`/quero/metas${consulta(q)}`),
+  /** Venda direta (só a gestão): pedido, stock, entrega e venda no mesmo ato; reenvio com o mesmo request_id não duplica. */
+  vendaDireta: (corpo) => api('/quero/venda-direta', { metodo: 'POST', corpo }),
 };
 export const kubuka = {
   saldos: (q) => api(`/kubuka/saldos${consulta(q)}`),
