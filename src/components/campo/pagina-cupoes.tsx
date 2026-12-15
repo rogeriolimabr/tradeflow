@@ -1,0 +1,63 @@
+'use client';
+
+import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { Carregando } from '@/components/comum/carregando';
+import { ErroCarga } from '@/components/comum/erro-carga';
+import { EstadoVazio } from '@/components/comum/estado-vazio';
+import { useCarregar } from '@/hooks/use-carregar';
+import { recursos } from '@/lib/api';
+import { idsAnulados, resumoDeCupoes, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
+
+type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
+
+/** Cupões de troca (réplica do razão do app Campo): só leitura; o servidor decide o que cada pessoa vê e calcula os saldos. */
+export function PaginaCupoes() {
+  const lista = useCarregar(() => recursos.listar('movimentos_cupao', { limite: 200 }), []) as Carga<{ itens: MovimentoEcra[] }>;
+  const movimentos = lista.dados?.itens ?? [];
+  const resumo = resumoDeCupoes(movimentos);
+  const saldos = saldosPorPessoa(movimentos);
+  const anulados = idsAnulados(movimentos);
+  const recentes = ultimosMovimentos(movimentos, 15);
+
+  return (
+    <div>
+      <CabecalhoPagina titulo="Cupões" descricao="Saldo de cada promotora e últimos movimentos." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      {lista.erro && <ErroCarga erro={lista.erro} aoTentar={lista.recarregar} />}
+      {lista.carregando && !lista.dados && <Carregando />}
+      {lista.dados && !movimentos.length && <EstadoVazio titulo="Sem movimentos" texto="Os movimentos de cupões visíveis para si aparecem aqui." acao={null} />}
+      {movimentos.length > 0 && (
+        <>
+          <p className="text-muted-foreground mb-3 text-sm">
+            {resumo.emMaos} cupão(ões) em mãos{resumo.negativos > 0 ? ` · ${resumo.negativos} saldo(s) negativo(s)` : ''}{resumo.perdas > 0 ? ` · ${resumo.perdas} perdido(s)` : ''}
+          </p>
+          <section className="mb-4">
+            <h2 className="mb-2 text-sm font-medium">Saldo por pessoa ({saldos.length})</h2>
+            <ul className="grid gap-2">
+              {saldos.map((p) => (
+                <li key={p.promotora_id} className="bg-card flex items-center justify-between gap-2 rounded-xl border p-3">
+                  <p className="text-sm font-medium">{p.nome}</p>
+                  <p className={`text-sm ${p.saldo < 0 ? 'text-destructive' : ''}`}>{p.saldo}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h2 className="mb-2 text-sm font-medium">Últimos movimentos</h2>
+            <ul className="grid gap-2">
+              {recentes.map((m) => (
+                <li key={m.id} className="bg-card rounded-xl border p-3">
+                  <p className="text-sm font-medium">
+                    {ROTULO_TIPO_CUPAO[m.tipo] ?? m.tipo}{anulados.has(m.id) ? ' (anulado)' : ''}{typeof m.quantidade === 'number' ? ` · ${m.quantidade}` : ''}
+                  </p>
+                  <p className="text-muted-foreground text-xs">
+                    {m.promotora_nome ?? '—'}{m.loja_nome ? ` · ${m.loja_nome}` : ''} · {m.data ?? '—'} {m.hora ?? ''}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
