@@ -18,7 +18,9 @@ export const hashTokenGestao = (token: string): string => sha256Texto(String(tok
 export const formatoTokenGestaoValido = (t: string): boolean => /^[a-f0-9]{64}$/i.test(t);
 
 /** Lista de e-mails autorizados: minúsculas, sem repetidos, todos válidos, 1 a 20. */
+// tipo-unknown: valor vindo do formulário, validado aqui (texto JSON ou lista)
 export function normalizarEmailsLink(bruto: unknown): { emails: string[]; erro: string | null } {
+  // tipo-unknown: resultado do JSON.parse, validado a seguir
   let lista: unknown = bruto;
   if (typeof bruto === 'string') {
     try { lista = JSON.parse(bruto || '[]'); } catch { return { emails: [], erro: 'Lista de e-mails inválida.' }; }
@@ -54,6 +56,7 @@ export function diagnosticarLinkGestao(p: {
   if (!p.links.length) return NEGADO('token_desconhecido', 'Link de gestão inválido ou desconhecido.');
   if (p.links.length > 1) return NEGADO('token_comprometido', 'Link de gestão comprometido. Contacte a administração.');
   const link = p.links[0];
+  if (!link) return NEGADO('token_desconhecido', 'Link de gestão inválido ou desconhecido.');
   if (!link.ativo || link.revogado_em) return NEGADO('token_revogado', 'Link de gestão revogado.');
   const expira = link.expira_em ? Date.parse(link.expira_em) : NaN;
   if (!Number.isFinite(expira) || expira <= p.agora) return NEGADO('token_expirado', 'Link de gestão expirado.');

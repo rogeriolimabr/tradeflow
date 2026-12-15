@@ -3,8 +3,8 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { FUNCOES_GESTAO, errosPessoaGestao } from '../gestao-empresa.ts';
 
-const FUNCOES = [op('PROMOTORA', 'Promotora', 'azul'), op('SUPERVISOR', 'Supervisor', 'verde'), op('COORDENADOR', 'Coordenador', 'roxo'), op('GESTOR', 'Gestor', 'laranja'), op('RESPONSAVEL_AGENCIA', 'Responsável da agência', 'cinza')];
-const ESTADOS = [op('ATIVO', 'Ativo', 'verde'), op('INATIVO', 'Inativo', 'cinza'), op('PENDENTE', 'Pendente', 'laranja')];
+const FUNCOES = [op('PROMOTORA', 'Promotora', 'azul'), op('SUPERVISOR', 'Supervisor', 'verde'), op('COORDENADOR', 'Coordenador', 'roxo'), op('GESTOR', 'Gestor', 'amarelo'), op('RESPONSAVEL_AGENCIA', 'Responsável da agência', 'cinza')];
+const ESTADOS = [op('ATIVO', 'Ativo', 'verde'), op('INATIVO', 'Inativo', 'cinza'), op('PENDENTE', 'Pendente', 'amarelo')];
 
 /**
  * Pessoa da gestão (réplica de PessoaGestao): cadastro de quem aparece no painel da empresa. Só a gestão grava (o Base44 só deixa o
