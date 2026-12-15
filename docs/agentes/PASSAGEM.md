@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-15 · T17h (faixa C) · PR (ver título 'T17h') · pronto (verificar passou) · 2 passos: regras puras `campo/acoes-ecra.ts` (+3 testes); ecrã `/acoes-campo` (só leitura: por estado, prazo, execução, custo) e entrada no menu. Restante [C]: ecrãs maiores (diário, cupões, presença), IA, rotas públicas e decisões do dono.
 - 2026-12-15 · T57l (faixa B) · PR (ver título 'T57l') · pronto (verificar passou) · 2 passos: (1) regras puras `kubuka/entregas-ecra.ts` (+5 testes); (2) ecrã `/entregas` (grupos por estado/data, botão «Saiu», resumo de retornos) e entrada no menu Operação. Restante [B]: portal do cliente (T58), prospeção, inteligência de mercado, IA, decisões do dono.
 - 2026-12-15 · I349 (faixa A, Issues) · PR (ver título 'I349') · a verificar · 1 passo: `.claude/agents/revisor.md` ganha trinco `em-revisao` (um revisor por PR) e confirmação de que o HEAD da branch é igual ao da remota antes de avançar a desenvolvimento. Fecha #349. Faixa A sem tarefa livre (TRBAC só falta regra trancada, TIA #203 e TLOGO #189 esperam o dono).
 - 2026-12-15 · T47g (faixa C) · PR (ver título 'T47g') · pronto (verificar passou) · 2 passos: regras puras `campo/ranking-ecra.ts` (+3 testes); ecrã `/ranking-campo` (pontos por pessoa, dia/semana/mês, só leitura) e entrada no menu. Restante [C]: ecrãs maiores (diário, ações, cupões, presença, destaques/selos), IA, rotas públicas e decisões do dono.
