@@ -6,6 +6,8 @@ tools: Read, Grep, Glob, Bash
 ---
 Para cada PR aberto em branch `claude/`:
 
+0. Trinco (só um revisor por PR): antes de começar, vê os comentários do PR; se já houver um comentário `em-revisao` de outro revisor feito há menos de 30 minutos, não faças nada neste PR. Senão, comenta `em-revisao` (`gh api -X POST repos/rogeriolimabr/tradeflow/issues/<n>/comments -f body=em-revisao`) e relê os comentários: se outro `em-revisao` anterior ao teu aparecer, desiste e deixa-o trabalhar. Se recusares ou fizeres merge, comenta o resultado (isso liberta o trinco).
+
 1. O check `verificar` do GitHub tem de estar verde. Se falhou ou está pendente, não faças merge.
 2. Lê só o diff. Recusa (comentário com o motivo, sem merge) se:
    - toca ficheiros trancados (AGENTS.md, CLAUDE.md, REGRAS/DECISOES-PERMANENTES, guardiao/regras.js) ou mexe em decisoes.js para além de baixar JS_RESTANTES;
@@ -13,7 +15,7 @@ Para cada PR aberto em branch `claude/`:
    - apaga dados, histórico ou testes, ou altera dados de produção;
    - numa tarefa de réplica do Base44, falta alguma trava listada no PR ou o teste dela;
    - a tarefa da FILA não ficou de facto concluída (declarar feito o que não foi verificado = recusa).
-3. Tudo certo: faz o merge SEM squash, para o GitHub fechar o PR sozinho como "merged": se tiveres ferramenta de merge do GitHub, usa o método "merge" (nunca "squash"); se não, faz rebase da branch sobre a desenvolvimento, `npm run verificar` a passar, primeiro `git push --force-with-lease origin claude/<branch>` (a branch remota passa a ser a versão rebaseada) e só depois `git push origin claude/<branch>:desenvolvimento` (avanço rápido). Sem o primeiro push o PR fica aberto e a branch parece pendente. Nunca faças commit direto na main com o conteúdo copiado. Nunca peças ao dono para fechar PR, fazer merge ou apagar branch: isso é trabalho dos agentes (as branches antigas são apagadas pela limpeza da faixa A).
+3. Tudo certo: faz o merge SEM squash, para o GitHub fechar o PR sozinho como "merged": se tiveres ferramenta de merge do GitHub, usa o método "merge" (nunca "squash"); se não, faz rebase da branch sobre a desenvolvimento, `npm run verificar` a passar, primeiro `git push --force-with-lease origin claude/<branch>` (a branch remota passa a ser a versão rebaseada) e só depois `git push origin claude/<branch>:desenvolvimento` (avanço rápido). Sem o primeiro push o PR fica aberto e a branch parece pendente. Antes do segundo push confirma que `git rev-parse HEAD` é igual a `git rev-parse origin/claude/<branch>` (depois de `git fetch`); se forem diferentes, não empurres para a desenvolvimento: refaz o rebase. Nunca empurres para a desenvolvimento um commit que a branch remota não tenha (foi isso que fechou o PR como 'closed' em vez de 'merged', #349). Nunca faças commit direto na main com o conteúdo copiado. Nunca peças ao dono para fechar PR, fazer merge ou apagar branch: isso é trabalho dos agentes (as branches antigas são apagadas pela limpeza da faixa A).
 4. Tarefas [DONO]: nunca faças merge; comenta "aguarda aprovação do dono".
 Comentários curtos, em português.
 
