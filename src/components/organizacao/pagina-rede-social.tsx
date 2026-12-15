@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
@@ -25,10 +27,11 @@ export function PaginaRedeSocial() {
   const { usuario } = useSessao();
   const amizades = useCarregar(() => recursos.listar('amizades_rede_social', { limite: 200 }), []) as Carga<Lista<AmizadeEcra>>;
   const pessoas = useCarregar(() => recursos.listar('usuarios', { limite: 200 }), []) as Carga<Lista<PessoaEcra>>;
+  const [termo, setTermo] = useState('');
   const euId = String((usuario as { id?: string } | null)?.id ?? '');
   const resumo = resumoAmizades(amizades.dados?.itens ?? [], euId);
   // sem permissão para listar utilizadores, a lista de sugestões fica vazia (não é erro do ecrã)
-  const sugeridas = pessoasSugeridas(pessoas.dados?.itens ?? [], amizades.dados?.itens ?? [], euId, '', 5);
+  const sugeridas = pessoasSugeridas(pessoas.dados?.itens ?? [], amizades.dados?.itens ?? [], euId, termo, termo.trim() ? 10 : 5);
   const erro = posts.erro ?? stories.erro ?? comentarios.erro;
   const pronto = posts.dados && stories.dados && comentarios.dados;
   const feed = posts.dados ? feedVisivel(posts.dados.itens) : [];
@@ -40,9 +43,10 @@ export function PaginaRedeSocial() {
       <CabecalhoPagina titulo="Rede social" descricao="Stories do dia e publicações da equipa." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {erro && <ErroCarga erro={erro} aoTentar={() => { posts.recarregar(); stories.recarregar(); comentarios.recarregar(); }} />}
       {!pronto && !erro && <Carregando />}
-      {amizades.dados && (resumo.recebidos.length > 0 || resumo.amigos.length > 0 || sugeridas.length > 0) && (
+      {amizades.dados && (resumo.recebidos.length > 0 || resumo.amigos.length > 0 || sugeridas.length > 0 || (pessoas.dados?.itens.length ?? 0) > 0) && (
         <section className="mb-4">
           <h2 className="mb-2 text-sm font-medium">Amigos</h2>
+          <Input type="search" value={termo} onChange={(e: { target: { value: string } }) => setTermo(e.target.value)} placeholder="Pesquisar pessoas da equipa" aria-label="Pesquisar pessoas da equipa" className="mb-2" />
           <ul className="grid gap-2">
             {resumo.recebidos.map((a) => (
               <li key={a.id} className="bg-card flex items-center justify-between gap-3 rounded-xl border p-3">
@@ -56,6 +60,7 @@ export function PaginaRedeSocial() {
                 <Badge variant="outline" className="shrink-0">Amigo</Badge>
               </li>
             ))}
+            {termo.trim() && !sugeridas.length && <li className="text-muted-foreground text-sm">Nenhuma pessoa encontrada.</li>}
             {sugeridas.map((p) => (
               <li key={p.id} className="bg-card text-muted-foreground flex items-center justify-between gap-3 rounded-xl border p-3">
                 <span className="truncate">{p.nome ?? '—'}</span>
