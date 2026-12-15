@@ -75,3 +75,23 @@ test('supervisor da carteira (T53r): chefia ativa da empresa; trocar só a admin
     assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { supervisor_id: sup2.id }).supervisor_id, sup2.id);
   } finally { t.fechar(); }
 });
+
+test('trava (#212): limpar e reatribuir vendedor ou supervisor não contorna a administração', () => {
+  const t = ambiente();
+  try {
+    const agora = new Date().toISOString();
+    const base = { empresa_id: t.emp1.id, criado_por: t.admin.id, criado_em: agora, atualizado_em: agora, arquivado: 0, versao: 1 };
+    const a = t.store.inserir('colaboradores', { ...base, nome: 'Vend A', funcao: 'VENDEDOR', status: 'ATIVO' });
+    const b = t.store.inserir('colaboradores', { ...base, nome: 'Vend B', funcao: 'VENDEDOR', status: 'ATIVO' });
+    const cli = t.registros.criar(t.admin, 'crm_clientes', { nome: 'Salão Q', telefone: '923000011', empresa_id: t.emp1.id });
+    t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: a.id });
+    // gestor não limpa (nem troca) o vendedor já atribuído
+    assert.equal(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { vendedor_id: null })).status, 403);
+    assert.equal(erroDe(() => t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { vendedor_id: b.id })).status, 403);
+    // editar outros campos mantém o vendedor e continua permitido
+    t.registros.atualizar(t.gestor1, 'crm_clientes', cli.id, { nome: 'Salão Q2' });
+    // a administração limpa e reatribui
+    t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: null });
+    assert.equal(t.registros.atualizar(t.admin, 'crm_clientes', cli.id, { vendedor_id: b.id }).vendedor_id, b.id);
+  } finally { t.fechar(); }
+});

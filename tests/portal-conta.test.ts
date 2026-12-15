@@ -46,6 +46,9 @@ test('só a administração pré-visualiza; conta inativa não dá dados', () =>
     const r = portal(t.admin, { preview: true, conta_id: outra.id });
     assert.equal(r.preview, true); assert.equal(r.conta.id, outra.id);
     assert.equal(erroDe(() => portal(t.admin, { preview: true, conta_id: 'inexistente' })).status, 404);
+    // #200: ?modo=preview procura a mesma conta que preview=true
+    const m = portal(t.admin, { modo: 'preview', conta_id: outra.id });
+    assert.equal(m.preview, true); assert.equal(m.conta.id, outra.id);
     t.registros.atualizar(t.admin, 'contas_contratantes', conta.id, { status: 'INATIVO' });
     assert.equal(erroDe(() => portal(cliente, { modulo: 'stock' })).status, 403);
   } finally { t.fechar(); }

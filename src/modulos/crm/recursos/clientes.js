@@ -61,6 +61,13 @@ export const crmClientes = definirRecurso({
       // T53l: quem tem cadastro de equipa ATIVO fica limitado à matriz da sua função (criar_cliente/editar_cliente).
       exigirFuncaoEquipa(servicos.store, usuario, atual ? 'editar_cliente' : 'criar_cliente');
       if (!atual && !definir?.origem) { valores.origem = 'CRM'; final.origem = 'CRM'; }
+      // #212: trocar OU limpar o vendedor/supervisor de uma carteira já atribuída é só da administração (limpar e reatribuir não contorna).
+      if (atual && !vazio(atual.vendedor_id) && (vazio(final.vendedor_id) || final.vendedor_id !== atual.vendedor_id) && !ehAdmin(usuario)) {
+        throw Object.assign(new Error('Só a administração troca ou limpa o vendedor da carteira.'), { status: 403 });
+      }
+      if (atual && !vazio(atual.supervisor_id) && (vazio(final.supervisor_id) || final.supervisor_id !== atual.supervisor_id) && !ehAdmin(usuario)) {
+        throw Object.assign(new Error('Só a administração troca ou limpa o supervisor da carteira.'), { status: 403 });
+      }
       // T53p (réplica de atribuirCarteira): mudar o vendedor de um cliente já existente só pela administração,
       // e o responsável tem de existir, ser da empresa e ter acesso ativo.
       if (!vazio(final.vendedor_id) && final.vendedor_id !== (atual?.vendedor_id ?? null)) {

@@ -43,8 +43,9 @@ export function criarServidorCrm({ store, registros }) {
    * permitidos; com `modulo`, recusa se a conta estiver inativa ou o módulo não for visível. Nunca devolve custos nem notas internas.
    */
   function portalConta(usuario, pedido = {}) {
+    const previa = pedido.preview === true || pedido.modo === 'preview'; // #200: as regras aceitam as duas formas
     const conta = pedido.conta_id || usuario.conta_contratante_id
-      ? store.obter('contas_contratantes', String(pedido.preview ? pedido.conta_id : usuario.conta_contratante_id ?? '')) ?? null
+      ? store.obter('contas_contratantes', String(previa ? pedido.conta_id : usuario.conta_contratante_id ?? '')) ?? null
       : null;
     const perfil = { funcao: FUNCAO_PORTAL[usuario.papel] ?? 'OUTRO', conta_contratante_id: usuario.conta_contratante_id ?? null, is_teste: conta?.is_teste === true };
     const visiveis = String(conta?.modulos_visiveis ?? '').split(',').map((m) => m.trim()).filter(Boolean); // texto no recurso; vazio = todos
