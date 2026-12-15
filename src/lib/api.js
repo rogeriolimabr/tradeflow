@@ -116,6 +116,10 @@ export const quero = {
   metas: (q) => api(`/quero/metas${consulta(q)}`),
   /** Venda direta (só a gestão): pedido, stock, entrega e venda no mesmo ato; reenvio com o mesmo request_id não duplica. */
   vendaDireta: (corpo) => api('/quero/venda-direta', { metodo: 'POST', corpo }),
+  /** Cancelamento em lote de vendas confirmadas (modo prever | lote; só admin/gestor). */
+  cancelarLote: (corpo) => api('/quero/cancelar-lote', { metodo: 'POST', corpo }),
+  /** Reconciliação de anulações (modo prever | executar; só admin/gestor). */
+  reconciliarAnulacoes: (corpo) => api('/quero/reconciliar', { metodo: 'POST', corpo }),
 };
 export const kubuka = {
   saldos: (q) => api(`/kubuka/saldos${consulta(q)}`),
