@@ -1,6 +1,6 @@
-import { PaginaRanking } from '@/components/organizacao/pagina-ranking';
+import { PaginaRanking } from '@/components/campo/pagina-ranking';
 
-export const metadata = { title: 'Ranking das campanhas' };
+export const metadata = { title: 'Ranking do campo' };
 
 export default function Ranking() {
   return <PaginaRanking />;
