@@ -127,3 +127,22 @@ test('trava: comentário só em post existente da empresa e no feed; imutável; 
     assert.equal(erroDe(() => com({})).status, 409);
   } finally { t.fechar(); }
 });
+
+test('trava (#271): comentários seguem o escopo do post (AMIGOS e removido do feed); não se comenta o que não se vê', () => {
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.promotor1, 'posts_rede_social', { empresa_id: t.emp1.id, texto: 'só amigos', visibilidade: 'AMIGOS' });
+    const c = t.registros.criar(t.promotor1, 'comentarios_rede_social', { empresa_id: t.emp1.id, post_id: p.id, texto: 'meu' });
+    const outro = promotor2(t);
+    const ids = (q: Amb['gestor1']) => t.registros.listar(q, 'comentarios_rede_social', {}).itens.map((r) => String(r.id));
+    assert.equal(ids(outro).includes(String(c.id)), false);
+    assert.equal(ids(t.promotor1).includes(String(c.id)), true);
+    assert.equal(ids(t.gestor1).includes(String(c.id)), true);
+    assert.equal(erroDe(() => t.registros.criar(outro, 'comentarios_rede_social', { empresa_id: t.emp1.id, post_id: p.id, texto: 'intruso' })).status, 403);
+    const p2 = post(t, t.promotor1);
+    const c2 = t.registros.criar(t.promotor1, 'comentarios_rede_social', { empresa_id: t.emp1.id, post_id: p2.id, texto: 'a' });
+    assert.equal(ids(outro).includes(String(c2.id)), true);
+    t.registros.atualizar(t.gestor1, 'posts_rede_social', String(p2.id), { moderacao_status: 'REJEITADO', moderacao_motivo: 'x' });
+    assert.equal(ids(outro).includes(String(c2.id)), false);
+  } finally { t.fechar(); }
+});

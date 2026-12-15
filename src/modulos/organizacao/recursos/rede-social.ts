@@ -23,6 +23,10 @@ export function lerIds(bruto: unknown): string[] { // tipo-unknown: valor da bas
  * gestão cria; curtidas só pela ação `curtir` (uma por pessoa, alterna); posts removidos só o autor e a gestão veem.
  * Visibilidade AMIGOS: sem entidade de amizade, vê só o autor e a gestão (conservador).
  */
+/** Quem vê a publicação: removida do feed ou AMIGOS só o autor e a gestão (sem entidade de amizade, conservador). */
+const postVisivel = (r: Record<string, unknown>, uid: string, gestao: boolean): boolean => // tipo-unknown: registo genérico, só lê campos conhecidos
+  r.moderacao_status === 'REJEITADO' || r.visibilidade === 'AMIGOS' ? gestao || r.autor_id === uid : true;
+
 export const postsRedeSocial = definirRecurso({
   nome: 'posts_rede_social',
   rotulo: 'Rede social',
@@ -48,12 +52,7 @@ export const postsRedeSocial = definirRecurso({
     { nome: 'moderado_por', rotulo: 'Removido por', tipo: 'texto', somenteLeitura: true, max: 120, secao: 'Moderação' },
     { nome: 'moderado_em', rotulo: 'Removido em', tipo: 'dataHora', somenteLeitura: true, secao: 'Moderação' },
   ],
-  escopo: (r, { usuario, pode }) => {
-    const gestao = modera(pode);
-    const meu = r.autor_id === usuario.id;
-    if (r.moderacao_status === 'REJEITADO' || r.visibilidade === 'AMIGOS') return gestao || meu;
-    return true;
-  },
+  escopo: (r, { usuario, pode }) => postVisivel(r, usuario.id, modera(pode)),
   distribuicoes: [{ titulo: 'Publicações por tipo', campo: 'tipo' }],
   regras: {
     antesDeGravar({ usuario, atual, valores, final, erros, pode, falhar, definir }) {
@@ -147,7 +146,7 @@ export const storiesRedeSocial = definirRecurso({
 
 /**
  * Comentário de uma publicação (o Base44 guarda-os dentro do post; aqui é um recurso próprio para ter autor e hora do
- * servidor): texto obrigatório, post da mesma empresa e ainda no feed; imutável; só o autor ou a gestão arquivam.
+ * servidor): texto obrigatório, post da mesma empresa e ainda no feed; imutável; só a gestão arquiva (permissão `arquivar`); só vê os comentários quem vê a publicação.
  */
 export const comentariosRedeSocial = definirRecurso({
   nome: 'comentarios_rede_social',
@@ -163,14 +162,20 @@ export const comentariosRedeSocial = definirRecurso({
     { nome: 'autor_id', rotulo: 'ID do autor', tipo: 'texto', somenteLeitura: true, max: 80 },
     { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', somenteLeitura: true, max: 120, lista: true },
   ],
+  /** O comentário segue o escopo do post: quem não vê a publicação não vê os comentários dela. */
+  escopo: (r, { usuario, pode, obter }) => {
+    const p = obter('posts_rede_social', String(r.post_id ?? ''));
+    return p ? postVisivel(p, usuario.id, modera(pode)) : modera(pode);
+  },
   regras: {
-    antesDeGravar({ usuario, atual, valores, final, servicos, falhar }) {
+    antesDeGravar({ usuario, atual, valores, final, servicos, falhar, pode }) {
       if (atual) return falhar(409, 'O comentário não se altera depois de publicado.');
       const p = servicos.store.obter('posts_rede_social', String(final.post_id));
       if (!p) return falhar(422, 'Publicação inexistente.');
       const empresa = String(final.empresa_id ?? usuario.empresa_id ?? '');
       if (String(p.empresa_id ?? '') !== empresa) return falhar(403, 'A publicação é de outra empresa.');
       if (p.moderacao_status === 'REJEITADO' || p.arquivado) return falhar(409, 'A publicação foi removida do feed.');
+      if (!postVisivel(p, usuario.id, modera(pode))) return falhar(403, 'Não vê esta publicação.');
       valores.autor_id = usuario.id; final.autor_id = usuario.id;
       valores.autor_nome = usuario.nome ?? null; final.autor_nome = usuario.nome ?? null;
     },
