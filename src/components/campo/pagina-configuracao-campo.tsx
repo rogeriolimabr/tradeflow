@@ -1,0 +1,54 @@
+'use client';
+
+import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { Carregando } from '@/components/comum/carregando';
+import { ErroCarga } from '@/components/comum/erro-carga';
+import { EstadoVazio } from '@/components/comum/estado-vazio';
+import { useCarregar } from '@/hooks/use-carregar';
+import { recursos } from '@/lib/api';
+import { agruparDefinicoes, ordenarLogConfiguracao, valorDaDefinicao, type DefinicaoEcra, type EntradaLogEcra } from '@/modulos/campo/configuracao-ecra';
+
+type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
+
+/** Configuração do campo (réplica do app Campo): só leitura; definições por grupo e as últimas alterações do log. */
+export function PaginaConfiguracaoCampo() {
+  const defs = useCarregar(() => recursos.listar('configuracao_sistema_campo', { limite: 200 }), []) as Carga<{ itens: DefinicaoEcra[] }>;
+  const log = useCarregar(() => recursos.listar('log_configuracao_campo', { limite: 50 }), []) as Carga<{ itens: EntradaLogEcra[] }>;
+  const grupos = agruparDefinicoes(defs.dados?.itens ?? []);
+  const entradas = ordenarLogConfiguracao(log.dados?.itens ?? []);
+
+  return (
+    <div>
+      <CabecalhoPagina titulo="Configuração do campo" descricao="Interruptores e valores do campo, e quem os alterou." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      {defs.erro && <ErroCarga erro={defs.erro} aoTentar={defs.recarregar} />}
+      {defs.carregando && !defs.dados && <Carregando />}
+      {defs.dados && !grupos.length && <EstadoVazio titulo="Sem definições" texto="As definições do campo criadas pela gestão aparecem aqui." acao={null} />}
+      {grupos.map((g) => (
+        <section key={g.grupo} className="mb-4">
+          <h2 className="mb-2 text-sm font-medium">{g.grupo}</h2>
+          <ul className="grid gap-2">
+            {g.itens.map((d) => (
+              <li key={d.id} className="bg-card flex justify-between gap-2 rounded-xl border p-3 text-sm">
+                <span className="font-medium">{d.chave}</span>
+                <span className="text-muted-foreground">{valorDaDefinicao(d)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {entradas.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-medium">Últimas alterações</h2>
+          <ul className="grid gap-2">
+            {entradas.map((e) => (
+              <li key={e.id} className="bg-card rounded-xl border p-3">
+                <p className="text-sm">{e.resumo}</p>
+                <p className="text-muted-foreground text-xs">{e.usuario_email ?? 'sistema'} · {(e.data_hora ?? '').slice(0, 16).replace('T', ' ')}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
