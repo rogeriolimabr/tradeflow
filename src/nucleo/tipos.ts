@@ -179,7 +179,7 @@ export interface EntradaRecurso {
   readonly regras?: Regras;
   readonly opcaoAtiva?: (r: Registro) => boolean;
   /** Restringe a visibilidade dentro da empresa (ex.: o promotor só vê o que é seu). */
-  readonly escopo?: (registro: Registro, ctx: { usuario: Usuario; pode: (acao: string, chave: string) => boolean; obter: (recurso: string, id: string) => Registro | null }) => boolean;
+  readonly escopo?: (registro: Registro, ctx: { usuario: Usuario; pode: (acao: string, chave: string) => boolean; obter: (recurso: string, id: string) => Registro | null; achar: (recurso: string, campo: string, valor: string) => Registro | null }) => boolean;
 }
 
 /** Cadastro já com os valores por omissão aplicados (o que o núcleo usa). */

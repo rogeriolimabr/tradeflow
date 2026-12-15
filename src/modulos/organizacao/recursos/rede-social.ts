@@ -1,6 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
+import { parChave } from './amizades.ts';
 
 /** Quem modera o feed (admin e gestão): mesma permissão que arquiva noutros recursos. */
 const modera = (pode: (acao: string, recurso: string) => boolean) => pode('arquivar', 'posts_rede_social');
@@ -21,11 +22,18 @@ export function lerIds(bruto: unknown): string[] { // tipo-unknown: valor da bas
  * do servidor; o post nasce APROVADO (moderação prévia desligada pelo dono em 13/11/2026); só a gestão remove do feed (REJEITADO,
  * com motivo obrigatório, carimbando quem e quando); só o autor edita o seu post; tipos automáticos (conquista, insight…) só a
  * gestão cria; curtidas só pela ação `curtir` (uma por pessoa, alterna); posts removidos só o autor e a gestão veem.
- * Visibilidade AMIGOS: sem entidade de amizade, vê só o autor e a gestão (conservador).
+ * Visibilidade AMIGOS: vê o autor, a gestão e quem tem amizade ACEITE com o autor (par_chave).
  */
-/** Quem vê a publicação: removida do feed ou AMIGOS só o autor e a gestão (sem entidade de amizade, conservador). */
-const postVisivel = (r: Record<string, unknown>, uid: string, gestao: boolean): boolean => // tipo-unknown: registo genérico, só lê campos conhecidos
-  r.moderacao_status === 'REJEITADO' || r.visibilidade === 'AMIGOS' ? gestao || r.autor_id === uid : true;
+type Achar = (recurso: string, campo: string, valor: string) => Record<string, unknown> | null; // tipo-unknown: registo genérico
+/** Quem vê a publicação: removida do feed só o autor e a gestão; AMIGOS também os amigos aceites do autor. */
+export const postVisivel = (r: Record<string, unknown>, uid: string, gestao: boolean, achar?: Achar): boolean => { // tipo-unknown: registo genérico, só lê campos conhecidos
+  if (gestao || r.autor_id === uid) return true;
+  if (r.moderacao_status === 'REJEITADO') return false;
+  if (r.visibilidade !== 'AMIGOS') return true;
+  const autor = String(r.autor_id ?? '');
+  if (!achar || !autor || !uid) return false;
+  return achar('amizades_rede_social', 'par_chave', parChave(autor, uid))?.status === 'ACEITE';
+};
 
 export const postsRedeSocial = definirRecurso({
   nome: 'posts_rede_social',
@@ -52,7 +60,7 @@ export const postsRedeSocial = definirRecurso({
     { nome: 'moderado_por', rotulo: 'Removido por', tipo: 'texto', somenteLeitura: true, max: 120, secao: 'Moderação' },
     { nome: 'moderado_em', rotulo: 'Removido em', tipo: 'dataHora', somenteLeitura: true, secao: 'Moderação' },
   ],
-  escopo: (r, { usuario, pode }) => postVisivel(r, usuario.id, modera(pode)),
+  escopo: (r, { usuario, pode, achar }) => postVisivel(r, usuario.id, modera(pode), achar),
   distribuicoes: [{ titulo: 'Publicações por tipo', campo: 'tipo' }],
   regras: {
     antesDeGravar({ usuario, atual, valores, final, erros, pode, falhar, definir }) {
@@ -163,9 +171,9 @@ export const comentariosRedeSocial = definirRecurso({
     { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', somenteLeitura: true, max: 120, lista: true },
   ],
   /** O comentário segue o escopo do post: quem não vê a publicação não vê os comentários dela. */
-  escopo: (r, { usuario, pode, obter }) => {
+  escopo: (r, { usuario, pode, obter, achar }) => {
     const p = obter('posts_rede_social', String(r.post_id ?? ''));
-    return p ? postVisivel(p, usuario.id, modera(pode)) : modera(pode);
+    return p ? postVisivel(p, usuario.id, modera(pode), achar) : modera(pode);
   },
   regras: {
     antesDeGravar({ usuario, atual, valores, final, servicos, falhar, pode }) {

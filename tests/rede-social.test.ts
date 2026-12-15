@@ -146,3 +146,24 @@ test('trava (#271): comentários seguem o escopo do post (AMIGOS e removido do f
     assert.equal(ids(outro).includes(String(c2.id)), false);
   } finally { t.fechar(); }
 });
+
+test('T32g: post AMIGOS vê-se só com amizade ACEITE com o autor (pendente e desfeita não valem); comentários seguem', () => {
+  const t = ambiente();
+  try {
+    const u = t.registros.criar(t.admin, 'usuarios', { nome: 'Amiga', email: 'amiga@x.ao', papel: 'promotor', empresa_id: t.emp1.id });
+    const amiga = { id: String(u.id), nome: 'Amiga', papel: 'promotor', ativo: true, empresa_id: t.emp1.id };
+    const p = t.registros.criar(t.promotor1, 'posts_rede_social', { empresa_id: t.emp1.id, texto: 'só amigos', visibilidade: 'AMIGOS' });
+    const c = t.registros.criar(t.promotor1, 'comentarios_rede_social', { empresa_id: t.emp1.id, post_id: p.id, texto: 'meu' });
+    const vePost = () => t.registros.listar(amiga, 'posts_rede_social', {}).itens.some((r) => r.id === p.id);
+    const veCom = () => t.registros.listar(amiga, 'comentarios_rede_social', {}).itens.some((r) => r.id === c.id);
+    assert.equal(vePost(), false);
+    const a = t.registros.criar(t.promotor1, 'amizades_rede_social', { destinatario_id: amiga.id, empresa_id: t.emp1.id });
+    assert.equal(vePost(), false); // pendente
+    t.registros.executarAcao(amiga, 'amizades_rede_social', String(a.id), 'aceitar');
+    assert.equal(vePost(), true);
+    assert.equal(veCom(), true);
+    t.registros.executarAcao(amiga, 'amizades_rede_social', String(a.id), 'desfazer');
+    assert.equal(vePost(), false);
+    assert.equal(veCom(), false);
+  } finally { t.fechar(); }
+});
