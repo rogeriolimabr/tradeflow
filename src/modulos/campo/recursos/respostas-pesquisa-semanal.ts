@@ -58,7 +58,7 @@ export const respostasPesquisaSemanal = definirRecurso({
       if (!conjunto) { falhar(403, 'O teu perfil não está classificado para responder à pesquisa.'); return; }
       const dadas = lerRespostas(final.respostas_json);
       if (!dadas) { erros.respostas_json = 'As respostas têm de ser um objeto JSON {id da pergunta: texto}.'; return; }
-      const perguntas = perguntasDoConjunto(servicos.registros.filtrar(usuario, 'perguntas_pesquisa_semanal', { pesquisa_id: String(pesquisa.id) }), conjunto, funcao);
+      const perguntas = perguntasDoConjunto(servicos.registros.filtrar(usuario, 'perguntas_pesquisa_semanal', { pesquisa_id: String(pesquisa.id) }), conjunto);
       const lerOpcoes = (v: unknown): string[] => { try { const o: unknown = JSON.parse(String(v)); return Array.isArray(o) ? o.map(String) : []; } catch { return []; } }; // tipo-unknown: JSON guardado, lido como lista de textos
       const r = avaliarResposta(
         perguntas.map((p) => ({ id: String(p.id), bloco: Number(p.bloco ?? 1), opcoes: vazio(p.opcoes) ? [] : lerOpcoes(p.opcoes), tipoResposta: String(p.tipo_resposta ?? 'TEXTO') })),

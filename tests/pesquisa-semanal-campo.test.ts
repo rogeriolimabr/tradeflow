@@ -32,8 +32,8 @@ test('regras puras: conjunto por função, blocos obrigatórios, opções e pont
   const ok = avaliarResposta(ps, { a: 'correu bem', c: 'Kero' }, 2);
   assert.equal(ok.erro, null);
   assert.equal(ok.respondidas, 2); assert.equal(ok.total, 3); assert.equal(ok.aproveitamento, 67); assert.equal(ok.pontos, 4);
-  const todas = [{ funcao_alvo: 'CAMPO' }, { funcao_alvo: 'SUPERVISOR' }, { funcao_alvo: 'PROMOTOR', tema: 'TRADEFLOW' }, { funcao_alvo: 'CAMPO', versao_pergunta: 'anterior' }];
-  assert.equal(perguntasDoConjunto(todas, 'CAMPO', 'PROMOTOR').length, 2);
+  const todas = [{ funcao_alvo: 'CAMPO' }, { funcao_alvo: 'SUPERVISOR' }, { funcao_alvo: 'CAMPO', tema: 'TRADEFLOW' }, { funcao_alvo: 'CAMPO', versao_pergunta: 'anterior' }];
+  assert.equal(perguntasDoConjunto(todas, 'CAMPO').length, 2);
 });
 
 test('trava: pesquisa única por semana, semana fixa, só a gestão escreve e não se arquiva', () => {
