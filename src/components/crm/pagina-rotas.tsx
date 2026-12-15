@@ -14,7 +14,8 @@ import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { dataLuanda } from '@/modulos/quero/painel-vendedor-ecra';
-import { acaoDaRota, agruparRotas, contarRotas, type RotaEcra } from '@/modulos/crm/rotas-ecra';
+import { useConfirmar } from '@/components/app/confirmacao';
+import { acaoDaRota, agruparRotas, confirmacaoDaAcaoRota, contarRotas, type RotaEcra } from '@/modulos/crm/rotas-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type Lista<T> = { itens: T[] };
@@ -28,6 +29,7 @@ const ROTULO_ESTADO: Record<string, string> = { PLANEADA: 'Planeada', INICIADA: 
  */
 export function PaginaRotas() {
   const { usuario } = useSessao();
+  const confirmar = useConfirmar() as ((o: { titulo: string; texto: string; rotulo: string }) => Promise<boolean>) | null;
   const [aExecutar, setAExecutar] = useState<string | null>(null);
   const rotas = useCarregar(() => recursos.listar('crm_rotas', { limite: 200 }), []) as Carga<Lista<RotaEcra>>;
   const podeEditar = pode(usuario, 'editar', 'crm_rotas');
@@ -37,6 +39,8 @@ export function PaginaRotas() {
   const c = contarRotas(lista);
 
   const executar = async (id: string, acao: 'iniciar' | 'concluir') => {
+    const pedido = confirmacaoDaAcaoRota(acao);
+    if (pedido && confirmar && !(await confirmar(pedido))) return;
     setAExecutar(id);
     try {
       await recursos.acao('crm_rotas', id, acao);

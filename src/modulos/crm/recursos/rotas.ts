@@ -2,6 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { pode } from '../../../nucleo/permissoes.ts';
+import { CONFIRMAR_CONCLUIR_ROTA } from '../rotas-ecra.ts';
 
 const MODALIDADES = [op('VISITA_CLIENTES', 'Visita a clientes', 'azul'), op('PROSPECCAO', 'Prospeção', 'verde'), op('MISTA', 'Mista', 'amarelo')];
 const EXECUCAO = [op('PLANEADA', 'Planeada', 'cinza'), op('INICIADA', 'Iniciada', 'azul'), op('CONCLUIDA', 'Concluída', 'verde')];
@@ -107,7 +108,7 @@ export const crmRotas = definirRecurso({
         return servicos.registros.atualizar(usuario, 'crm_rotas', String(registro.id), {}, { porServico: true, definir: { status_execucao: 'INICIADA', iniciada_em: new Date().toISOString() } });
       } },
     { chave: 'concluir', rotulo: 'Concluir rota', icone: 'acao', permissao: 'editar', visivel: (r) => !r.arquivado && r.status_execucao === 'INICIADA',
-      confirmar: { titulo: 'Concluir a rota?', texto: 'Terminar a execução não significa que os objetivos foram atingidos.', rotulo: 'Concluir' },
+      confirmar: { ...CONFIRMAR_CONCLUIR_ROTA },
       executar: ({ registro, usuario, servicos, falhar }) => {
         if (registro.status_execucao === 'CONCLUIDA') return registro;
         if (registro.status_execucao !== 'INICIADA') falhar(409, 'Inicie a rota antes de concluir.');

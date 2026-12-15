@@ -36,3 +36,14 @@ test('rotas: o botão é iniciar se planeada, concluir se iniciada, nada se conc
 test('rotas: contagem por execução ignora arquivadas', () => {
   assert.deepEqual(contarRotas(rotas), { PLANEADA: 4, INICIADA: 1, CONCLUIDA: 1 });
 });
+
+test('rotas: concluir pede a confirmação (#359), a mesma do recurso; iniciar executa logo', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { confirmacaoDaAcaoRota, CONFIRMAR_CONCLUIR_ROTA } = await import('../src/modulos/crm/rotas-ecra.ts');
+  assert.equal(confirmacaoDaAcaoRota('iniciar'), null);
+  assert.deepEqual(confirmacaoDaAcaoRota('concluir'), CONFIRMAR_CONCLUIR_ROTA);
+  const recurso = readFileSync(new URL('../src/modulos/crm/recursos/rotas.ts', import.meta.url), 'utf8');
+  assert.match(recurso, /confirmar: \{ \.\.\.CONFIRMAR_CONCLUIR_ROTA \}/);
+  const ecra = readFileSync(new URL('../src/components/crm/pagina-rotas.tsx', import.meta.url), 'utf8');
+  assert.match(ecra, /confirmacaoDaAcaoRota\(acao\)/);
+});

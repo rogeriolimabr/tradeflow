@@ -34,6 +34,14 @@ export function agruparRotas(rotas: readonly RotaEcra[], hoje: string): GrupoRot
   return grupos.filter((g) => g.rotas.length > 0);
 }
 
+/** Confirmação de concluir: texto único, usado pela ação do recurso `crm_rotas` e pelo ecrã /rotas (#359). */
+export const CONFIRMAR_CONCLUIR_ROTA = { titulo: 'Concluir a rota?', texto: 'Terminar a execução não significa que os objetivos foram atingidos.', rotulo: 'Concluir' } as const;
+
+/** Confirmação que o botão pede antes de executar a ação (só concluir pede); `null` = executa logo. */
+export function confirmacaoDaAcaoRota(acao: 'iniciar' | 'concluir'): typeof CONFIRMAR_CONCLUIR_ROTA | null {
+  return acao === 'concluir' ? CONFIRMAR_CONCLUIR_ROTA : null;
+}
+
 /** Ação que o botão da rota oferece: só o servidor decide (permissão, estado); aqui só se escolhe qual mostrar. */
 export function acaoDaRota(rota: Pick<RotaEcra, 'status_execucao' | 'arquivado'>): 'iniciar' | 'concluir' | null {
   if (rota.arquivado) return null;
