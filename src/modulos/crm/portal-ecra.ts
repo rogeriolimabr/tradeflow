@@ -5,8 +5,8 @@ const ROTULOS: Record<string, string> = {
   'visao-geral': 'Visão geral', dashboard: 'Painel', lojas: 'Lojas', visitas: 'Visitas', stock: 'Stock', 'stock-armazem': 'Stock do armazém',
   pedidos: 'Pedidos', entregas: 'Entregas', vendas: 'Vendas', rotas: 'Rotas', marketing: 'Marketing', 'valor-distribuidor': 'Valor do distribuidor',
 };
-/** Módulos com consulta já ligada no servidor (GET /api/crm/portal?modulo= ou /portal/marketing); os outros mostram só «em breve». */
-const COM_DADOS = new Set(['lojas', 'pedidos', 'entregas', 'vendas', 'marketing']);
+/** Módulos com consulta já ligada no servidor (GET /api/crm/portal?modulo=); os outros mostram só «em breve». */
+const COM_DADOS = new Set(['lojas', 'pedidos', 'entregas', 'vendas']);
 
 /** Separadores do portal pela ordem que o servidor devolveu (só os módulos visíveis da conta); desconhecidos ficam com a chave como nome. */
 export function modulosDoPortal(modulos: readonly string[]): ModuloPortalEcra[] {

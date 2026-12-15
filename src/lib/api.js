@@ -126,6 +126,11 @@ export const kubuka = {
   saldos: (q) => api(`/kubuka/saldos${consulta(q)}`),
 };
 
+/** CRM: portal do cliente (modulo opcional; preview=true e conta_id só para a administração). */
+export const crm = {
+  portal: (q) => api(`/crm/portal${consulta(q)}`),
+};
+
 /** Organização: ranking MAIS_ATIVO de uma campanha (campanha_id) e dossiê executivo da empresa. */
 export const organizacao = {
   ranking: (q) => api(`/organizacao/ranking${consulta(q)}`),
