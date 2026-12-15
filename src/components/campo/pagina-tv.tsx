@@ -1,0 +1,87 @@
+'use client';
+
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { useSessao } from '@/components/app/sessao';
+import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { Carregando } from '@/components/comum/carregando';
+import { ErroCarga } from '@/components/comum/erro-carga';
+import { EstadoVazio } from '@/components/comum/estado-vazio';
+import { useCarregar } from '@/hooks/use-carregar';
+import { recursos } from '@/lib/api';
+import { corDoAviso } from '@/modulos/campo/avisos-ecra';
+import { agruparPorCanal, anunciosParaMostrar, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
+
+type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
+type ErroDeApi = Error & { erros?: Record<string, string> };
+const https = (s: string | null | undefined) => (s && /^https:\/\//.test(s) ? s : null);
+
+/** TV TradeFlow (réplica de ConteudoTVCowbell/AnuncioTVCowbell): anúncios no período e conteúdos aprovados por canal; curtir uma vez por conteúdo. */
+export function PaginaTv() {
+  const { usuario } = useSessao();
+  const userId = (usuario as { id?: string } | null)?.id ?? null;
+  const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { limite: 100 }), []) as Carga<{ itens: AnuncioTvEcra[] }>;
+  const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { limite: 200 }), []) as Carga<{ itens: ConteudoTvEcra[] }>;
+  const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { limite: 500 }), []) as Carga<{ itens: CurtidaTvEcra[] }>;
+  const [aCurtir, setACurtir] = useState('');
+  const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
+  const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);
+  const canais = agruparPorCanal(conteudos.dados?.itens ?? []);
+
+  async function curtir(id: string) {
+    setACurtir(id);
+    try {
+      await recursos.criar('curtidas_tv', { conteudo_id: id });
+      curtidas.recarregar();
+    } catch (e) {
+      toast.error((e as ErroDeApi).message || 'Não foi possível curtir.');
+    } finally { setACurtir(''); }
+  }
+
+  return (
+    <div>
+      <CabecalhoPagina titulo="TV TradeFlow" descricao="Anúncios e conteúdos por canal." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      {(conteudos.erro || anuncios.erro) && <ErroCarga erro={(conteudos.erro ?? anuncios.erro) as Error} aoTentar={() => { conteudos.recarregar(); anuncios.recarregar(); }} />}
+      {conteudos.carregando && !conteudos.dados && <Carregando />}
+      {avisos.length > 0 && (
+        <ul className="mb-4 grid gap-2">
+          {avisos.map((a) => (
+            <li key={a.id} className="bg-card rounded-xl border p-3">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">{a.titulo}</p>
+                <Badge variant={corDoAviso(a.tipo)} className="">{a.tipo}</Badge>
+              </div>
+              <p className="text-sm whitespace-pre-line">{a.mensagem}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {conteudos.dados && !canais.length && <EstadoVazio titulo="Sem conteúdos" texto="Os conteúdos aprovados da TV aparecem aqui." acao={null} />}
+      {canais.map((g) => (
+        <section key={g.canal} className="mb-4">
+          <h2 className="mb-2 text-sm font-semibold">{g.canal}</h2>
+          <ul className="grid gap-2">
+            {g.itens.map((c) => {
+              const r = resumoCurtidas(curtidas.dados?.itens ?? [], c.id, userId);
+              const abrir = https(c.url_video) ?? https(c.url_documento) ?? https(c.link_externo);
+              return (
+                <li key={c.id} className="bg-card flex items-center gap-3 rounded-xl border p-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{c.destaque ? '⭐ ' : ''}{c.titulo}</p>
+                    {c.descricao && <p className="text-muted-foreground line-clamp-2 text-xs">{c.descricao}</p>}
+                    {abrir && <a href={abrir} target="_blank" rel="noopener noreferrer" className="text-primary text-xs underline">Abrir</a>}
+                  </div>
+                  <Button variant={r.curtiu ? 'default' : 'outline'} className="" size="sm" disabled={r.curtiu || aCurtir === c.id} onClick={() => curtir(c.id)}>
+                    {r.curtiu ? '♥' : '♡'} {r.total}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
