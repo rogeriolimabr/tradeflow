@@ -11,6 +11,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
+import { pode } from '@/nucleo/permissoes';
 import { corDoAviso } from '@/modulos/campo/avisos-ecra';
 import { agruparPorCanal, anunciosParaMostrar, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
 
@@ -22,6 +23,7 @@ const https = (s: string | null | undefined) => (s && /^https:\/\//.test(s) ? s 
 export function PaginaTv() {
   const { usuario } = useSessao();
   const userId = (usuario as { id?: string } | null)?.id ?? null;
+  const veTodas = Boolean(usuario && pode(usuario, 'ver_equipa', 'campo'));
   const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { limite: 100 }), []) as Carga<{ itens: AnuncioTvEcra[] }>;
   const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { limite: 200 }), []) as Carga<{ itens: ConteudoTvEcra[] }>;
   const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { limite: 500 }), []) as Carga<{ itens: CurtidaTvEcra[] }>;
@@ -64,7 +66,7 @@ export function PaginaTv() {
           <h2 className="mb-2 text-sm font-semibold">{g.canal}</h2>
           <ul className="grid gap-2">
             {g.itens.map((c) => {
-              const r = resumoCurtidas(curtidas.dados?.itens ?? [], c.id, userId);
+              const r = resumoCurtidas(curtidas.dados?.itens ?? [], c.id, userId, veTodas);
               const abrir = https(c.url_video) ?? https(c.url_documento) ?? https(c.link_externo);
               return (
                 <li key={c.id} className="bg-card flex items-center gap-3 rounded-xl border p-3">
@@ -74,7 +76,7 @@ export function PaginaTv() {
                     {abrir && <a href={abrir} target="_blank" rel="noopener noreferrer" className="text-primary text-xs underline">Abrir</a>}
                   </div>
                   <Button variant={r.curtiu ? 'default' : 'outline'} className="" size="sm" disabled={r.curtiu || aCurtir === c.id} onClick={() => curtir(c.id)}>
-                    {r.curtiu ? '♥' : '♡'} {r.total}
+                    {r.curtiu ? '♥' : '♡'}{r.total === null ? '' : ` ${r.total}`}
                   </Button>
                 </li>
               );

@@ -26,7 +26,12 @@ test('canais: nomes iguais sem maiúsculas/acentos juntam-se; sem canal vai para
 
 test('curtidas: conta por conteúdo e sabe se a pessoa já curtiu', () => {
   const l = [{ conteudo_id: 'a', user_id: 'u1' }, { conteudo_id: 'a', user_id: 'u2' }, { conteudo_id: 'b', user_id: 'u1' }];
-  assert.deepEqual(resumoCurtidas(l, 'a', 'u1'), { total: 2, curtiu: true });
-  assert.deepEqual(resumoCurtidas(l, 'a', 'u3'), { total: 2, curtiu: false });
-  assert.deepEqual(resumoCurtidas(l, 'a', null), { total: 2, curtiu: false });
+  assert.deepEqual(resumoCurtidas(l, 'a', 'u1', true), { total: 2, curtiu: true });
+  assert.deepEqual(resumoCurtidas(l, 'a', 'u3', true), { total: 2, curtiu: false });
+  assert.deepEqual(resumoCurtidas(l, 'a', null, true), { total: 2, curtiu: false });
+});
+
+test('curtidas: quem não vê a equipa não recebe um total (o servidor só lista as suas) — #353', () => {
+  const l = [{ conteudo_id: 'a', user_id: 'u1' }];
+  assert.deepEqual(resumoCurtidas(l, 'a', 'u1'), { total: null, curtiu: true });
 });
