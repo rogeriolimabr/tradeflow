@@ -5,7 +5,7 @@ export type ParticipanteVoucherEcra = { id: string; estado_troca: string; nome_c
 export const ROTULO_ESTADO_VOUCHER: Record<string, string> = { EM_REVISAO: 'Em revisão', VALIDA: 'Válida', ANULADA: 'Anulada' };
 
 const PESO: Record<string, number> = { EM_REVISAO: 0, VALIDA: 1, ANULADA: 2 };
-const inteiro = (v: unknown): number => (Number.isFinite(Number(v)) && v != null ? Math.max(0, Math.round(Number(v))) : 0);
+const inteiro = (v: number | null | undefined): number => (Number.isFinite(Number(v)) && v != null ? Math.max(0, Math.round(Number(v))) : 0);
 
 /** Em revisão primeiro; dentro do estado, o dia mais recente e o nome. */
 export function ordenarParticipantes<T extends ParticipanteVoucherEcra>(lista: readonly T[]): T[] {
