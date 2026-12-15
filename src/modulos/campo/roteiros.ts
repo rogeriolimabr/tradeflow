@@ -1,5 +1,6 @@
 // Regras puras do roteiro (réplica de Roteiro.jsx do Base44): estado de cada dia e cumprimento.
 import { z } from 'zod';
+import { CODIGOS_DIA } from './escalas.ts';
 
 export type DiaSemana = 'SEG' | 'TER' | 'QUA' | 'QUI' | 'SEX' | 'SAB' | 'DOM';
 export type EstadoDia = 'FOLGA' | 'SEM_ROTEIRO' | 'COM_ROTEIRO';
@@ -47,6 +48,21 @@ export function diasFolgaColetiva(empresaId: string, configuracaoJson: string | 
   }
   const proprios = (diasFolgaEmpresa ?? []).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6);
   return proprios.length > 0 ? proprios : [0];
+}
+
+/**
+ * Dias de folga (0 = domingo … 6 = sábado) a partir do recurso `folgas_empresa` (códigos DOM…SAB): a fonte única das folgas coletivas (#211).
+ * Só conta o que está ativo e não arquivado. Para os roteiros, o resultado entra em `diasFolgaColetiva` (sem registos ⇒ domingo);
+ * a escala das ações (`gerarEscala`) usa os mesmos registos, mas sem registos não salta nenhum dia.
+ */
+export function diasDeFolgasEmpresa(folgas: readonly { dia?: unknown; ativo?: unknown; arquivado?: unknown }[]): number[] { // tipo-unknown: linhas genéricas do armazenamento
+  const dias = new Set<number>();
+  for (const f of folgas) {
+    if (f.arquivado || f.ativo === false) continue;
+    const n = (CODIGOS_DIA as readonly string[]).indexOf(String(f.dia));
+    if (n >= 0) dias.add(n);
+  }
+  return [...dias].sort((a, b) => a - b);
 }
 
 /** A folga coletiva só vale para quem tem roteiro (repositor, promotor, supervisor). */

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro, planearLoteSupervisor, equipaDoLote, arquivarRota, historicoDeRotas } from '../src/modulos/campo/roteiros.ts';
+import { cumprimentoDoDia, diaDaSemanaDeData, diasFolgaColetiva, diasDeFolgasEmpresa, duplicarDia, ehFolgaDoColaborador, estadoDoDia, estadoDaLoja, gerarRoteirosDiarios, pedirRoteiro, progressoDoRoteiro, planearLoteSupervisor, equipaDoLote, arquivarRota, historicoDeRotas } from '../src/modulos/campo/roteiros.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -180,4 +180,21 @@ test('histórico de rotas: devolve no máximo as 100 mais recentes', () => {
   assert.equal(h.length, 100);
   const ordenado = [...rotas].sort((a, b) => b.criado_em.localeCompare(a.criado_em)).slice(0, 100).map((r) => r.id);
   assert.deepEqual(h.map((r) => r.id), ordenado);
+});
+
+test('trava #211: folgas coletivas lidas de folgas_empresa — só ativas e não arquivadas; sem registos ⇒ domingo nos roteiros', () => {
+  const folgas = [{ dia: 'SAB', ativo: true }, { dia: 'DOM', ativo: true }, { dia: 'QUA', ativo: false }, { dia: 'SEX', ativo: true, arquivado: true }, { dia: 'XYZ', ativo: true }];
+  assert.deepEqual(diasDeFolgasEmpresa(folgas), [0, 6]);
+  assert.deepEqual(diasDeFolgasEmpresa([]), []);
+  assert.deepEqual(diasFolgaColetiva('e1', null, diasDeFolgasEmpresa([])), [0]);
+  assert.deepEqual(diasFolgaColetiva('e1', null, diasDeFolgasEmpresa([{ dia: 'QUA', ativo: true }])), [3]);
+});
+
+test('trava #211: serviço campo.diasFolgaColetivaEmpresa lê folgas_empresa da própria empresa', () => {
+  const t = cenario();
+  try {
+    assert.deepEqual(t.campo.diasFolgaColetivaEmpresa(t.promotor1).dias, [0]);
+    t.r.criar(t.gestor1, 'folgas_empresa', { dia: 'SEG' });
+    assert.deepEqual(t.campo.diasFolgaColetivaEmpresa(t.promotor1).dias, [1]);
+  } finally { t.fechar(); }
 });

@@ -5,6 +5,7 @@ import type { PerguntaParaResponder } from '../quiz.ts';
 
 export type ServicosCampoPesquisa = {
   perguntasConsumidor(usuario: Usuario, pedido: { acao_id?: string }): { perguntas: PerguntaConsumidor[] };
+  diasFolgaColetivaEmpresa(usuario: Usuario): { dias: number[] };
   perguntasQuiz(usuario: Usuario, pedido: { treinamento_id?: string }): { perguntas: PerguntaParaResponder[] };
 };
 
