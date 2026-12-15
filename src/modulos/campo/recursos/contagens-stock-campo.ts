@@ -30,6 +30,8 @@ export const contagensStockCampo = definirRecurso({
     { nome: 'frente_un', rotulo: 'Frentes na prateleira', tipo: 'numero', min: 0, padrao: 0 },
     { nome: 'a_confirmar', rotulo: 'A confirmar', tipo: 'booleano', padrao: false, somenteLeitura: true, lista: true, filtro: true },
     { nome: 'a_confirmar_motivo', rotulo: 'Motivo a confirmar', tipo: 'enum', opcoes: [op('ZERO', 'Tudo a zero', 'amarelo'), op('DECIMAL', 'Quantidade decimal', 'amarelo')], somenteLeitura: true },
+    { nome: 'zero_confirmado_por', rotulo: 'Zero confirmado por', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'zero_confirmado_em', rotulo: 'Zero confirmado em', tipo: 'texto', max: 40, somenteLeitura: true },
     { nome: 'foto_uri', rotulo: 'Foto da prateleira', tipo: 'texto', max: 500 },
     { nome: 'data', rotulo: 'Dia', tipo: 'data', lista: true, filtro: true },
     { nome: 'hora', rotulo: 'Hora', tipo: 'texto', max: 5, somenteLeitura: true },
@@ -62,7 +64,7 @@ export const contagensStockCampo = definirRecurso({
       const motivo = motivoDaContagem(q as number);
       fixar('a_confirmar', motivo !== null); fixar('a_confirmar_motivo', motivo);
       fixar('acao_nome', String(acao.nome ?? ''));
-      if (atual) { for (const k of ['promotora_nome', 'promotora_user_id', 'hora']) fixar(k, (atual[k] as string | null | undefined) ?? null); return; }
+      if (atual) { for (const k of ['promotora_nome', 'promotora_user_id', 'hora', 'zero_confirmado_por', 'zero_confirmado_em']) fixar(k, (atual[k] as string | null | undefined) ?? null); return; }
       let pessoa = null;
       if (!vazio(final.colaborador_id)) {
         try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { pessoa = null; }
@@ -83,6 +85,7 @@ export const contagensStockCampo = definirRecurso({
           && r.acao_id === registro.acao_id && r.loja_nome === registro.loja_nome && r.colaborador_id === registro.colaborador_id && r.data === registro.data);
         const motivos = motivosDoLote(lote.map((r) => ({ id: String(r.id), quantidade: Number(r.quantidade) })));
         for (const r of lote) {
+          if (!vazio(r.zero_confirmado_em)) continue; // já confirmada pela supervisão: não se desfaz (#250)
           const m = motivos[String(r.id)] ?? null;
           servicos.registros.atualizar(usuario, 'contagens_stock_campo', String(r.id), {}, { porServico: true, definir: { a_confirmar: m !== null, a_confirmar_motivo: m } });
         }
@@ -92,7 +95,7 @@ export const contagensStockCampo = definirRecurso({
       executar: ({ registro, usuario, servicos, pode, falhar }) => {
         const e = erroConfirmarZero({ veEquipa: veEquipa(pode), motivo: vazio(registro.a_confirmar_motivo) ? null : String(registro.a_confirmar_motivo) });
         if (e) falhar(e.status, e.erro);
-        return servicos.registros.atualizar(usuario, 'contagens_stock_campo', String(registro.id), {}, { porServico: true, definir: { a_confirmar: false, a_confirmar_motivo: null } });
+        return servicos.registros.atualizar(usuario, 'contagens_stock_campo', String(registro.id), {}, { porServico: true, definir: { a_confirmar: false, a_confirmar_motivo: null, zero_confirmado_por: usuario.nome ?? usuario.id ?? null, zero_confirmado_em: new Date().toISOString() } });
       } },
   ],
 });

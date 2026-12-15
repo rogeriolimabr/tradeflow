@@ -77,6 +77,12 @@ test('lote a zero: todas ficam a confirmar (ZERO), só a supervisão confirma; c
     t.registros.executarAcao(t.gestor1, 'contagens_stock_campo', String(a.id), 'confirmar_zero');
     assert.equal(t.registros.obterNoEscopo(t.gestor1, 'contagens_stock_campo', String(a.id)).a_confirmar, false);
     assert.ok(erroDe(() => t.registros.executarAcao(t.gestor1, 'contagens_stock_campo', String(a.id), 'confirmar_zero')).status >= 400);
+    // #250: avaliar o lote outra vez não desfaz a confirmação e fica registado quem confirmou
+    t.registros.executarAcao(t.gestor1, 'contagens_stock_campo', String(a.id), 'avaliar_lote');
+    const a3 = t.registros.obterNoEscopo(t.gestor1, 'contagens_stock_campo', String(a.id));
+    assert.equal(a3.a_confirmar, false);
+    assert.ok(a3.zero_confirmado_em);
+    assert.ok(a3.zero_confirmado_por);
   } finally { t.fechar(); }
 });
 
