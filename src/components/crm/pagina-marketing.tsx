@@ -35,6 +35,7 @@ export function PaginaMarketing() {
   const t = totaisAtivas(resumos);
   const porAprovar = pronto ? publicacoesPorAprovar(camps.dados!.itens, pubs.dados!.itens) : [];
   const podeAprovar = pode(usuario, 'editar', 'crm_publicacoes');
+  const podeEditarCampanha = pode(usuario, 'editar', 'crm_campanhas');
   const aprovar = async (id: string) => {
     setAAprovar(id);
     try {
@@ -65,7 +66,10 @@ export function PaginaMarketing() {
               <li key={r.id} className="bg-card rounded-xl border p-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <Link href={`/r/crm_campanhas/${r.id}`} className="min-w-0 truncate font-medium underline-offset-2 hover:underline">{r.nome}</Link>
-                  <Badge variant="outline" className="">{r.status}</Badge>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Badge variant="outline" className="">{r.status}</Badge>
+                    {podeEditarCampanha && <Link href={`/r/crm_campanhas/${r.id}/editar`} className="text-xs underline-offset-2 hover:underline">Editar</Link>}
+                  </div>
                 </div>
                 <div className="bg-muted mt-2 h-2 overflow-hidden rounded-full" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={r.executadoPercent}>
                   <div className="bg-primary h-full" style={{ width: `${r.executadoPercent}%` }} />
