@@ -1,0 +1,29 @@
+// T43n — regras puras do ecrã de Cupões.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { idsAnulados, resumoDeCupoes, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '../src/modulos/campo/cupoes-ecra.ts';
+
+const m = (id: string, o: Partial<MovimentoEcra>): MovimentoEcra => ({ id, tipo: 'ENTREGA_PROMOTORA', loja: 'L', ...o });
+const base: MovimentoEcra[] = [
+  m('1', { promotora_id: 'p1', promotora_nome: 'Ana', saldo_delta: 50, data: '2026-12-10', hora: '09:00' }),
+  m('2', { promotora_id: 'p1', promotora_nome: 'Ana', tipo: 'ENTREGA_CONSUMIDOR', saldo_delta: -20, quantidade: 20, data: '2026-12-11', hora: '10:00' }),
+  m('3', { promotora_id: 'p2', promotora_nome: 'Bia', saldo_delta: 10, data: '2026-12-11', hora: '08:00' }),
+  m('4', { promotora_id: 'p2', promotora_nome: 'Bia', tipo: 'PERDA', saldo_delta: -15, quantidade: 15, data: '2026-12-12', hora: '08:00' }),
+];
+
+test('saldos por pessoa: mais alto primeiro, nome do servidor', () => {
+  const s = saldosPorPessoa(base);
+  assert.deepEqual(s.map((x) => [x.nome, x.saldo, x.movimentos]), [['Ana', 30, 2], ['Bia', -5, 2]]);
+});
+
+test('resumo: em mãos, negativos e perdas; perda anulada não conta', () => {
+  assert.deepEqual(resumoDeCupoes(base), { emMaos: 30, negativos: 1, perdas: 15 });
+  const comAnulacao = [...base, m('5', { tipo: 'ANULACAO', anula_movimento_id: '4', promotora_id: 'p2', saldo_delta: 15 })];
+  assert.deepEqual([...idsAnulados(comAnulacao)], ['4']);
+  assert.equal(resumoDeCupoes(comAnulacao).perdas, 0);
+});
+
+test('últimos movimentos: mais recente primeiro e respeita o limite', () => {
+  assert.deepEqual(ultimosMovimentos(base, 2).map((x) => x.id), ['4', '2']);
+  assert.deepEqual(ultimosMovimentos(base, 0), []);
+});
