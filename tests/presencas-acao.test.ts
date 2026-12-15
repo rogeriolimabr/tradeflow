@@ -271,6 +271,17 @@ test('trava: ação que exige aprovação deixa o check-out pendente; só a supe
   } finally { t.fechar(); }
 });
 
+test('trava (#222): ação arquivada, e por isso invisível à promotora, continua a exigir aprovação no check-out', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { exige_aprovacao_presenca: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    t.registros.arquivar(t.gestor1, 'acoes_campo', String(acao.id));
+    try { t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout'); } catch { /* recusar também vale: nunca conclui sem aprovação */ }
+    assert.notEqual(t.registros.obter(promotor, 'presencas_acao', String(p.id)).status, 'CONCLUIDO');
+  } finally { t.fechar(); }
+});
+
 test('trava: aprovar a presença pendente', () => {
   const { t, acao, promotor } = cenario();
   try {

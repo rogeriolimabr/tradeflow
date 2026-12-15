@@ -26,8 +26,10 @@ function fecharVisita(chave: string, rotulo: string, comPendencias: boolean): De
       const agora = new Date().toISOString();
       const erro = erroHoraCheckout(String(registro.checkin_em ?? ''), agora);
       if (erro) falhar(409, erro);
-      let exigeAprovacao = false;
-      try { const a = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(registro.acao_id)); exigeAprovacao = a.exige_aprovacao_presenca === true || a.exige_aprovacao_presenca === 1; } catch { /* sem ação visível: conclui normalmente */ }
+      // A flag lê-se do armazém, não do escopo de quem sai: uma ação arquivada ou fora do escopo não dispensa a aprovação (#222).
+      const acao = servicos.store.todos('acoes_campo').find((a) => String(a.id) === String(registro.acao_id) && a.empresa_id === registro.empresa_id);
+      if (!acao) falhar(409, 'A ação desta presença já não existe.');
+      const exigeAprovacao = acao.exige_aprovacao_presenca === true || acao.exige_aprovacao_presenca === 1;
       return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
         status: estadoCheckout({ forcar: false, comPendencias, exigeAprovacao }), checkout_em: agora, checkout_com_pendencias: comPendencias,
       } });
