@@ -21,7 +21,7 @@ export type GrupoEntregas = { chave: 'em_rota' | 'atrasadas' | 'hoje' | 'proxima
 
 const porData = (a: EntregaEcra, b: EntregaEcra) => String(a.data_prevista ?? '9999').localeCompare(String(b.data_prevista ?? '9999')) || String(a.numero ?? '').localeCompare(String(b.numero ?? ''));
 const abertaPlaneada = (e: EntregaEcra) => e.status === 'PLANEADA';
-const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+const num = (v: number | string | null | undefined) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 /**
  * Separa as entregas em: em rota, atrasadas (planeadas com data passada), hoje, próximas (planeadas depois de hoje ou sem data) e
