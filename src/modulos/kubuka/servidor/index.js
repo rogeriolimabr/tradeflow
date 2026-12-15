@@ -143,6 +143,29 @@ export function criarServidorKubuka(nucleo) {
     }
   }
 
+  /**
+   * Reservas em falta de um pedido já aprovado (Issue #241: pedidos APROVADOS antes do esquema 570 ficam sem reserva no livro).
+   * Devolve as linhas sem movimento RESERVA; com `gravar` cria-as (cada uma na sua transação) e separa as que não cabem no disponível.
+   */
+  function reservasEmFalta(usuario, pedido, gravar = false) {
+    const local = localPrincipal(pedido.empresa_id);
+    const reservadas = new Set(store.todos('kubuka_movimentos_stock').filter((m) => m.tipo === 'RESERVA' && m.origem_tipo === 'quero_pedido_itens').map((m) => m.origem_id));
+    const emFalta = itensDoPedido(pedido.id).filter((i) => !reservadas.has(i.id) && Number(i.quantidade) > 0);
+    const criadas = [];
+    const semDisponivel = [];
+    for (const item of emFalta) {
+      if (!gravar) continue;
+      try {
+        store.transacao(() => movimento(usuario, pedido.empresa_id, { produtoId: item.produto_id, localId: local.id, tipo: 'RESERVA', quantidade: Number(item.quantidade), origemTipo: 'quero_pedido_itens', origemId: item.id }, null));
+        criadas.push(item.id);
+      } catch (e) {
+        if (!/dispon[ií]vel insuficiente/i.test(String(e?.message ?? e))) throw e;
+        semDisponivel.push(item.id);
+      }
+    }
+    return { em_falta: emFalta.map((i) => i.id), criadas, sem_disponivel: semDisponivel };
+  }
+
   /** Liberta o que o pedido ainda tem reservado (confirmar, rejeitar, cancelar, anular); repetir não liberta duas vezes. */
   function libertarReservaPedido(usuario, pedido, requestId = null) {
     const ids = new Set(store.todos('quero_pedido_itens').filter((i) => i.pedido_id === pedido.id).map((i) => i.id));
@@ -170,7 +193,7 @@ export function criarServidorKubuka(nucleo) {
   return {
     nome: 'kubuka',
     servicos: {
-      localPrincipal, planearEntrega, pendentePorItem, sair, entregar, saldos, reservarPedido, libertarReservaPedido,
+      localPrincipal, planearEntrega, pendentePorItem, sair, entregar, saldos, reservarPedido, reservasEmFalta, libertarReservaPedido,
       recusar: (u, id) => encerrarSemEntregar(u, id, ['EM_ROTA'], 'RECUSADA'),
       cancelar: (u, id) => encerrarSemEntregar(u, id, ['PLANEADA'], 'CANCELADA'),
     },

@@ -11,6 +11,7 @@ export type ServicosQuero = {
   anularPedido(usuario: Usuario, corpo: CorpoAnularPedido): Resultado;
   cancelarVendasLote(usuario: Usuario, corpo: CorpoCancelarLote): Resultado;
   reconciliarAnulacoes(usuario: Usuario, corpo: CorpoReconciliar): Resultado;
+  reconciliarReservas(usuario: Usuario, corpo: CorpoReconciliar): Resultado;
   apurarMetasMes(usuario: Usuario, consulta?: { mes?: string; vendedor_id?: string }): ResultadoApuramento;
 };
 

@@ -504,6 +504,31 @@ export function criarServidorQuero(nucleo) {
   }
 
   /**
+   * Reservas dos pedidos APROVADOS que ficaram sem movimento RESERVA no livro (Issue #241: aprovados antes do esquema 570). Só admin/gestor.
+   * `prever` (omissão) lista as linhas em falta; `executar` grava a RESERVA de cada linha que ainda cabe no disponível conhecido e deixa
+   * as outras em `sem_disponivel` (nunca reserva acima do disponível). Repetir não duplica. corpo: { modo?, ambiente_teste? }
+   */
+  function reconciliarReservas(usuario, corpo = {}) {
+    registros.exigir(usuario, 'editar', 'quero_pedidos');
+    const comoHttp = (fn) => { try { return fn(); } catch (e) { if (e instanceof ErroReconciliacao) throw new ErroHttp(e.status, e.message); throw e; } };
+    comoHttp(() => podeReconciliar(usuario.papel));
+    const modo = comoHttp(() => lerModoReconciliacao(corpo.modo));
+    const teste = corpo.ambiente_teste === true;
+    const conta = usuario.conta_contratante_id ?? '';
+    const pedidos = [];
+    for (const p of store.todos('quero_pedidos')) {
+      if (p.arquivado || p.status !== 'APROVADO') continue;
+      let pedido;
+      try { pedido = registros.obterNoEscopo(usuario, 'quero_pedidos', p.id); } catch { continue; }
+      if (!!pedido.ambiente_teste !== teste || (conta && (pedido.conta_contratante_id ?? '') !== conta)) continue;
+      const r = nucleo.kubuka.reservasEmFalta(usuario, pedido, modo === 'executar');
+      if (r.em_falta.length) pedidos.push({ pedido_id: pedido.id, pedido_numero: pedido.numero, ...r });
+    }
+    const soma = (campo) => pedidos.reduce((n, p) => n + p[campo].length, 0);
+    return { modo, ambiente_teste: teste, pedidos_afetados: pedidos.length, linhas_em_falta: soma('em_falta'), reservadas: soma('criadas'), sem_disponivel: soma('sem_disponivel'), pedidos };
+  }
+
+  /**
    * Devolução de cliente com várias linhas (réplica de registar_devolucao_cliente, que recebe itens[]): cada linha vira um registo
    * de quero_devolucoes_cliente (request_id `<rid>:<n>`), todas na mesma transação — se uma linha falhar nenhuma fica. Reenvio com o
    * mesmo request_id devolve as linhas já registadas sem repetir stock nem abate. As travas por linha são as do recurso.
@@ -541,6 +566,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, devolucaoCliente, apurarMetasMes, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, reconciliarReservas, devolucaoCliente, apurarMetasMes, novoRequestId: () => crypto.randomUUID() },
   };
 }
