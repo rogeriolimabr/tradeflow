@@ -1,9 +1,9 @@
 // T50q — regras puras do ecrã de Navegação do campo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { itemRenomeado, ordenarItensNavegacaoCampo, resumoDeNavegacaoCampo } from '../src/modulos/campo/navegacao-campo-ecra.ts';
+import { itemRenomeado, type ItemNavegacaoCampoEcra, ordenarItensNavegacaoCampo, resumoDeNavegacaoCampo } from '../src/modulos/campo/navegacao-campo-ecra.ts';
 
-const itens = [
+const itens: ItemNavegacaoCampoEcra[] = [
   { id: '1', nome_exibicao: 'B', grupo: 'Dia', ordem: 2, ativo: true },
   { id: '2', nome_exibicao: 'A', grupo: 'Dia', ordem: 1, ativo: false, nome_padrao: 'Antigo' },
   { id: '3', nome_exibicao: 'C', grupo: 'Dia', ordem: 0, apenas_admin: true, nome_padrao: 'C' },
@@ -15,8 +15,6 @@ test('navegação: ativos primeiro, depois grupo, ordem e nome', () => {
 });
 
 test('navegação: renomeado só quando difere do padrão; resumo', () => {
-  assert.equal(itemRenomeado(itens[1]), true);
-  assert.equal(itemRenomeado(itens[2]), false);
-  assert.equal(itemRenomeado(itens[3]), false);
+  assert.deepEqual(itens.map(itemRenomeado), [false, true, false, false]);
   assert.deepEqual(resumoDeNavegacaoCampo(itens), { total: 4, ativos: 3, soGestao: 1, renomeados: 1 });
 });
