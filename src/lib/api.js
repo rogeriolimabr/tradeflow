@@ -139,4 +139,6 @@ export const organizacao = {
   pedirRecarga: (dados) => api('/organizacao/minha-carteira/recarga', { metodo: 'POST', corpo: dados }),
   carteiraPrimeiroMes: (dados) => api('/organizacao/carteira-primeiro-mes', { metodo: 'POST', corpo: dados }),
   debitarCarteiras: () => api('/organizacao/debitar-carteiras', { metodo: 'POST' }),
+  /** Candidatura por vídeo: liga o post da rede social à campanha (corpo {post_id, campanha_id}). */
+  candidatarVideo: (corpo) => api('/organizacao/candidatar-video', { metodo: 'POST', corpo }),
 };
