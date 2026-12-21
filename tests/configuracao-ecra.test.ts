@@ -20,3 +20,15 @@ test('configuração: grupos por ordem, Geral no fim, chaves ordenadas', () => {
 test('configuração: log do mais recente para o mais antigo', () => {
   assert.deepEqual(ordenarLogConfiguracao([{ id: '1', data_hora: '2026-12-01' }, { id: '2', data_hora: '2026-12-03' }]).map((e) => e.id), ['2', '1']);
 });
+
+test('menu do campo: ativos primeiro, por ordem; detalhe com rota, grupo e só gestão', async () => {
+  const { ordenarMenuCampo, detalheItemMenu } = await import('../src/modulos/campo/configuracao-ecra.ts');
+  const l = ordenarMenuCampo([
+    { id: 'a', nome_exibicao: 'Zeta', ativo: false, ordem: 0 },
+    { id: 'b', nome_exibicao: 'Beta', ativo: true, ordem: 2 },
+    { id: 'c', nome_exibicao: 'Alfa', ativo: true, ordem: 1 },
+  ]);
+  assert.deepEqual(l.map((i) => i.id), ['c', 'b', 'a']);
+  assert.equal(detalheItemMenu({ id: 'x', rota: '/ranking', grupo: 'Equipa', apenas_admin: true }), '/ranking · Equipa · só gestão');
+  assert.equal(detalheItemMenu({ id: 'y', rota: '/a', ativo: false }), '/a · inativo');
+});

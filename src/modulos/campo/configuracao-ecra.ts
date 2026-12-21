@@ -27,3 +27,18 @@ export function agruparDefinicoes<T extends DefinicaoEcra>(lista: readonly T[]):
 export function ordenarLogConfiguracao<T extends EntradaLogEcra>(lista: readonly T[]): T[] {
   return [...lista].sort((a, b) => (b.data_hora ?? '').localeCompare(a.data_hora ?? ''));
 }
+
+export type ItemMenuEcra = { id: string; chave?: string | null; rota?: string | null; nome_exibicao?: string | null; nome_padrao?: string | null; ativo?: boolean | null; ordem?: number | null; grupo?: string | null; apenas_admin?: boolean | null };
+
+/** Menu do campo: ativos primeiro, depois por ordem e nome. */
+export function ordenarMenuCampo<T extends ItemMenuEcra>(lista: readonly T[]): T[] {
+  return [...lista].sort((a, b) =>
+    Number(b.ativo !== false) - Number(a.ativo !== false)
+    || (a.ordem ?? 0) - (b.ordem ?? 0)
+    || String(a.nome_exibicao ?? '').localeCompare(String(b.nome_exibicao ?? ''), 'pt'));
+}
+
+/** Linha de apoio de um item do menu: rota, grupo e se é só da gestão. */
+export function detalheItemMenu(i: ItemMenuEcra): string {
+  return [i.rota, i.grupo, i.apenas_admin ? 'só gestão' : null, i.ativo === false ? 'inativo' : null].filter((x) => x && String(x).trim()).join(' · ');
+}

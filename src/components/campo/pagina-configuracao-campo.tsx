@@ -6,7 +6,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
-import { agruparDefinicoes, ordenarLogConfiguracao, valorDaDefinicao, type DefinicaoEcra, type EntradaLogEcra } from '@/modulos/campo/configuracao-ecra';
+import { agruparDefinicoes, detalheItemMenu, ordenarLogConfiguracao, ordenarMenuCampo, valorDaDefinicao, type DefinicaoEcra, type EntradaLogEcra, type ItemMenuEcra } from '@/modulos/campo/configuracao-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 
@@ -14,6 +14,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 export function PaginaConfiguracaoCampo() {
   const defs = useCarregar(() => recursos.listar('configuracao_sistema_campo', { limite: 200 }), []) as Carga<{ itens: DefinicaoEcra[] }>;
   const log = useCarregar(() => recursos.listar('log_configuracao_campo', { limite: 50 }), []) as Carga<{ itens: EntradaLogEcra[] }>;
+  const menu = useCarregar(() => recursos.listar('configuracao_navegacao_campo', { limite: 200 }), []) as Carga<{ itens: ItemMenuEcra[] }>;
+  const itensMenu = ordenarMenuCampo(menu.dados?.itens ?? []);
   const grupos = agruparDefinicoes(defs.dados?.itens ?? []);
   const entradas = ordenarLogConfiguracao(log.dados?.itens ?? []);
 
@@ -36,6 +38,19 @@ export function PaginaConfiguracaoCampo() {
           </ul>
         </section>
       ))}
+      {itensMenu.length > 0 && (
+        <section className="mb-4">
+          <h2 className="mb-2 text-sm font-medium">Menu do campo</h2>
+          <ul className="grid gap-2">
+            {itensMenu.map((i) => (
+              <li key={i.id} className="bg-card flex justify-between gap-2 rounded-xl border p-3 text-sm">
+                <span className="font-medium">{i.nome_exibicao}</span>
+                <span className="text-muted-foreground text-xs">{detalheItemMenu(i)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {entradas.length > 0 && (
         <section>
           <h2 className="mb-2 text-sm font-medium">Últimas alterações</h2>
