@@ -1,6 +1,9 @@
 // T61b — recurso quero_uso_assistente (réplica de UsoAssistente/consumirLimiteAssistente): uma trava, um teste.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { criarArmazenamento } from '../src/nucleo/servidor/armazenamento.ts';
+import { montarServicos } from '../src/nucleo/servidor/contexto.ts';
+import type { Config } from '../src/nucleo/servidor/config.ts';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 
 type ErroApi = { status: number };
@@ -60,4 +63,20 @@ test('trava: sem ver_todos só se veem os próprios usos; a gestão vê todos', 
     assert.equal(t.registros.listar(sup, R, {}).itens.length, 1);
     assert.equal(t.registros.listar(t.gestor1, R, {}).itens.length, 2);
   } finally { t.fechar(); }
+});
+
+test('trava: duas instâncias sobre a mesma base não passam do limite (contador único por restam)', () => {
+  const t = ambiente();
+  const cfg = { ...t.config, cookieSeguro: false, adminSenhaInicial: '', blobToken: '' } as Config;
+  const store2 = criarArmazenamento(cfg);
+  const s2 = montarServicos({ store: store2, config: cfg });
+  try {
+    let aceites = 0;
+    for (const n of [1, 2, 3, 4]) {
+      const srv = n % 2 ? t.registros : s2.registros;
+      try { srv.criar(t.gestor1, R, { empresa_id: t.emp1.id, tipo: 'PERGUNTA', request_id: `r${n}` }); aceites++; } catch { /* recusado */ }
+    }
+    assert.ok(aceites >= 1 && aceites <= 3, `aceites: ${aceites}`);
+    assert.ok(store2.todos(R).length <= 3);
+  } finally { store2.fechar(); t.fechar(); }
 });

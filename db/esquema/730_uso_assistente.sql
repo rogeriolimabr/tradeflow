@@ -10,4 +10,6 @@ CREATE TABLE IF NOT EXISTS quero_uso_assistente (
   criado_em TEXT NOT NULL, criado_por TEXT, atualizado_em TEXT NOT NULL, atualizado_por TEXT
 );
 CREATE UNIQUE INDEX IF NOT EXISTS ux_quero_uso_assistente_request ON quero_uso_assistente (request_id);
+-- Atómico entre instâncias: cada uso do dia tem um «restam» distinto (2, 1, 0); dois pedidos simultâneos que leiam o mesmo contador colidem aqui.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_quero_uso_assistente_contador ON quero_uso_assistente (user_id, dia, tipo, restam);
 CREATE INDEX IF NOT EXISTS ix_quero_uso_assistente_dia ON quero_uso_assistente (user_id, dia, tipo);
