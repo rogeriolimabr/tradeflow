@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-21 · T61b (faixa B) · PR (ver título 'T61b') · a verificar · recurso `quero_uso_assistente` (esquema 730, livro de usos; limite diário 3 por tipo decidido no servidor com `limite-assistente.ts`, +5 testes). Restante [B]: IA/voz (bloqueadas por #203/#184) e ecrã; sem mais tarefas [B] livres.
 - 2026-12-21 · T61a (faixa B) · PR (ver título 'T61a') · a verificar · regras puras do limite diário do assistente (`quero/limite-assistente.ts`, +5 testes). Restante [B]: recurso de uso e contador atómico, IA/voz (bloqueadas por #203/#184); sem mais tarefas [B] livres.
 - 2026-12-21 · T50o (faixa C) · PR (ver título 'T50o') · a verificar · 1 passo: secção «Menu do campo» no ecrã `/configuracao-campo` (só leitura, +1 teste). Todos os recursos de campo têm ecrã; o que resta na faixa C depende do dono (rotas públicas, IA, segurança) ou de outros módulos (T29 `lojas.usa_sortido`, pontos T15).
 - 2026-12-21 · limpeza (faixa A) · PR (ver título 'limpeza 2026-12-21') · a verificar · 286 branches claude/* já entregues (PR fundido ou incluídas na desenvolvimento) por apagar, mas o proxy do workspace recusa apagar refs remotas (git push --delete e API DELETE dão erro); ficam para a sessão principal/GitHub (opção «apagar branches fundidas»). Mantidas 83 sem PR fundido e as de PR aberto. PASSAGEM já tinha 15 entradas (arquivada a mais antiga), Feito já arquivado, sem ficheiros ignorados no Git.
