@@ -37,6 +37,7 @@ export function PaginaFinalistas() {
   const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoGestao> | null>;
   const lista = participacoesGestao(partes.dados?.itens ?? []);
 
+  // tipo-unknown: o resultado da chamada à API não é usado
   async function executar(f: () => Promise<unknown>, ok: string) {
     setOcupado(true);
     try { await f(); toast.success(ok); partes.recarregar(); }
@@ -105,7 +106,7 @@ export function PaginaFinalistas() {
                     {acoes.includes('premio') && <Button variant="default" className="" size="sm" disabled={ocupado} onClick={() => void executar(() => recursos.atualizar('participacoes_campanha', p.id, { premio_entregue: true }), 'Prémio marcado como entregue.')}>Prémio entregue</Button>}
                     {acoes.includes('desclassificar') && (
                       <>
-                        <Input aria-label="Motivo da desclassificação" placeholder="Motivo" className="h-8 w-44" value={motivos[p.id] ?? ''} onChange={(e) => setMotivos((m) => ({ ...m, [p.id]: e.target.value }))} />
+                        <Input type="text" aria-label="Motivo da desclassificação" placeholder="Motivo" className="h-8 w-44" value={motivos[p.id] ?? ''} onChange={(e: { target: { value: string } }) => setMotivos((m) => ({ ...m, [p.id]: e.target.value }))} />
                         <Button variant="outline" className="" size="sm" disabled={ocupado} onClick={() => desclassificar(p)}>Desclassificar</Button>
                       </>
                     )}
