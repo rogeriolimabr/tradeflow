@@ -107,3 +107,38 @@ test('trava: bónus de dia completo e de substituição no check-out, uma só ve
     assert.equal(tot, 5); // os três lançamentos do check-out são estornados
   } finally { t.fechar(); }
 });
+
+test('trava: substituta ganha o dia completo também no 2.º dia; passo de outro público não bloqueia; saída sem concluir não dá o bónus', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const bia = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia', funcao: 'PROMOTOR' });
+    const antiga = t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: ana.id, pessoa_tipo: 'PROMOTORA' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: bia.id, pessoa_tipo: 'PROMOTORA', substitui_alocacao_id: antiga.id, motivo_substituicao: 'Ana doente' });
+    const passo = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto da montra', obrigatorio: true });
+    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Relatório', obrigatorio: true, publico: '["SUPERVISOR"]' });
+    const promotor = { ...t.promotor1, colaborador_id: String(bia.id) };
+    t.registros.criar(promotor, 'execucoes_roteiro_campo', { acao_id: acao.id, roteiro_item_id: String(passo.id), colaborador_id: bia.id, request_id: 'r1', concluido: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    const espera = () => { const f = Date.now() + 5; while (Date.now() < f) { /* espera */ } };
+    espera(); t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    const tipos = () => t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id).map((e) => String(e.tipo));
+    assert.ok(tipos().includes('MERITO_DIA_COMPLETO'));
+    // 2.º dia: a chave da substituição repete-se, o dia completo tem de ser lançado na mesma
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), {}, { porServico: true, definir: { data: '2026-12-20' } }); // o 1.º dia passa a ontem
+    const p1 = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p1.id), {}, { porServico: true, definir: { data: '2026-12-21' } }); // dia distinto, com chaves próprias
+    espera(); t.registros.executarAcao(promotor, 'presencas_acao', String(p1.id), 'checkout');
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && e.tipo === 'MERITO_DIA_COMPLETO').length, 2);
+    assert.equal(tipos().filter((x) => x === 'MERITO_SUBSTITUICAO').length, 1);
+    // saída sem concluir não dá o bónus de dia completo
+    const acao2 = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao2.id, pessoa_id: bia.id, pessoa_tipo: 'PROMOTORA' });
+    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao2.id, titulo: 'Passo', obrigatorio: true });
+    const p2 = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao2.id });
+    t.registros.atualizar(promotor, 'presencas_acao', String(p2.id), { motivo_saida: 'Fui embora mais cedo' });
+    espera(); t.registros.executarAcao(promotor, 'presencas_acao', String(p2.id), 'sair_sem_concluir');
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.acao_id === acao2.id && e.tipo === 'MERITO_DIA_COMPLETO').length, 0);
+  } finally { t.fechar(); }
+});
