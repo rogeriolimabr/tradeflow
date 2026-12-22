@@ -9,6 +9,7 @@ export type Resultado = Record<string, unknown> & { _repetido?: boolean };
 export type ServicosQuero = {
   vendaDireta(usuario: Usuario, corpo: CorpoVendaDireta): Resultado;
   devolucaoCliente(usuario: Usuario, corpo: CorpoDevolucaoCliente): Resultado;
+  recebedoresDevolucao(usuario: Usuario): { id: string; titulo: string }[];
   anularPedido(usuario: Usuario, corpo: CorpoAnularPedido): Resultado;
   cancelarVendasLote(usuario: Usuario, corpo: CorpoCancelarLote): Resultado;
   reconciliarAnulacoes(usuario: Usuario, corpo: CorpoReconciliar): Resultado;

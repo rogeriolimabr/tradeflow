@@ -31,7 +31,7 @@ const novoRequestId = () => `DEVCLI:${crypto.randomUUID()}`;
 export function PaginaDevolucao() {
   const pedidos = useCarregar(() => recursos.opcoes('quero_pedidos', { limite: 500 }), []) as Carga<Opcao[]>;
   const produtos = useCarregar(() => recursos.opcoes('produtos', { limite: 500 }), []) as Carga<Opcao[]>;
-  const pessoas = useCarregar(() => recursos.opcoes('usuarios', { limite: 500 }), []) as Carga<Opcao[]>;
+  const pessoas = useCarregar(() => quero.recebedoresDevolucao(), []) as Carga<Opcao[]>;
   const [pedidoId, setPedidoId] = useState('');
   const [recebedor, setRecebedor] = useState('');
   const [motivo, setMotivo] = useState('');

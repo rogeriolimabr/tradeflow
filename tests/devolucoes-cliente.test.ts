@@ -111,3 +111,21 @@ test('várias linhas: 2 produtos ficam registados; se só a segunda excede o ent
     assert.deepEqual([t.saldo(), stock2()], [antes[0]! + 1, antes[1]! + 2]);
   } finally { t.fechar(); }
 });
+
+test('recebedores: o supervisor vê só ativos da empresa com perfil de receção (id e nome), sem ler usuarios', () => {
+  const t = ambiente();
+  try {
+    const novo = (nome: string, empresa: string, papel: string) => t.registros.criar(t.admin, 'usuarios', { nome, email: `${nome}@x.ao`, papel, empresa_id: empresa }) as { id: string };
+    const arm = novo('rarm', t.emp1.id, 'gestor'); const inativo = novo('rinativo', t.emp1.id, 'gestor'); const prom = novo('rprom', t.emp1.id, 'promotor'); const outra = novo('routra', t.emp2.id, 'gestor');
+    t.registros.atualizar(t.admin, 'usuarios', inativo.id, { ativo: false });
+    const supervisor = { id: 'u-s1', nome: 'Supervisor 1', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+    const quero = (t as unknown as { quero: { recebedoresDevolucao(u: unknown): { id: string; titulo: string }[] } }).quero;
+    const lista = quero.recebedoresDevolucao(supervisor);
+    assert.ok(lista.some((x) => x.id === arm.id));
+    for (const u of [inativo, prom, outra]) assert.ok(!lista.some((x) => x.id === u.id), u.id);
+    assert.deepEqual(Object.keys(lista[0]!).sort(), ['id', 'titulo']);
+    assert.equal(erroDe(() => t.registros.opcoes(supervisor, 'usuarios')).status, 403);
+    assert.equal(erroDe(() => quero.recebedoresDevolucao(t.promotor1)).status, 403);
+  } finally { t.fechar(); }
+});

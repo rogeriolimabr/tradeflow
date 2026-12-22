@@ -16,6 +16,7 @@ import { ErroAnulacao, preverAnulacao, validarExecucaoAnulacao } from '../anulac
 import { ErroReconciliacao, classificarVenda, lerModoReconciliacao, podeReconciliar, validarExecucaoReconciliacao } from '../reconciliacao.ts';
 import { ErroLote, classificarCandidato, temReservaAtiva, lerModo, podeCancelarEmLote, validarExecucaoLote } from '../cancelamento-lote.ts';
 import { ErroNegociacao, marcarVistas } from '../negociacao.ts';
+import { PERFIS_RECEBEDOR_DEVOLUCAO } from '../devolucao-cliente.ts';
 import { apuramentoDeMetas } from '../metas-servidor.ts';
 import { ErroMeta } from '../metas-comerciais.ts';
 import { saldoEventos, mesLuanda } from '../recursos/vendas.ts';
@@ -554,6 +555,18 @@ export function criarServidorQuero(nucleo) {
     });
   }
 
+  /**
+   * Quem pode receber uma devolução (lista da «Recebido por»): só utilizadores ativos da empresa de quem pede, com perfil de
+   * PERFIS_RECEBEDOR_DEVOLUCAO, e só id e nome. Quem pode registar devoluções vê a lista sem ter `ler` em `usuarios`.
+   */
+  function recebedoresDevolucao(usuario) {
+    registros.exigir(usuario, 'criar', 'quero_devolucoes_cliente');
+    return store.todos('usuarios')
+      .filter((u) => u.empresa_id === usuario.empresa_id && !u.arquivado && u.ativo && PERFIS_RECEBEDOR_DEVOLUCAO.includes(String(u.papel).toUpperCase()))
+      .map((u) => ({ id: String(u.id), titulo: String(u.nome ?? u.email ?? u.id) }))
+      .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
+  }
+
   /** Apuramento das metas do mês (metasOlive): só perfis de venda/gestão; erros das regras viram erros HTTP. */
   function apurarMetasMes(usuario, consulta = {}) {
     try {
@@ -566,6 +579,6 @@ export function criarServidorQuero(nucleo) {
 
   return {
     nome: 'quero',
-    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, reconciliarReservas, devolucaoCliente, apurarMetasMes, novoRequestId: () => crypto.randomUUID() },
+    servicos: { proximoNumero, submeter, aprovar, rejeitar, confirmar, novaEntrega, cancelar, aceitarOferta, marcarOfertasVistas, criarPedido, vendaDireta, anularPedido, cancelarVendasLote, reconciliarAnulacoes, reconciliarReservas, devolucaoCliente, recebedoresDevolucao, apurarMetasMes, novoRequestId: () => crypto.randomUUID() },
   };
 }
