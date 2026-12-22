@@ -111,3 +111,38 @@ test('várias linhas: 2 produtos ficam registados; se só a segunda excede o ent
     assert.deepEqual([t.saldo(), stock2()], [antes[0]! + 1, antes[1]! + 2]);
   } finally { t.fechar(); }
 });
+
+test('recebedores: o supervisor vê só ativos da empresa com perfil de receção (id e nome), sem ler usuarios', () => {
+  const t = ambiente();
+  try {
+    const novo = (nome: string, empresa: string, papel: string) => t.registros.criar(t.admin, 'usuarios', { nome, email: `${nome}@x.ao`, papel, empresa_id: empresa }) as { id: string };
+    const arm = novo('rarm', t.emp1.id, 'gestor'); const inativo = novo('rinativo', t.emp1.id, 'gestor'); const prom = novo('rprom', t.emp1.id, 'promotor'); const outra = novo('routra', t.emp2.id, 'gestor');
+    t.registros.atualizar(t.admin, 'usuarios', inativo.id, { ativo: false });
+    const supervisor = { id: 'u-s1', nome: 'Supervisor 1', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+    const quero = (t as unknown as { quero: { recebedoresDevolucao(u: unknown): { id: string; titulo: string }[] } }).quero;
+    const lista = quero.recebedoresDevolucao(supervisor);
+    assert.ok(lista.some((x) => x.id === arm.id));
+    for (const u of [inativo, prom, outra]) assert.ok(!lista.some((x) => x.id === u.id), u.id);
+    assert.deepEqual(Object.keys(lista[0]!).sort(), ['id', 'titulo']);
+    assert.equal(erroDe(() => t.registros.opcoes(supervisor, 'usuarios')).status, 403);
+    assert.equal(erroDe(() => quero.recebedoresDevolucao(t.promotor1)).status, 403);
+  } finally { t.fechar(); }
+});
+
+test('empresas: recebedor de outra empresa recusado (403) e reenvio não devolve o registo de outra empresa', () => {
+  const t = cenario();
+  try {
+    const outro = t.registros.criar(t.admin, 'usuarios', { nome: 'rcvoutra', email: 'rcvoutra@x.ao', papel: 'gestor', empresa_id: t.emp2.id }) as { id: string };
+    const proprio = t.registros.criar(t.admin, 'usuarios', { nome: 'rcvproprio', email: 'rcvproprio@x.ao', papel: 'gestor', empresa_id: t.emp1.id }) as { id: string };
+    assert.equal(erroDe(() => t.devolver({ recebedor_user_id: outro.id })).status, 403);
+    assert.equal(t.saldo(), 6);
+    const d = t.devolver({ recebedor_user_id: proprio.id, request_id: 'req-dev-emp1:1' });
+    assert.equal(t.saldo(), 7);
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
+    const quero = (t as unknown as { quero: { devolucaoCliente(u: unknown, c: unknown): { devolucoes: { id: string }[]; _repetido: boolean } } }).quero;
+    const gestor2 = { id: 'u-g2', nome: 'Gestor 2', papel: 'gestor', ativo: true, empresa_id: t.emp2.id };
+    const r = (() => { try { return quero.devolucaoCliente(gestor2, { request_id: 'req-dev-emp1', pedido_id: 'x', recebedor_user_id: outro.id, motivo: 'tentativa', itens: [{ produto_id: t.produto.id, quantidade: 1 }] }); } catch (e) { return { erro: e }; } })();
+    assert.ok(!('devolucoes' in r) || !r.devolucoes.some((x) => x.id === d.id), 'não pode devolver o registo da outra empresa');
+  } finally { t.fechar(); }
+});

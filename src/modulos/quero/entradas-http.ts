@@ -37,7 +37,20 @@ export const EntradaReconciliar = z.object({
   request_id: z.string().trim().max(120).optional(),
 });
 
+export const EntradaDevolucaoCliente = z.object({
+  request_id: z.string().trim().min(6).max(50),
+  pedido_id: z.string().trim().min(1).max(80),
+  motivo: textoCurto,
+  recebedor_user_id: z.string().trim().min(1).max(80),
+  itens: z.array(z.object({
+    produto_id: z.string().trim().min(1).max(80),
+    quantidade: z.number().positive(),
+    condicao: z.enum(['CONFORME', 'DANIFICADA', 'NAO_CONFERIDA']).optional(),
+  })).min(1).max(200),
+});
+
 export type CorpoVendaDireta = z.output<typeof EntradaVendaDireta>;
 export type CorpoAnularPedido = z.output<typeof EntradaAnularPedido>;
 export type CorpoCancelarLote = z.output<typeof EntradaCancelarLote>;
 export type CorpoReconciliar = z.output<typeof EntradaReconciliar>;
+export type CorpoDevolucaoCliente = z.output<typeof EntradaDevolucaoCliente>;
