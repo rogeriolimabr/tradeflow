@@ -11,3 +11,4 @@ CREATE TABLE IF NOT EXISTS regras_pontuacao_campo (
   criado_em TEXT NOT NULL, criado_por TEXT, atualizado_por TEXT
 );
 CREATE INDEX IF NOT EXISTS ix_regras_pontuacao_campo ON regras_pontuacao_campo (empresa_id, acao_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_regras_pontuacao_ativa ON regras_pontuacao_campo (empresa_id, IFNULL(acao_id, '')) WHERE arquivado = 0 AND ativo = 1;

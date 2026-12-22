@@ -61,3 +61,35 @@ test('trava: check-in, check-out e bónus usam a regra da ação; sem regra, os 
     assert.deepEqual(eventos(String(outra.id)), [['OPERACAO_CHECKIN', 5]]);
   } finally { t.fechar(); }
 });
+
+test('trava: o administrador também não cria duas regras ativas para a mesma ação ou empresa', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    t.registros.criar(t.admin, 'regras_pontuacao_campo', { nome: 'A', empresa_id: t.emp1.id, acao_id: acao.id });
+    assert.ok(erroDe(() => t.registros.criar(t.admin, 'regras_pontuacao_campo', { nome: 'B', empresa_id: t.emp1.id, acao_id: acao.id })).status >= 400);
+    t.registros.criar(t.admin, 'regras_pontuacao_campo', { nome: 'E', empresa_id: t.emp1.id });
+    assert.ok(erroDe(() => t.registros.criar(t.admin, 'regras_pontuacao_campo', { nome: 'E2', empresa_id: t.emp1.id })).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('trava: bónus de substituição e de dia completo usam os valores da regra', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'N', acao_id: acao.id, pontos_substituicao: 13, bonus_dia_completo: 17 });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const bia = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia', funcao: 'PROMOTOR' });
+    const antiga = t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: ana.id, pessoa_tipo: 'PROMOTORA' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: bia.id, pessoa_tipo: 'PROMOTORA', substitui_alocacao_id: antiga.id, motivo_substituicao: 'Ana doente' });
+    const passo = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto da montra', obrigatorio: true });
+    const promotor = { ...t.promotor1, colaborador_id: String(bia.id) };
+    t.registros.criar(promotor, 'execucoes_roteiro_campo', { acao_id: acao.id, roteiro_item_id: String(passo.id), colaborador_id: bia.id, request_id: 'r1', concluido: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    const fim = Date.now() + 5; while (Date.now() < fim) { /* espera */ }
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id);
+    assert.equal(ev.find((e) => e.tipo === 'MERITO_SUBSTITUICAO')?.pontos, 13);
+    assert.equal(ev.find((e) => e.tipo === 'MERITO_DIA_COMPLETO')?.pontos, 17);
+  } finally { t.fechar(); }
+});

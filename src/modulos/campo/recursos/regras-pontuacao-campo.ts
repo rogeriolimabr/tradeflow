@@ -32,7 +32,7 @@ export const regrasPontuacaoCampo = definirRecurso({
     { nome: 'atualizado_em', rotulo: 'Atualizado em', tipo: 'dataHora', somenteLeitura: true },
   ],
   regras: {
-    antesDeGravar({ atual, valores, final, erros, servicos, usuario }) {
+    antesDeGravar({ atual, valores, final, erros, servicos, usuario, entrada }) {
       const fixar = (k: string, v: string | null) => { valores[k] = v; final[k] = v; };
       fixar('nome', String(final.nome ?? '').trim());
       if (!final.nome) erros.nome = 'Indique o nome.';
@@ -40,7 +40,7 @@ export const regrasPontuacaoCampo = definirRecurso({
         try { servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
       }
       const ativa = !(final.ativo === false || final.ativo === 0);
-      const empresa = String(atual?.empresa_id ?? usuario.empresa_id ?? '');
+      const empresa = String(atual?.empresa_id ?? usuario.empresa_id ?? entrada.empresa_id ?? '');
       const acao = vazio(final.acao_id) ? '' : String(final.acao_id);
       const outra = ativa && servicos.store.todos('regras_pontuacao_campo').some((r) => !r.arquivado && r.empresa_id === empresa && r.id !== atual?.id
         && !(r.ativo === false || r.ativo === 0) && String(r.acao_id ?? '') === acao);
