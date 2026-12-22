@@ -10,6 +10,7 @@ import { SeletorSimples } from '@/components/comum/seletor-simples';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { useCarregar } from '@/hooks/use-carregar';
 import { quero, recursos } from '@/lib/api';
+import { useSessao } from '@/components/app/sessao';
 import { montarVendaDireta, type LinhaFormVenda } from '@/modulos/quero/venda-direta-ecra';
 
 type Opcao = { id: string; titulo: string; detalhe?: string };
@@ -24,8 +25,10 @@ const novoRequestId = () => `VD:${crypto.randomUUID()}`;
  * request_id enquanto não houver sucesso, para uma repetição nunca duplicar a venda.
  */
 export function PaginaVendaDireta() {
-  const clientes = useCarregar(() => recursos.opcoes('crm_clientes', { limite: 500 }), []) as Carga<Opcao[]>;
-  const produtos = useCarregar(() => recursos.opcoes('produtos', { limite: 500 }), []) as Carga<Opcao[]>;
+  const { empresaAtiva } = useSessao();
+  const empresa_id = empresaAtiva || undefined;
+  const clientes = useCarregar(() => recursos.opcoes('crm_clientes', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
+  const produtos = useCarregar(() => recursos.opcoes('produtos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
   const [clienteId, setClienteId] = useState('');
   const [recebedor, setRecebedor] = useState('');
   const [linhas, setLinhas] = useState<LinhaFormVenda[]>([linhaVazia()]);
