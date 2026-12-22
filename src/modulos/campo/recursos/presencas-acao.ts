@@ -198,13 +198,17 @@ export const presencasAcao = definirRecurso({
         const hora = (iso: Valor) => new Date(new Date(String(iso)).getTime() + 3600000).toISOString().slice(11, 16);
         const dia = String(registro.data ?? '');
         const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
-        if (!atual && registro.ponto_regularizado !== true && registro.ponto_regularizado !== 1 && !vazio(registro.checkin_em) && acaoReg && ligada) {
+        const regularizada = registro.ponto_regularizado === true || registro.ponto_regularizado === 1; // regularizada pelo gestor: não pontua (nem check-in nem check-out)
+        if (!atual && !regularizada && !vazio(registro.checkin_em) && acaoReg && ligada) {
           const j = janelaDoDia(acaoReg, dia);
           lancar({ tipo: 'OPERACAO_CHECKIN', pontos: pontosCheckin(pontual(hora(registro.checkin_em), j.checkin_inicio, j.checkin_fim)), motivo: 'Check-in' }, chaveCheckin(acaoId, dia, colab));
         }
-        if (atual && vazio(atual.checkout_em) && !vazio(registro.checkout_em) && acaoReg && ligada && registro.ponto_regularizado !== true && registro.ponto_regularizado !== 1) {
+        if (atual && !regularizada && vazio(atual.checkout_em) && !vazio(registro.checkout_em) && acaoReg && ligada) {
           const j = janelaDoDia(acaoReg, dia);
-          lancar({ tipo: 'OPERACAO_CHECKOUT', pontos: pontosCheckout(pontual(hora(registro.checkout_em), j.checkout_inicio, j.checkout_fim)), motivo: 'Check-out' }, chaveCheckout(acaoId, dia, colab));
+          // depois de uma reversão o novo check-out pontua de novo: chave com o nº de estornos já feitos (a chave original ficaria repetida)
+          const base = chaveCheckout(acaoId, dia, colab);
+          const estornados = servicos.store.todos('eventos_performance_campo').filter((e) => e.origem_id === String(registro.id) && e.empresa_id === registro.empresa_id && String(e.chave_idempotencia ?? '').startsWith(`estorno:${base}`)).length;
+          lancar({ tipo: 'OPERACAO_CHECKOUT', pontos: pontosCheckout(pontual(hora(registro.checkout_em), j.checkout_inicio, j.checkout_fim)), motivo: 'Check-out' }, estornados > 0 ? `${base}:${estornados}` : base);
         }
         if (atual && !vazio(atual.checkout_em) && vazio(registro.checkout_em) && (registro.checkout_revertido === true || registro.checkout_revertido === 1)) {
           const doRegisto = servicos.store.todos('eventos_performance_campo').filter((e) => e.origem_id === String(registro.id) && e.empresa_id === registro.empresa_id);
