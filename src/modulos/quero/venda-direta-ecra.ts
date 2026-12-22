@@ -39,3 +39,8 @@ export function montarVendaDireta(f: { cliente_id: string; recebedor: string; re
   const recebedor = f.recebedor.trim();
   return { ok: true, corpo: { request_id: f.request_id, cliente_id: f.cliente_id, ...(recebedor ? { recebedor } : {}), itens } };
 }
+
+/** O administrador sem empresa escolhida («Todas as empresas») tem de escolher uma antes de registar; os restantes já têm a sua. */
+export function precisaEscolherEmpresa(admin: boolean, empresaAtiva: string | null | undefined): boolean {
+  return admin && !empresaAtiva;
+}

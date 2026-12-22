@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { montarVendaDireta } from '../src/modulos/quero/venda-direta-ecra.ts';
+import { montarVendaDireta, precisaEscolherEmpresa } from '../src/modulos/quero/venda-direta-ecra.ts';
 
 const base = { cliente_id: 'c1', recebedor: '', request_id: 'VD:abc123' };
 
@@ -24,4 +24,11 @@ test('venda direta: recusa cliente em falta, quantidade nula, produto repetido e
   assert.equal(montarVendaDireta({ ...base, linhas: [l('p1', '1', '10,5')] }).ok, false);
   const r = montarVendaDireta({ ...base, recebedor: ' Ana ', linhas: [l('p1', '1')] });
   assert.ok(r.ok && r.corpo.recebedor === 'Ana');
+});
+
+test('venda direta e devolução: só o administrador em «Todas as empresas» tem de escolher empresa', () => {
+  assert.equal(precisaEscolherEmpresa(true, ''), true);
+  assert.equal(precisaEscolherEmpresa(true, null), true);
+  assert.equal(precisaEscolherEmpresa(true, 'emp1'), false);
+  assert.equal(precisaEscolherEmpresa(false, ''), false);
 });

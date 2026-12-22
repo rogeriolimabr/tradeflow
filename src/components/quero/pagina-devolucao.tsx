@@ -7,10 +7,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { SeletorSimples } from '@/components/comum/seletor-simples';
+import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { useCarregar } from '@/hooks/use-carregar';
 import { quero, recursos } from '@/lib/api';
 import { useSessao } from '@/components/app/sessao';
+import { precisaEscolherEmpresa } from '@/modulos/quero/venda-direta-ecra';
 import { montarDevolucao, resumoDevolucao, type CondicaoDevolucao, type LinhaFormDevolucao } from '@/modulos/quero/devolucao-ecra';
 
 type Opcao = { id: string; titulo: string; detalhe?: string };
@@ -28,7 +30,7 @@ const novoRequestId = () => `DEVCLI:${crypto.randomUUID()}`;
  * formulário e reenvia com o mesmo request_id enquanto não houver sucesso, para uma repetição nunca duplicar o stock.
  */
 export function PaginaDevolucao() {
-  const { empresaAtiva } = useSessao();
+  const { admin, empresaAtiva } = useSessao();
   const empresa_id = empresaAtiva || undefined;
   const pedidos = useCarregar(() => recursos.opcoes('quero_pedidos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
   const produtos = useCarregar(() => recursos.opcoes('produtos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
@@ -59,6 +61,8 @@ export function PaginaDevolucao() {
       setAEnviar(false);
     }
   }
+
+  if (precisaEscolherEmpresa(admin, empresaAtiva)) return <EstadoVazio titulo="Escolha uma empresa" texto="Escolha a empresa no seletor para usar este ecrã." acao={null} />;
 
   return (
     <div>
