@@ -1,13 +1,14 @@
 // Tipo dos serviços quero.* usados pelas rotas (o servidor do QUERO é JavaScript).
 import type { Usuario } from '../../../nucleo/tipos.ts';
 import type { ResultadoApuramento } from '../metas-servidor.ts';
-import type { CorpoAnularPedido, CorpoCancelarLote, CorpoReconciliar, CorpoVendaDireta } from '../entradas-http.ts';
+import type { CorpoAnularPedido, CorpoCancelarLote, CorpoDevolucaoCliente, CorpoReconciliar, CorpoVendaDireta } from '../entradas-http.ts';
 
 // tipo-unknown: resposta dos serviços JS, só passa à rota e daí ao JSON
 export type Resultado = Record<string, unknown> & { _repetido?: boolean };
 
 export type ServicosQuero = {
   vendaDireta(usuario: Usuario, corpo: CorpoVendaDireta): Resultado;
+  devolucaoCliente(usuario: Usuario, corpo: CorpoDevolucaoCliente): Resultado;
   anularPedido(usuario: Usuario, corpo: CorpoAnularPedido): Resultado;
   cancelarVendasLote(usuario: Usuario, corpo: CorpoCancelarLote): Resultado;
   reconciliarAnulacoes(usuario: Usuario, corpo: CorpoReconciliar): Resultado;
