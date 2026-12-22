@@ -64,6 +64,9 @@ export const tentativasQuizCowbell = definirRecurso({
       if (acao !== 'criar') return;
       const pontos = Number(registro.pontos_ganhos ?? 0);
       if (!(pontos > 0) || vazio(registro.colaborador_id)) return;
+      // Ação com pontuação desligada não dá pontos no ranking (como a presença e o roteiro); sem o campo vale ligada.
+      const acaoReg = vazio(registro.acao_id) ? undefined : servicos.store.todos('acoes_campo').find((a) => a.id === registro.acao_id);
+      if (acaoReg && (acaoReg.pontuacao_ativa === false || acaoReg.pontuacao_ativa === 0)) return;
       try {
         servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'QUIZ_COWBELL', pontos, motivo: `Quiz Cowbell, tentativa ${String(registro.tentativa ?? '')}`, chave_idempotencia: `QUIZ_COWBELL:${registro.id}` }, {
           porServico: true,
