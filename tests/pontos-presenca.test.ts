@@ -135,10 +135,21 @@ test('trava: substituta ganha o dia completo também no 2.º dia; passo de outro
     // saída sem concluir não dá o bónus de dia completo
     const acao2 = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra' });
     t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao2.id, pessoa_id: bia.id, pessoa_tipo: 'PROMOTORA' });
-    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao2.id, titulo: 'Passo', obrigatorio: true });
+    const passo2 = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao2.id, titulo: 'Passo', obrigatorio: true });
+    t.registros.criar(promotor, 'execucoes_roteiro_campo', { acao_id: acao2.id, roteiro_item_id: String(passo2.id), colaborador_id: bia.id, request_id: 'r2', concluido: true }); // tudo concluído: só o estado da saída impede o bónus
     const p2 = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao2.id });
     t.registros.atualizar(promotor, 'presencas_acao', String(p2.id), { motivo_saida: 'Fui embora mais cedo' });
     espera(); t.registros.executarAcao(promotor, 'presencas_acao', String(p2.id), 'sair_sem_concluir');
     assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.acao_id === acao2.id && e.tipo === 'MERITO_DIA_COMPLETO').length, 0);
+    // fecho forçado pela supervisão (INCOMPLETO): também não dá o bónus
+    const acao3 = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Terceira' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao3.id, pessoa_id: bia.id, pessoa_tipo: 'PROMOTORA' });
+    const passo3 = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao3.id, titulo: 'Passo', obrigatorio: true });
+    t.registros.criar(promotor, 'execucoes_roteiro_campo', { acao_id: acao3.id, roteiro_item_id: String(passo3.id), colaborador_id: bia.id, request_id: 'r3', concluido: true });
+    const p3 = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao3.id });
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p3.id), { justificativa_fecho: 'Promotora sem rede, fecho pela supervisão' });
+    espera(); t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p3.id), 'forcar_fecho');
+    assert.equal(t.store.todos('presencas_acao').find((r) => r.id === p3.id)?.status, 'INCOMPLETO');
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.acao_id === acao3.id && e.tipo === 'MERITO_DIA_COMPLETO').length, 0);
   } finally { t.fechar(); }
 });
