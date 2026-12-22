@@ -10,6 +10,7 @@ import { SeletorSimples } from '@/components/comum/seletor-simples';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { useCarregar } from '@/hooks/use-carregar';
 import { quero, recursos } from '@/lib/api';
+import { useSessao } from '@/components/app/sessao';
 import { montarDevolucao, resumoDevolucao, type CondicaoDevolucao, type LinhaFormDevolucao } from '@/modulos/quero/devolucao-ecra';
 
 type Opcao = { id: string; titulo: string; detalhe?: string };
@@ -17,8 +18,6 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 const CONDICOES: { valor: CondicaoDevolucao; rotulo: string }[] = [
   { valor: 'CONFORME', rotulo: 'Conforme (repõe stock)' },
-  { valor: 'DANIFICADA', rotulo: 'Danificada' },
-  { valor: 'NAO_CONFERIDA', rotulo: 'Não conferida' },
 ];
 const linhaVazia = (): LinhaFormDevolucao => ({ produto_id: '', quantidade: '', condicao: 'CONFORME' });
 const novoRequestId = () => `DEVCLI:${crypto.randomUUID()}`;
@@ -29,8 +28,10 @@ const novoRequestId = () => `DEVCLI:${crypto.randomUUID()}`;
  * formulário e reenvia com o mesmo request_id enquanto não houver sucesso, para uma repetição nunca duplicar o stock.
  */
 export function PaginaDevolucao() {
-  const pedidos = useCarregar(() => recursos.opcoes('quero_pedidos', { limite: 500 }), []) as Carga<Opcao[]>;
-  const produtos = useCarregar(() => recursos.opcoes('produtos', { limite: 500 }), []) as Carga<Opcao[]>;
+  const { empresaAtiva } = useSessao();
+  const empresa_id = empresaAtiva || undefined;
+  const pedidos = useCarregar(() => recursos.opcoes('quero_pedidos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
+  const produtos = useCarregar(() => recursos.opcoes('produtos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
   const pessoas = useCarregar(() => quero.recebedoresDevolucao(), []) as Carga<Opcao[]>;
   const [pedidoId, setPedidoId] = useState('');
   const [recebedor, setRecebedor] = useState('');
