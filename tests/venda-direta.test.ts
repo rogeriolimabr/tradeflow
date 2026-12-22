@@ -59,3 +59,25 @@ test('T55g: entradas HTTP do QUERO — forma validada, regras ficam nos serviço
   assert.equal(e.EntradaReconciliar.safeParse({ modo: 'lote' }).success, false);
   assert.equal(e.EntradaReconciliar.safeParse({}).success, true);
 });
+
+test('bug 429: o administrador (sem empresa) vende, devolve e vê os recebedores da empresa do cliente/pedido', () => {
+  const t = cenario();
+  try {
+    const quero = (t as unknown as { quero: { vendaDireta(u: unknown, d: unknown): Venda; devolucaoCliente(u: unknown, d: unknown): { devolucoes: { empresa_id: string }[] }; recebedoresDevolucao(u: unknown, c?: unknown): { id: string }[] } }).quero;
+    const corpo = { request_id: 'req-vd-adm01', cliente_id: t.cliente.id, itens: [{ produto_id: t.produto.id, quantidade: 2 }] };
+    // empresa enviada que não é a do cliente: 422
+    assert.equal(erroDe(() => quero.vendaDireta(t.admin, { ...corpo, empresa_id: t.emp2.id })).status, 422);
+    const v = quero.vendaDireta(t.admin, { ...corpo, empresa_id: t.emp1.id });
+    assert.equal(v.venda.status, 'CONFIRMADA');
+    assert.equal(t.store.todos('quero_pedidos').find((p) => p.id === v.pedido.id)?.empresa_id, t.emp1.id);
+    assert.equal(quero.vendaDireta(t.admin, corpo)._repetido, true);
+    const rec = t.registros.criar(t.admin, 'usuarios', { nome: 'rec429', email: 'rec429@x.ao', papel: 'gestor', empresa_id: t.emp1.id }) as { id: string };
+    assert.ok(quero.recebedoresDevolucao(t.admin, { empresa_id: t.emp1.id }).some((x) => x.id === rec.id));
+    assert.equal(quero.recebedoresDevolucao(t.admin, {}).length, 0);
+    assert.equal(quero.recebedoresDevolucao(t.admin, { empresa_id: t.emp2.id }).some((x) => x.id === rec.id), false);
+    const dev = { request_id: 'req-dev-adm01', pedido_id: v.pedido.id, motivo: 'Cliente devolveu', recebedor_user_id: rec.id, itens: [{ produto_id: t.produto.id, quantidade: 1 }] };
+    assert.equal(erroDe(() => quero.devolucaoCliente(t.admin, { ...dev, empresa_id: t.emp2.id })).status, 422);
+    const d = quero.devolucaoCliente(t.admin, dev);
+    assert.equal(d.devolucoes[0]?.empresa_id, t.emp1.id);
+  } finally { t.fechar(); }
+});

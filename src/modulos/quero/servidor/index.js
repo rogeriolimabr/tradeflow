@@ -304,33 +304,36 @@ export function criarServidorQuero(nucleo) {
       const cliente = vazio(corpo.cliente_id) ? null : store.obter('crm_clientes', String(corpo.cliente_id));
       if (!cliente || cliente.arquivado) throw new ErroHttp(404, 'Cliente não encontrado.');
       if (usuario.empresa_id && cliente.empresa_id !== usuario.empresa_id) throw new ErroHttp(403, 'Cliente não pertence à empresa da sessão.');
+      // Administrador (sem empresa): age na empresa do cliente; um empresa_id enviado tem de coincidir.
+      if (!vazio(corpo.empresa_id) && String(corpo.empresa_id) !== String(cliente.empresa_id)) throw new ErroHttp(422, 'O cliente pertence a outra empresa.');
+      const operador = usuario.empresa_id ? usuario : { ...usuario, empresa_id: cliente.empresa_id };
       const recebedor = String(corpo.recebedor ?? cliente.nome ?? '').trim();
       if (!recebedor) throw new ErroHttp(400, 'Indique quem recebeu a mercadoria.');
       const repetido = store.todos('quero_pedidos').find((p) => p.empresa_id === cliente.empresa_id && p.request_id === `PED:${rid}` && !p.arquivado);
       if (repetido) {
         const venda = store.todos('quero_vendas').find((v) => v.pedido_id === repetido.id && !v.arquivado) ?? null;
-        return { pedido: registros.obter(usuario, 'quero_pedidos', repetido.id), venda, _repetido: true };
+        return { pedido: registros.obter(operador, 'quero_pedidos', repetido.id), venda, _repetido: true };
       }
-      const pedido = registros.criar(usuario, 'quero_pedidos', { empresa_id: cliente.empresa_id, cliente_id: cliente.id, canal: 'VENDEDOR', modalidade_pagamento: 'A_VISTA' },
+      const pedido = registros.criar(operador, 'quero_pedidos', { empresa_id: cliente.empresa_id, cliente_id: cliente.id, canal: 'VENDEDOR', modalidade_pagamento: 'A_VISTA' },
         { porServico: true, requestId: `PED:${rid}`, definir: { request_id: `PED:${rid}` } });
       for (const l of itens) {
         const produto = store.obter('produtos', String(l.produto_id));
         if (!produto || produto.empresa_id !== cliente.empresa_id || produto.status !== 'ATIVO') throw new ErroHttp(422, 'Produto fora do catálogo ativo da empresa: venda recusada.');
         const temPreco = !vazio(l.preco_unitario_kz);
-        registros.criar(usuario, 'quero_pedido_itens', {
+        registros.criar(operador, 'quero_pedido_itens', {
           empresa_id: cliente.empresa_id, pedido_id: pedido.id, produto_id: produto.id, quantidade: l.quantidade,
           ...(temPreco ? { preco_unitario_kz: l.preco_unitario_kz, preco_origem: 'NEGOCIADO' } : vazio(produto.preco_kz) ? {} : { preco_origem: 'TABELA' }),
         }, { porServico: true, requestId: `PED:${rid}` });
       }
-      submeter(usuario, pedido.id);
-      aprovar(usuario, pedido.id);
-      const confirmado = confirmar(usuario, pedido.id, { requestId: `PED:${rid}` });
+      submeter(operador, pedido.id);
+      aprovar(operador, pedido.id);
+      const confirmado = confirmar(operador, pedido.id, { requestId: `PED:${rid}` });
       const entregaId = confirmado._entrega.id;
-      registros.atualizar(usuario, 'kubuka_entregas', entregaId, {}, { porServico: true, definir: { recebedor } });
-      nucleo.kubuka.sair(usuario, entregaId);
-      nucleo.kubuka.entregar(usuario, entregaId);
-      const venda = registros.criar(usuario, 'quero_vendas', { pedido_id: pedido.id }, { requestId: `VD:${rid}` });
-      return { pedido: registros.obter(usuario, 'quero_pedidos', pedido.id), entrega_id: entregaId, venda };
+      registros.atualizar(operador, 'kubuka_entregas', entregaId, {}, { porServico: true, definir: { recebedor } });
+      nucleo.kubuka.sair(operador, entregaId);
+      nucleo.kubuka.entregar(operador, entregaId);
+      const venda = registros.criar(operador, 'quero_vendas', { empresa_id: cliente.empresa_id, pedido_id: pedido.id }, { requestId: `VD:${rid}` });
+      return { pedido: registros.obter(operador, 'quero_pedidos', pedido.id), entrega_id: entregaId, venda };
     });
   }
 
@@ -544,11 +547,15 @@ export function criarServidorQuero(nucleo) {
     for (const i of itens) if (vazio(i.produto_id) || !(Number(i.quantidade) > 0)) throw new ErroHttp(422, 'Cada linha exige produto_id e quantidade > 0.');
     if (new Set(itens.map((i) => i.produto_id)).size !== itens.length) throw new ErroHttp(422, 'Produto repetido: junte as quantidades numa linha.');
     return store.transacao(() => {
+      // Administrador (sem empresa): age na empresa do pedido; um empresa_id enviado tem de coincidir.
+      const pedido = vazio(corpo.pedido_id) ? null : store.obter('quero_pedidos', String(corpo.pedido_id));
+      if (pedido && !vazio(corpo.empresa_id) && String(corpo.empresa_id) !== String(pedido.empresa_id)) throw new ErroHttp(422, 'O pedido pertence a outra empresa.');
+      const operador = usuario.empresa_id || !pedido ? usuario : { ...usuario, empresa_id: pedido.empresa_id };
       const ids = itens.map((_, n) => `${rid}:${n + 1}`);
-      const feitas = store.todos('quero_devolucoes_cliente').filter((d) => ids.includes(String(d.request_id)) && (!usuario.empresa_id || d.empresa_id === usuario.empresa_id));
+      const feitas = store.todos('quero_devolucoes_cliente').filter((d) => ids.includes(String(d.request_id)) && (!operador.empresa_id || d.empresa_id === operador.empresa_id));
       if (feitas.length) return { devolucoes: feitas, _repetido: true };
-      const devolucoes = itens.map((l, n) => registros.criar(usuario, 'quero_devolucoes_cliente', {
-        pedido_id: corpo.pedido_id, produto_id: l.produto_id, quantidade: l.quantidade, condicao: l.condicao ?? 'CONFORME',
+      const devolucoes = itens.map((l, n) => registros.criar(operador, 'quero_devolucoes_cliente', {
+        empresa_id: operador.empresa_id, pedido_id: corpo.pedido_id, produto_id: l.produto_id, quantidade: l.quantidade, condicao: l.condicao ?? 'CONFORME',
         motivo: corpo.motivo, recebedor_user_id: corpo.recebedor_user_id, request_id: ids[n],
       }));
       return { devolucoes, _repetido: false };
@@ -559,10 +566,13 @@ export function criarServidorQuero(nucleo) {
    * Quem pode receber uma devolução (lista da «Recebido por»): só utilizadores ativos da empresa de quem pede, com perfil de
    * PERFIS_RECEBEDOR_DEVOLUCAO, e só id e nome. Quem pode registar devoluções vê a lista sem ter `ler` em `usuarios`.
    */
-  function recebedoresDevolucao(usuario) {
+  function recebedoresDevolucao(usuario, consulta = {}) {
     registros.exigir(usuario, 'criar', 'quero_devolucoes_cliente');
+    // Administrador (sem empresa): usa a empresa escolhida no seletor (?empresa_id=); sem ela, lista vazia.
+    const empresaId = usuario.empresa_id || (vazio(consulta.empresa_id) ? null : String(consulta.empresa_id));
+    if (!empresaId) return [];
     return store.todos('usuarios')
-      .filter((u) => u.empresa_id === usuario.empresa_id && !u.arquivado && u.ativo && PERFIS_RECEBEDOR_DEVOLUCAO.includes(String(u.papel).toUpperCase()))
+      .filter((u) => u.empresa_id === empresaId && !u.arquivado && u.ativo && PERFIS_RECEBEDOR_DEVOLUCAO.includes(String(u.papel).toUpperCase()))
       .map((u) => ({ id: String(u.id), titulo: String(u.nome ?? u.email ?? u.id) }))
       .sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt'));
   }

@@ -32,7 +32,7 @@ export function PaginaDevolucao() {
   const empresa_id = empresaAtiva || undefined;
   const pedidos = useCarregar(() => recursos.opcoes('quero_pedidos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
   const produtos = useCarregar(() => recursos.opcoes('produtos', { empresa_id, limite: 500 }), [empresa_id]) as Carga<Opcao[]>;
-  const pessoas = useCarregar(() => quero.recebedoresDevolucao(), []) as Carga<Opcao[]>;
+  const pessoas = useCarregar(() => quero.recebedoresDevolucao({ empresa_id }), [empresa_id]) as Carga<Opcao[]>;
   const [pedidoId, setPedidoId] = useState('');
   const [recebedor, setRecebedor] = useState('');
   const [motivo, setMotivo] = useState('');

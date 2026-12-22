@@ -120,7 +120,7 @@ export const quero = {
   /** Cancelamento em lote de vendas confirmadas (modo prever | lote; só admin/gestor). */
   cancelarLote: (corpo) => api('/quero/cancelar-lote', { metodo: 'POST', corpo }),
   /** Devolução de cliente com várias linhas (só o conforme repõe stock; reenvio com o mesmo request_id não repete). */
-  recebedoresDevolucao: () => api('/quero/devolucao-cliente/recebedores'),
+  recebedoresDevolucao: (q) => api(`/quero/devolucao-cliente/recebedores${consulta(q)}`),
   devolucaoCliente: (corpo) => api('/quero/devolucao-cliente', { metodo: 'POST', corpo }),
   /** Reconciliação de anulações (modo prever | executar; só admin/gestor). */
   reconciliarAnulacoes: (corpo) => api('/quero/reconciliar', { metodo: 'POST', corpo }),

@@ -5,6 +5,7 @@ const textoCurto = z.string().trim().max(300);
 
 export const EntradaVendaDireta = z.object({
   request_id: z.string().trim().max(120),
+  empresa_id: z.string().trim().max(80).optional(),
   cliente_id: z.string().trim().max(80).optional(),
   recebedor: z.string().trim().max(120).optional(),
   itens: z.array(z.object({
@@ -39,6 +40,7 @@ export const EntradaReconciliar = z.object({
 
 export const EntradaDevolucaoCliente = z.object({
   request_id: z.string().trim().min(6).max(50),
+  empresa_id: z.string().trim().max(80).optional(),
   pedido_id: z.string().trim().min(1).max(80),
   motivo: textoCurto,
   recebedor_user_id: z.string().trim().min(1).max(80),
