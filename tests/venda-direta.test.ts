@@ -63,6 +63,7 @@ test('T55g: entradas HTTP do QUERO — forma validada, regras ficam nos serviço
 test('bug 429: o administrador (sem empresa) vende, devolve e vê os recebedores da empresa do cliente/pedido', () => {
   const t = cenario();
   try {
+    // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
     const quero = (t as unknown as { quero: { vendaDireta(u: unknown, d: unknown): Venda; devolucaoCliente(u: unknown, d: unknown): { devolucoes: { empresa_id: string }[] }; recebedoresDevolucao(u: unknown, c?: unknown): { id: string }[] } }).quero;
     const corpo = { request_id: 'req-vd-adm01', cliente_id: t.cliente.id, itens: [{ produto_id: t.produto.id, quantidade: 2 }] };
     // empresa enviada que não é a do cliente: 422
