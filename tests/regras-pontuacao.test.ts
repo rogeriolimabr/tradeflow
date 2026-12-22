@@ -42,3 +42,22 @@ test('trava: regra de pontuação — só a gestão grava, pontos 0..1000, uma a
     assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'regras_pontuacao_campo', { nome: 'P' })).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava: check-in, check-out e bónus usam a regra da ação; sem regra, os valores padrão', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const outra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra' });
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Natal', acao_id: acao.id, pontos_checkin: 11, pontos_checkout: 12 });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    for (const a of [acao, outra]) t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: a.id, pessoa_id: ana.id, pessoa_tipo: 'PROMOTORA' });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const eventos = (acaoId: string) => t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id && e.acao_id === acaoId).map((e) => [e.tipo, e.pontos]);
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    t.registros.criar(promotor, 'presencas_acao', { acao_id: outra.id });
+    const fim = Date.now() + 5; while (Date.now() < fim) { /* espera */ }
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    assert.deepEqual(eventos(String(acao.id)).sort(), [['OPERACAO_CHECKIN', 11], ['OPERACAO_CHECKOUT', 12]]);
+    assert.deepEqual(eventos(String(outra.id)), [['OPERACAO_CHECKIN', 5]]);
+  } finally { t.fechar(); }
+});

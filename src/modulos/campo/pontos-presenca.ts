@@ -1,20 +1,16 @@
 // Pontos da presença na ação (réplica de awardPoints em presencaAcao e das regras de base44/shared/performanceCampo.ts). Regras puras.
 import { dentroJanela } from './horario-dia.ts';
+import { REGRA_PADRAO, type RegraPontos } from './regras-pontuacao.ts';
 
-export const PONTOS_CHECKIN = 5;
-export const PONTOS_CHECKIN_PONTUAL = 3;
-export const PONTOS_CHECKOUT = 5;
-export const PONTOS_CHECKOUT_PONTUAL = 2;
 
 /** Pontual = janela configurada (início e fim) e hora dentro dela. Sem janela não há bónus de pontualidade. */
 export function pontual(hora: string, inicio: string, fim: string): boolean {
   return inicio !== '' && fim !== '' && dentroJanela(hora, inicio, fim, 0);
 }
-export const pontosCheckin = (estaPontual: boolean): number => PONTOS_CHECKIN + (estaPontual ? PONTOS_CHECKIN_PONTUAL : 0);
-export const pontosCheckout = (estaPontual: boolean): number => PONTOS_CHECKOUT + (estaPontual ? PONTOS_CHECKOUT_PONTUAL : 0);
+/** Pontos do check-in/check-out pela regra da ação (sem regra, os valores padrão do Base44). */
+export const pontosCheckin = (estaPontual: boolean, regra: RegraPontos = REGRA_PADRAO): number => regra.pontos_checkin + (estaPontual ? regra.pontos_checkin_pontual : 0);
+export const pontosCheckout = (estaPontual: boolean, regra: RegraPontos = REGRA_PADRAO): number => regra.pontos_checkout + (estaPontual ? regra.pontos_checkout_pontual : 0);
 
-export const PONTOS_SUBSTITUICAO = 5;
-export const BONUS_DIA_COMPLETO = 5;
 
 /** Dia completo = há passos obrigatórios e todos têm execução concluída pela pessoa (sem passos obrigatórios não há bónus). */
 export function diaCompleto(obrigatorios: readonly string[], concluidos: ReadonlySet<string>): boolean {

@@ -6,7 +6,8 @@ import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '.
 import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
 import { erroPontoDoCheckin } from '../pontos-acao.ts';
 import { listaDeTextosJson, passoVisivel } from '../itens-roteiro.ts';
-import { BONUS_DIA_COMPLETO, PONTOS_SUBSTITUICAO, chaveCheckin, chaveCheckout, chaveDiaCompleto, chaveSubstituicao, diaCompleto, estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../pontos-presenca.ts';
+import { regraDaAcao } from '../regras-pontuacao.ts';
+import { chaveCheckin, chaveCheckout, chaveDiaCompleto, chaveSubstituicao, diaCompleto, estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../pontos-presenca.ts';
 import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroReverterCheckout, erroMotivoSaida, erroDecidirPresenca, erroAnexarFotoCheckin, origemFotoCheckin, estadoCheckout } from '../presenca-acao.ts';
 
 const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído', 'verde'), op('SAIU_SEM_CONCLUIR', 'Saiu sem concluir', 'amarelo'), op('INCOMPLETO', 'Incompleto', 'vermelho'), op('SAIDA_ANTECIPADA', 'Saída antecipada', 'roxo'), op('PENDENTE_APROVACAO', 'Por aprovar', 'amarelo'), op('APROVADO', 'Aprovada', 'verde'), op('CONTESTADO', 'Contestada', 'vermelho')];
@@ -198,23 +199,24 @@ export const presencasAcao = definirRecurso({
         });
         const hora = (iso: Valor) => new Date(new Date(String(iso)).getTime() + 3600000).toISOString().slice(11, 16);
         const dia = String(registro.data ?? '');
+        const regra = regraDaAcao(servicos.store.todos('regras_pontuacao_campo').filter((r) => !r.arquivado && r.empresa_id === registro.empresa_id), String(registro.acao_id));
         const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
         if (!atual && registro.ponto_regularizado !== true && registro.ponto_regularizado !== 1 && !vazio(registro.checkin_em) && acaoReg && ligada) {
           const j = janelaDoDia(acaoReg, dia);
-          lancar({ tipo: 'OPERACAO_CHECKIN', pontos: pontosCheckin(pontual(hora(registro.checkin_em), j.checkin_inicio, j.checkin_fim)), motivo: 'Check-in' }, chaveCheckin(acaoId, dia, colab));
+          lancar({ tipo: 'OPERACAO_CHECKIN', pontos: pontosCheckin(pontual(hora(registro.checkin_em), j.checkin_inicio, j.checkin_fim), regra), motivo: 'Check-in' }, chaveCheckin(acaoId, dia, colab));
         }
         if (atual && vazio(atual.checkout_em) && !vazio(registro.checkout_em) && acaoReg && ligada && registro.ponto_regularizado !== true && registro.ponto_regularizado !== 1) {
           const j = janelaDoDia(acaoReg, dia);
-          lancar({ tipo: 'OPERACAO_CHECKOUT', pontos: pontosCheckout(pontual(hora(registro.checkout_em), j.checkout_inicio, j.checkout_fim)), motivo: 'Check-out' }, chaveCheckout(acaoId, dia, colab));
+          lancar({ tipo: 'OPERACAO_CHECKOUT', pontos: pontosCheckout(pontual(hora(registro.checkout_em), j.checkout_inicio, j.checkout_fim), regra), motivo: 'Check-out' }, chaveCheckout(acaoId, dia, colab));
           // Bónus de substituição (alocação que substitui outra, uma vez por alocação) e de dia completo (todos os passos obrigatórios concluídos).
           const aloc = servicos.store.todos('alocacoes_acao').find((a) => !a.arquivado && a.empresa_id === registro.empresa_id && a.acao_id === acaoId && a.pessoa_id === colab && !vazio(a.substitui_alocacao_id));
           // Chave repetida (2.º dia) recusa o lançamento: não pode impedir o bónus de dia completo que vem a seguir.
-          if (aloc) { try { lancar({ tipo: 'MERITO_SUBSTITUICAO', pontos: PONTOS_SUBSTITUICAO, motivo: 'Substituição de equipa concluída com check-out.' }, chaveSubstituicao(acaoId, String(aloc.id))); } catch { /* já lançado */ } }
+          if (aloc) { try { lancar({ tipo: 'MERITO_SUBSTITUICAO', pontos: regra.pontos_substituicao, motivo: 'Substituição de equipa concluída com check-out.' }, chaveSubstituicao(acaoId, String(aloc.id))); } catch { /* já lançado */ } }
           const pessoa = servicos.store.todos('colaboradores').find((c) => c.id === colab);
           const obrigatorios = servicos.store.todos('itens_roteiro_acao').filter((i) => !i.arquivado && i.empresa_id === registro.empresa_id && i.acao_id === acaoId && (i.obrigatorio === true || i.obrigatorio === 1) && passoVisivel(listaDeTextosJson(typeof i.publico === 'string' ? i.publico : null) ?? [], pessoa ? String(pessoa.funcao ?? '') : null)).map((i) => String(i.id));
           const concluidos = new Set(servicos.store.todos('execucoes_roteiro_campo').filter((x) => !x.arquivado && x.empresa_id === registro.empresa_id && x.acao_id === acaoId && x.colaborador_id === colab && (x.concluido === true || x.concluido === 1)).map((x) => String(x.roteiro_item_id)));
           if (registro.status !== 'SAIU_SEM_CONCLUIR' && registro.status !== 'INCOMPLETO' && diaCompleto(obrigatorios, concluidos)) {
-            lancar({ tipo: 'MERITO_DIA_COMPLETO', pontos: BONUS_DIA_COMPLETO, motivo: 'Atividades obrigatórias concluídas no dia.' }, chaveDiaCompleto(acaoId, dia, colab));
+            lancar({ tipo: 'MERITO_DIA_COMPLETO', pontos: regra.bonus_dia_completo, motivo: 'Atividades obrigatórias concluídas no dia.' }, chaveDiaCompleto(acaoId, dia, colab));
           }
         }
         if (atual && !vazio(atual.checkout_em) && vazio(registro.checkout_em) && (registro.checkout_revertido === true || registro.checkout_revertido === 1)) {
