@@ -5,6 +5,7 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
 import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
 import { erroPontoDoCheckin } from '../pontos-acao.ts';
+import { chaveCheckin, chaveCheckout, estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../pontos-presenca.ts';
 import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroReverterCheckout, erroMotivoSaida, erroDecidirPresenca, erroAnexarFotoCheckin, origemFotoCheckin, estadoCheckout } from '../presenca-acao.ts';
 
 const ESTADOS = [op('CHECKIN', 'Em visita', 'azul'), op('CONCLUIDO', 'Concluído', 'verde'), op('SAIU_SEM_CONCLUIR', 'Saiu sem concluir', 'amarelo'), op('INCOMPLETO', 'Incompleto', 'vermelho'), op('SAIDA_ANTECIPADA', 'Saída antecipada', 'roxo'), op('PENDENTE_APROVACAO', 'Por aprovar', 'amarelo'), op('APROVADO', 'Aprovada', 'verde'), op('CONTESTADO', 'Contestada', 'vermelho')];
@@ -184,6 +185,36 @@ export const presencasAcao = definirRecurso({
       }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Uma presença não se arquiva.'); },
+    // Pontos no ranking (réplica de awardPoints): check-in ao abrir, check-out ao fechar, estorno ao reverter o check-out. O ranking é auxiliar: nunca impede a presença.
+    depois({ acao, registro, atual, usuario, servicos }) {
+      if (acao !== 'criar' && acao !== 'editar') return;
+      if (vazio(registro.colaborador_id) || vazio(registro.acao_id)) return;
+      try {
+        const acaoReg = servicos.store.todos('acoes_campo').find((x) => x.id === registro.acao_id && x.empresa_id === registro.empresa_id);
+        const ligada = !acaoReg || !(acaoReg.pontuacao_ativa === false || acaoReg.pontuacao_ativa === 0);
+        const lancar = (d: Record<string, Valor>, chave: string) => servicos.registros.criar(usuario, 'eventos_performance_campo', { ...d, chave_idempotencia: chave }, {
+          porServico: true, definir: { colaborador_id: registro.colaborador_id, acao_id: registro.acao_id, origem_id: String(registro.id) },
+        });
+        const hora = (iso: Valor) => new Date(new Date(String(iso)).getTime() + 3600000).toISOString().slice(11, 16);
+        const dia = String(registro.data ?? '');
+        const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
+        if (!atual && registro.ponto_regularizado !== true && registro.ponto_regularizado !== 1 && !vazio(registro.checkin_em) && acaoReg && ligada) {
+          const j = janelaDoDia(acaoReg, dia);
+          lancar({ tipo: 'OPERACAO_CHECKIN', pontos: pontosCheckin(pontual(hora(registro.checkin_em), j.checkin_inicio, j.checkin_fim)), motivo: 'Check-in' }, chaveCheckin(acaoId, dia, colab));
+        }
+        if (atual && vazio(atual.checkout_em) && !vazio(registro.checkout_em) && acaoReg && ligada) {
+          const j = janelaDoDia(acaoReg, dia);
+          lancar({ tipo: 'OPERACAO_CHECKOUT', pontos: pontosCheckout(pontual(hora(registro.checkout_em), j.checkout_inicio, j.checkout_fim)), motivo: 'Check-out' }, chaveCheckout(acaoId, dia, colab));
+        }
+        if (atual && !vazio(atual.checkout_em) && vazio(registro.checkout_em) && (registro.checkout_revertido === true || registro.checkout_revertido === 1)) {
+          const doRegisto = servicos.store.todos('eventos_performance_campo').filter((e) => e.origem_id === String(registro.id) && e.empresa_id === registro.empresa_id);
+          const motivo = `Estorno de pontos — reversão de check-out por engano: ${String(registro.checkout_revertido_motivo ?? '')}`.slice(0, 800);
+          for (const est of estornosDoCheckout(doRegisto.map((e) => ({ tipo: String(e.tipo), pontos: Number(e.pontos ?? 0), chave: String(e.chave_idempotencia ?? '') })))) {
+            lancar({ tipo: est.tipo, pontos: est.pontos, motivo }, est.chave);
+          }
+        }
+      } catch { /* o ranking é auxiliar */ }
+    },
   },
   acoes: [
     fecharVisita('checkout', 'Check-out', false),
