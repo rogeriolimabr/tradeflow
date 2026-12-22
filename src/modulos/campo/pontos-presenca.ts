@@ -13,6 +13,16 @@ export function pontual(hora: string, inicio: string, fim: string): boolean {
 export const pontosCheckin = (estaPontual: boolean): number => PONTOS_CHECKIN + (estaPontual ? PONTOS_CHECKIN_PONTUAL : 0);
 export const pontosCheckout = (estaPontual: boolean): number => PONTOS_CHECKOUT + (estaPontual ? PONTOS_CHECKOUT_PONTUAL : 0);
 
+export const PONTOS_SUBSTITUICAO = 5;
+export const BONUS_DIA_COMPLETO = 5;
+
+/** Dia completo = há passos obrigatórios e todos têm execução concluída pela pessoa (sem passos obrigatórios não há bónus). */
+export function diaCompleto(obrigatorios: readonly string[], concluidos: ReadonlySet<string>): boolean {
+  return obrigatorios.length > 0 && obrigatorios.every((id) => concluidos.has(id));
+}
+export const chaveSubstituicao = (acaoId: string, alocacaoId: string): string => `substituicao:${acaoId}:${alocacaoId}`;
+export const chaveDiaCompleto = (acaoId: string, dia: string, pessoaId: string): string => `dia-completo:${acaoId}:${dia}:${pessoaId}`;
+
 export const chaveCheckin = (acaoId: string, dia: string, pessoaId: string): string => `checkin:${acaoId}:${dia}:${pessoaId}`;
 export const chaveCheckout = (acaoId: string, dia: string, pessoaId: string): string => `checkout:${acaoId}:${dia}:${pessoaId}`;
 

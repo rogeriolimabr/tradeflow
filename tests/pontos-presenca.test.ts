@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente } from './ajuda.js';
-import { estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../src/modulos/campo/pontos-presenca.ts';
+import { diaCompleto, estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../src/modulos/campo/pontos-presenca.ts';
 
 test('regras puras: pontualidade, pontos e estornos idempotentes', () => {
   assert.equal(pontual('09:00', '', ''), false);
@@ -76,5 +76,34 @@ test('trava: novo check-out depois de reverter não pontua outra vez (idempotên
     t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
     const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id);
     assert.deepEqual(ev.map((e) => Number(e.pontos)).sort((a, b) => a - b), [-5, 5, 5]);
+  } finally { t.fechar(); }
+});
+
+test('regras puras: dia completo exige passos obrigatórios e todos concluídos', () => {
+  assert.equal(diaCompleto([], new Set()), false);
+  assert.equal(diaCompleto(['a', 'b'], new Set(['a'])), false);
+  assert.equal(diaCompleto(['a', 'b'], new Set(['a', 'b', 'c'])), true);
+});
+
+test('trava: bónus de dia completo e de substituição no check-out, uma só vez', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const bia = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia', funcao: 'PROMOTOR' });
+    const antiga = t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: ana.id, pessoa_tipo: 'PROMOTORA' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: bia.id, pessoa_tipo: 'PROMOTORA', substitui_alocacao_id: antiga.id, motivo_substituicao: 'Ana doente' });
+    const passo = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto da montra', obrigatorio: true });
+    const promotor = { ...t.promotor1, colaborador_id: String(bia.id) };
+    t.registros.criar(promotor, 'execucoes_roteiro_campo', { acao_id: acao.id, roteiro_item_id: String(passo.id), colaborador_id: bia.id, request_id: 'r1', concluido: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    const fim = Date.now() + 5; while (Date.now() < fim) { /* espera */ }
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && e.tipo !== 'OPERACAO_ROTEIRO_COMPLETO').map((e) => [e.tipo, e.pontos]).sort();
+    assert.deepEqual(ev, [['MERITO_DIA_COMPLETO', 5], ['MERITO_SUBSTITUICAO', 5], ['OPERACAO_CHECKIN', 5], ['OPERACAO_CHECKOUT', 5]]);
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), { motivo_reversao: 'Saída por engano' });
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout');
+    const tot = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && e.tipo !== 'OPERACAO_ROTEIRO_COMPLETO').reduce((s, e) => s + Number(e.pontos), 0);
+    assert.equal(tot, 5); // os três lançamentos do check-out são estornados
   } finally { t.fechar(); }
 });
