@@ -202,7 +202,7 @@ export const presencasAcao = definirRecurso({
           const j = janelaDoDia(acaoReg, dia);
           lancar({ tipo: 'OPERACAO_CHECKIN', pontos: pontosCheckin(pontual(hora(registro.checkin_em), j.checkin_inicio, j.checkin_fim)), motivo: 'Check-in' }, chaveCheckin(acaoId, dia, colab));
         }
-        if (atual && vazio(atual.checkout_em) && !vazio(registro.checkout_em) && acaoReg && ligada) {
+        if (atual && vazio(atual.checkout_em) && !vazio(registro.checkout_em) && acaoReg && ligada && registro.ponto_regularizado !== true && registro.ponto_regularizado !== 1) {
           const j = janelaDoDia(acaoReg, dia);
           lancar({ tipo: 'OPERACAO_CHECKOUT', pontos: pontosCheckout(pontual(hora(registro.checkout_em), j.checkout_inicio, j.checkout_fim)), motivo: 'Check-out' }, chaveCheckout(acaoId, dia, colab));
         }

@@ -48,3 +48,15 @@ test('trava: ação com pontuação desligada não dá pontos de presença', () 
     assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id).length, 0);
   } finally { t.fechar(); }
 });
+
+test('trava: a presença regularizada não pontua, nem no check-out', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const p = t.registros.criar(t.gestor1, 'presencas_acao', { acao_id: acao.id, colaborador_id: ana.id }, { porServico: true, definir: { ponto_regularizado: true, colaborador_id: ana.id, data: '2026-12-20', status: 'CHECKIN', checkin_em: '2026-12-20T08:00:00.000Z' } });
+    const fim = Date.now() + 5; while (Date.now() < fim) { /* espera */ }
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'checkout');
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id).length, 0);
+  } finally { t.fechar(); }
+});
