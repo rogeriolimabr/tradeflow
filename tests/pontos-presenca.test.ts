@@ -60,3 +60,21 @@ test('trava: a presença regularizada não pontua, nem no check-out', () => {
     assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id).length, 0);
   } finally { t.fechar(); }
 });
+
+test('trava: novo check-out depois de reverter não pontua outra vez (idempotência por chave, como awardPoints)', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: ana.id, pessoa_tipo: 'PROMOTORA' });
+    const promotor = { ...t.promotor1, colaborador_id: String(ana.id) };
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    const fim = Date.now() + 5; while (Date.now() < fim) { /* espera */ }
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), { motivo_reversao: 'Saída por engano' });
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout');
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id);
+    assert.deepEqual(ev.map((e) => Number(e.pontos)).sort((a, b) => a - b), [-5, 5, 5]);
+  } finally { t.fechar(); }
+});
