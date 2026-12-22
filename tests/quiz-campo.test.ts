@@ -82,10 +82,24 @@ test('trava Cowbell: lote de 5 só da gestão, tentativa corrigida pelo servidor
     assert.equal(a.score, 80); assert.equal(a.aprovado, 'SIM'); assert.equal(a.pontos_ganhos, 16); assert.equal(a.tentativa, 1); assert.equal(a.pessoa_nome, 'Ana');
     const b = t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: ana.id, respostas_json: '[0,1,2,3,0]' });
     assert.equal(b.pontos_ganhos, 0); assert.equal(b.tentativa, 2);
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id && e.tipo === 'QUIZ_COWBELL');
+    assert.equal(ev.length, 1); assert.equal(ev[0]?.pontos, 16); assert.equal(ev[0]?.origem_id, a.id);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: ana.id, respostas_json: '[0,1]' })).detalhes?.erros?.respostas_json);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'Nada', colaborador_id: ana.id, respostas_json: '[0,1,2,3,0]' })).detalhes?.erros?.lote_id);
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'tentativas_quiz_cowbell', a.id, { score: 0 })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'tentativas_quiz_cowbell', a.id)).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('Cowbell: o máximo de pontos vem da regra de pontuação da empresa (pontos_quiz_max)', () => {
+  const t = ambiente();
+  try {
+    const bia = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia' });
+    [0, 1, 2, 3, 0].forEach((r, i) => t.registros.criar(t.gestor1, 'perguntas_quiz_cowbell', { lote_id: 'L1', ordem: i + 1, enunciado: `P${i + 1}`, opcoes_json: '["a","b","c","d"]', resposta_correta: r }));
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Empresa', pontos_quiz_max: 50 });
+    const a = t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: bia.id, respostas_json: '[0,1,2,3,0]' });
+    assert.equal(a.pontos_ganhos, 50);
+    assert.equal(t.store.todos('eventos_performance_campo').find((e) => e.colaborador_id === bia.id && e.tipo === 'QUIZ_COWBELL')?.pontos, 50);
   } finally { t.fechar(); }
 });
 

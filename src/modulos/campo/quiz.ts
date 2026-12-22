@@ -101,13 +101,13 @@ export function lerRespostasCowbell(bruto: unknown): number[] | null {
 
 export type ResultadoCowbell = { acertos: number; total: number; score: number; aprovado: boolean; pontos: number };
 
-/** Corrige um lote (respostas pela ordem das perguntas). Pontos = 20 × nota/100 só na primeira aprovação da pessoa. */
-export function corrigirCowbell(respostasCorretas: number[], respostas: number[], jaAprovado: boolean): { resultado: ResultadoCowbell } | { erro: string } {
+/** Corrige um lote (respostas pela ordem das perguntas). Pontos = máximo (20 por omissão, `pontos_quiz_max` da regra) × nota/100 só na primeira aprovação da pessoa. */
+export function corrigirCowbell(respostasCorretas: number[], respostas: number[], jaAprovado: boolean, pontosMax: number = PONTOS_MAX_COWBELL): { resultado: ResultadoCowbell } | { erro: string } {
   if (respostasCorretas.length !== PERGUNTAS_POR_LOTE_COWBELL) return { erro: `O lote tem de ter ${PERGUNTAS_POR_LOTE_COWBELL} perguntas ativas.` };
   if (respostas.length !== respostasCorretas.length) return { erro: `O quiz precisa de ${PERGUNTAS_POR_LOTE_COWBELL} respostas.` };
   const acertos = respostas.filter((r, i) => r === respostasCorretas[i]).length;
   const total = respostasCorretas.length;
   const score = Math.round((acertos * 100) / total);
   const aprovado = score >= NOTA_MINIMA_COWBELL;
-  return { resultado: { acertos, total, score, aprovado, pontos: aprovado && !jaAprovado ? Math.round(PONTOS_MAX_COWBELL * (score / 100)) : 0 } };
+  return { resultado: { acertos, total, score, aprovado, pontos: aprovado && !jaAprovado ? Math.round(pontosMax * (score / 100)) : 0 } };
 }
