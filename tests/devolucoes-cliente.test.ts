@@ -137,7 +137,7 @@ test('empresas: recebedor de outra empresa recusado (403) e reenvio não devolve
     const proprio = t.registros.criar(t.admin, 'usuarios', { nome: 'rcvproprio', email: 'rcvproprio@x.ao', papel: 'gestor', empresa_id: t.emp1.id }) as { id: string };
     assert.equal(erroDe(() => t.devolver({ recebedor_user_id: outro.id })).status, 403);
     assert.equal(t.saldo(), 6);
-    const d = t.devolver({ recebedor_user_id: proprio.id, request_id: 'req-dev-emp1' });
+    const d = t.devolver({ recebedor_user_id: proprio.id, request_id: 'req-dev-emp1:1' });
     assert.equal(t.saldo(), 7);
     // tipo-unknown: os serviços montados em JS não têm tipo declarado para `quero`
     const quero = (t as unknown as { quero: { devolucaoCliente(u: unknown, c: unknown): { devolucoes: { id: string }[]; _repetido: boolean } } }).quero;
