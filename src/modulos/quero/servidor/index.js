@@ -545,7 +545,7 @@ export function criarServidorQuero(nucleo) {
     if (new Set(itens.map((i) => i.produto_id)).size !== itens.length) throw new ErroHttp(422, 'Produto repetido: junte as quantidades numa linha.');
     return store.transacao(() => {
       const ids = itens.map((_, n) => `${rid}:${n + 1}`);
-      const feitas = store.todos('quero_devolucoes_cliente').filter((d) => ids.includes(String(d.request_id)));
+      const feitas = store.todos('quero_devolucoes_cliente').filter((d) => ids.includes(String(d.request_id)) && (!usuario.empresa_id || d.empresa_id === usuario.empresa_id));
       if (feitas.length) return { devolucoes: feitas, _repetido: true };
       const devolucoes = itens.map((l, n) => registros.criar(usuario, 'quero_devolucoes_cliente', {
         pedido_id: corpo.pedido_id, produto_id: l.produto_id, quantidade: l.quantidade, condicao: l.condicao ?? 'CONFORME',

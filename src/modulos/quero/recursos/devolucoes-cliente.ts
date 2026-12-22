@@ -36,11 +36,12 @@ export const queroDevolucoesCliente = definirRecurso({
   unicos: [['request_id']],
   regras: {
     antesDeGravar(ctx) {
-      const { atual, final, valores, servicos, falhar } = ctx;
+      const { atual, final, valores, servicos, falhar, usuario } = ctx;
+      const empresa = usuario.empresa_id ?? null; // quem cria numa empresa só vê pedidos e recebedores dela
       if (atual) falhar(409, 'Uma devolução registada não se altera.');
       const store = servicos.store;
       const pedido = store.obter('quero_pedidos', String(final.pedido_id ?? ''));
-      if (!pedido) falhar(404, 'Pedido não encontrado.');
+      if (!pedido || (empresa && pedido.empresa_id !== empresa)) falhar(404, 'Pedido não encontrado.');
       const entregas = store.todos('kubuka_entregas').filter((e) => e.pedido_id === final.pedido_id && !e.arquivado);
       const resumo = entregas.map((e) => ({
         status: String(e.status),
@@ -52,7 +53,8 @@ export const queroDevolucoesCliente = definirRecurso({
       const anteriores = store.todos('quero_devolucoes_cliente').filter((d) => d.pedido_id === final.pedido_id && !d.arquivado);
       const ja = new Map<string, number>();
       for (const d of anteriores) if (d.condicao === 'CONFORME') ja.set(String(d.produto_id), (ja.get(String(d.produto_id)) ?? 0) + num(d.quantidade));
-      const recebedor = store.obter('usuarios', String(final.recebedor_user_id ?? ''));
+      const recebedorBruto = store.obter('usuarios', String(final.recebedor_user_id ?? ''));
+      const recebedor = recebedorBruto && (!empresa || !recebedorBruto.empresa_id || recebedorBruto.empresa_id === empresa) ? recebedorBruto : null; // outra empresa = não existe
       const entrada: DevolucaoCliente = {
         pedido_id: String(final.pedido_id), itens: [{ produto_id: String(final.produto_id ?? ''), quantidade: num(final.quantidade), condicao: final.condicao as 'CONFORME' | 'DANIFICADA' | 'NAO_CONFERIDA' }],
         motivo: String(final.motivo ?? ''), recebedor_user_id: String(final.recebedor_user_id ?? ''), request_id: String(final.request_id ?? ''),
