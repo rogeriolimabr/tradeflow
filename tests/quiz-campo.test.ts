@@ -140,3 +140,23 @@ test('Cowbell: ação com pontuação desligada não lança evento no ranking', 
     assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === cris.id && e.tipo === 'QUIZ_COWBELL').length, 0);
   } finally { t.fechar(); }
 });
+
+test('quiz de treinamento: pontuação desligada na ação dá 0; pontos_quiz_max da regra limita os pontos', () => {
+  const t = ambiente();
+  try {
+    const trein = t.registros.criar(t.admin, 'treinamentos', { empresa_id: t.emp1.id, titulo: 'Produto Y', youtube_url: 'https://youtu.be/dQw4w9WgXcQ' });
+    const p1 = t.registros.criar(t.gestor1, 'perguntas_quiz_campo', { treinamento_id: trein.id, enunciado: 'Qual?', opcoes_json: '["a","b"]', resposta_correta: 1 });
+    const certas = JSON.stringify([{ pergunta_id: p1.id, escolha: 1 }]);
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana' });
+    const bia = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia' });
+    const semPont = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Sem pontos', pontuacao_ativa: false });
+    const a = t.registros.criar(t.gestor1, 'tentativas_quiz_campo', { treinamento_id: trein.id, colaborador_id: ana.id, acao_id: semPont.id, respostas_json: certas });
+    assert.equal(a.aprovado, 'SIM'); assert.equal(a.pontos_ganhos, 0);
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.tipo === 'TREINAMENTO_APROVADO').length, 0);
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Quiz 10', pontos_quiz_max: 10 });
+    const b = t.registros.criar(t.gestor1, 'tentativas_quiz_campo', { treinamento_id: trein.id, colaborador_id: bia.id, respostas_json: certas });
+    assert.equal(b.pontos_ganhos, 10);
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.tipo === 'TREINAMENTO_APROVADO');
+    assert.equal(ev.length, 1); assert.equal(ev[0]?.pontos, 10);
+  } finally { t.fechar(); }
+});
