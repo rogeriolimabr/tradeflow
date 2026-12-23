@@ -3,7 +3,8 @@ import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
 import { erroAlterarExecucao, valorAnteriorExecucao } from '../execucao-roteiro.ts';
-import { BONUS_ROTEIRO_PADRAO, erroEvidenciaPasso, erroRespostaPasso, listaDeTextosJson, passoVisivel, pontosDoPasso, roteiroCompleto } from '../itens-roteiro.ts';
+import { bonusRoteiroCompleto, regraDaAcao } from '../regras-pontuacao.ts';
+import { erroEvidenciaPasso, erroRespostaPasso, listaDeTextosJson, passoVisivel, pontosDoPasso, roteiroCompleto } from '../itens-roteiro.ts';
 
 const SO_SERVIDOR = ['pessoa_nome', 'pontos_ganhos', 'iniciado_em', 'concluido_em', 'corrigido', 'corrigido_em', 'corrigido_por_nome', 'valor_anterior'];
 
@@ -20,9 +21,12 @@ const textos = (v: unknown) => listaDeTextosJson(typeof v === 'string' ? v : nul
  * os pontos do passo e a resposta em texto (síntese da opção, lista ou número quando o texto está vazio).
  */
 /** Ação com pontuação desligada (`pontuacao_ativa` falso) não dá pontos; sem o campo vale ligada, como no Base44. */
+type Servicos = { store: { todos(n: string): Registo[] } };
+function regrasDaEmpresa(servicos: Servicos, empresaId: string): Registo[] { return servicos.store.todos('regras_pontuacao_campo').filter((r) => !r.arquivado && r.empresa_id === empresaId); }
+function pontosAtividadeDa(servicos: Servicos, empresaId: string | null | undefined, acaoId: string): number { return regraDaAcao(regrasDaEmpresa(servicos, String(empresaId)), acaoId).pontos_atividade; }
 function pontuacaoLigada(a: Registo | undefined | null): boolean { return !a || !(a.pontuacao_ativa === false || a.pontuacao_ativa === 0); }
 
-function concluirPasso(item: Registo, final: Registo, todas: Registo[]): { campo: string; erro: string } | { pontos: number; resposta: string | null } {
+function concluirPasso(item: Registo, final: Registo, todas: Registo[], pontosAtividade: number): { campo: string; erro: string } | { pontos: number; resposta: string | null } {
   const opcoes = textos(item.opcoes);
   const lista = listaDeTextosJson(final.resposta_lista as string | null);
   if (lista === null) return { campo: 'resposta_lista', erro: 'As respostas (lista) têm de ser uma lista JSON de textos.' };
@@ -37,7 +41,7 @@ function concluirPasso(item: Registo, final: Registo, todas: Registo[]): { campo
   const erroEv = erroEvidenciaPasso({ exigida: verdadeiro(item.evidencia_obrigatoria), fotoId: final.evidencia_foto_id as string | null, pendente: final.evidencia_pendente as string | null });
   if (erroEv) return { campo: 'evidencia_foto_id', erro: erroEv };
   const texto = String(final.resposta ?? '').trim() || String(final.resposta_opcao ?? '').trim() || lista.join(', ') || (numero !== null && Number.isFinite(numero) ? String(numero) : '');
-  return { pontos: pontosDoPasso(Number(item.pontos ?? 0)), resposta: texto || null };
+  return { pontos: pontosDoPasso(Number(item.pontos ?? 0), true, pontosAtividade), resposta: texto || null };
 }
 
 /**
@@ -98,7 +102,7 @@ export const execucoesRoteiroCampo = definirRecurso({
         } else if (verdadeiro(final.concluido)) {
           const item = servicos.store.todos('itens_roteiro_acao').find((r) => r.id === atual.roteiro_item_id && r.empresa_id === usuario.empresa_id);
           if (item) {
-            const r = concluirPasso(item, { ...final, acao_id: atual.acao_id, colaborador_id: atual.colaborador_id }, servicos.store.todos('execucoes_roteiro_campo'));
+            const r = concluirPasso(item, { ...final, acao_id: atual.acao_id, colaborador_id: atual.colaborador_id }, servicos.store.todos('execucoes_roteiro_campo'), pontosAtividadeDa(servicos, usuario.empresa_id, String(atual.acao_id)));
             if ('erro' in r) { erros[r.campo] = r.erro; return; }
             const ac = servicos.store.todos('acoes_campo').find((x) => x.id === atual.acao_id && x.empresa_id === usuario.empresa_id);
             fixar('pontos_ganhos', pontuacaoLigada(ac) ? r.pontos : 0); fixar('resposta', r.resposta);
@@ -125,7 +129,7 @@ export const execucoesRoteiroCampo = definirRecurso({
       fixar('roteiro_titulo', String(item.titulo ?? ''));
       fixar('iniciado_em', agora);
       if (verdadeiro(final.concluido)) {
-        const r = concluirPasso(item, final, servicos.store.todos('execucoes_roteiro_campo'));
+        const r = concluirPasso(item, final, servicos.store.todos('execucoes_roteiro_campo'), pontosAtividadeDa(servicos, usuario.empresa_id, String(final.acao_id)));
         if ('erro' in r) { erros[r.campo] = r.erro; return; }
         fixar('pontos_ganhos', pontuacaoLigada(acao) ? r.pontos : 0); fixar('resposta', r.resposta);
         fixar('concluido_em', agora);
@@ -151,7 +155,8 @@ export const execucoesRoteiroCampo = definirRecurso({
         const pessoa = servicos.store.todos('colaboradores').find((c) => c.id === colab);
         const visiveis = servicos.store.todos('itens_roteiro_acao').filter((i) => !i.arquivado && i.empresa_id === registro.empresa_id && i.acao_id === acaoId && passoVisivel(textos(i.publico), pessoa ? String(pessoa.funcao ?? '') : null)).map((i) => String(i.id));
         const feitos = new Set(servicos.store.todos('execucoes_roteiro_campo').filter((x) => !x.arquivado && x.acao_id === acaoId && x.colaborador_id === colab && verdadeiro(x.concluido)).map((x) => String(x.roteiro_item_id)));
-        if (roteiroCompleto(visiveis, feitos)) lancar({ tipo: 'OPERACAO_ROTEIRO_COMPLETO', pontos: BONUS_ROTEIRO_PADRAO, motivo: 'Roteiro completo' }, `roteiro_completo:${acaoId}:${colab}`);
+        const bonus = bonusRoteiroCompleto(regrasDaEmpresa(servicos, String(registro.empresa_id)), acaoId);
+        if (bonus > 0 && roteiroCompleto(visiveis, feitos)) lancar({ tipo: 'OPERACAO_ROTEIRO_COMPLETO', pontos: bonus, motivo: 'Roteiro completo' }, `roteiro_completo:${acaoId}:${colab}`);
       } catch { /* o ranking é auxiliar: nunca impede o passo */ }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um passo executado não se arquiva.'); },

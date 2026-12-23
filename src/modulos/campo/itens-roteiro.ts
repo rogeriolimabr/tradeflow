@@ -59,9 +59,9 @@ export function erroRespostaPasso(item: { campo_tipo?: string | null; tipo?: str
   return null;
 }
 
-/** Pontos do passo ao concluir: os do item (nunca negativos); zero se a ação não pontua. */
-export function pontosDoPasso(pontosItem: number | null | undefined, pontuacaoAtiva = true): number {
-  return pontuacaoAtiva ? Math.max(0, Number(pontosItem ?? 0) || 0) : 0;
+/** Pontos do passo ao concluir: os do item; se o item não tem (0 ou vazio), os da regra (`pontos_atividade`, Base44 `item.pontos || regra.pontos_atividade`); nunca negativos; zero se a ação não pontua. */
+export function pontosDoPasso(pontosItem: number | null | undefined, pontuacaoAtiva = true, pontosAtividade = 0): number {
+  return pontuacaoAtiva ? Math.max(0, Number(pontosItem ?? 0) || Number(pontosAtividade) || 0) : 0;
 }
 
 /** Evidência: se o passo a exige, tem de haver foto ou a pendência declarada (foto na fila / sem foto). */

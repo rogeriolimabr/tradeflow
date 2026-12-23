@@ -65,7 +65,7 @@ test('trava: ao concluir, o passo tem de existir na ação, cumprir a resposta, 
     assert.ok(erroDe(() => cria(5, { roteiro_item_id: b })).detalhes?.erros?.roteiro_item_id);
     assert.ok(erroDe(() => cria(6, { roteiro_item_id: f })).detalhes?.erros?.evidencia_foto_id);
     const pend = cria(7, { roteiro_item_id: f, evidencia_pendente: 'SEM_FOTO_DECLARADA' });
-    assert.equal(pend.pontos_ganhos, 0);
+    assert.equal(pend.pontos_ganhos, 2); // item sem pontos: vale pontos_atividade da regra (padrão 2)
     const ok = cria(8, { roteiro_item_id: a, resposta_opcao: 'Sim' });
     assert.equal(ok.pontos_ganhos, 4);
     assert.equal(ok.resposta, 'Sim');
@@ -94,6 +94,19 @@ test('trava: pontos no razão — atividade e bónus do roteiro completo, uma s�
     assert.equal(eventos().find((e) => e.tipo === 'OPERACAO_ROTEIRO_COMPLETO')?.pontos, 10);
     t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e2.id), { resposta: 'x', motivo_correcao: 'Correção' });
     assert.equal(eventos().length, 3);
+  } finally { t.fechar(); }
+});
+
+test('trava: a regra de pontuação da ação dá os pontos do passo sem pontos e o bónus do roteiro completo', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Natal', acao_id: acao.id, pontos_atividade: 7, bonus_dia_completo: 4 });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const i1 = String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'A' }).id);
+    const eventos = () => t.registros.listar(t.gestor1, 'eventos_performance_campo', {}).itens.map((e) => [String(e.tipo), Number(e.pontos)]);
+    t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: i1, request_id: 'r1', concluido: true });
+    assert.deepEqual(eventos().sort(), [['OPERACAO_ROTEIRO_COMPLETO', 4], ['PASSO_ROTEIRO', 7]]);
   } finally { t.fechar(); }
 });
 

@@ -38,3 +38,13 @@ export function regraDaAcao(regras: readonly RegraGravada[], acaoId: string): Re
   }
   return saida;
 }
+
+/**
+ * Bónus do roteiro completo (Base44: `bonus_roteiro_completo ?? bonus_dia_completo ?? 10`): com regra ativa vale o `bonus_dia_completo` dela
+ * (0 desliga o bónus); sem nenhuma regra ativa, 10.
+ */
+export function bonusRoteiroCompleto(regras: readonly RegraGravada[], acaoId: string): number {
+  const ativas = regras.filter(ligada);
+  const ha = ativas.some((r) => (acaoId ? r.acao_id === acaoId : false) || r.acao_id === undefined || r.acao_id === null || r.acao_id === '');
+  return ha ? Math.max(0, regraDaAcao(regras, acaoId).bonus_dia_completo) : 10;
+}
