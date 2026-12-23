@@ -274,6 +274,13 @@ test('regra pura: pendências a gravar (gerado refaz-se, escrito mantém-se)', (
   // acrescento da pessoa ao texto gerado (#464): mantém-se
   assert.equal(pendenciasAGravar('Passos obrigatórios por concluir: A. Faltou material', '', ['A']).alterar, false);
   assert.equal(pendenciasAGravar('Passos obrigatórios por concluir: A; Faltou material', '', ['A']).alterar, false);
+  // título com «; » (#466): limpa-se; texto cortado nos 1000 caracteres: refaz-se
+  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: Montar; limpar', '', ['Montar; limpar']), { alterar: true, texto: null });
+  const longos = Array.from({ length: 40 }, (_, i) => `Passo obrigatório número ${i} com título comprido`);
+  const cortado = pendenciasDoRoteiro(longos.map((t, i) => ({ id: String(i), titulo: t })), new Set());
+  assert.equal(cortado.length, 1000);
+  assert.deepEqual(pendenciasAGravar(cortado, '', longos), { alterar: true, texto: null });
+  assert.equal(pendenciasAGravar(`${cortado} Faltou material`, '', longos).alterar, false);
 });
 
 test('regra pura: pendências do roteiro', () => {

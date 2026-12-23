@@ -76,22 +76,32 @@ export function roteiroCompleto(visiveis: readonly string[], feitos: ReadonlySet
   return visiveis.length > 0 && visiveis.every((id) => feitos.has(id));
 }
 
-/** Pendências do roteiro ao fechar a visita da véspera: títulos dos passos obrigatórios por concluir (texto curto, ≤1000 como `pendencias_checkout`). */
 const PREFIXO_PENDENCIAS = 'Passos obrigatórios por concluir:';
+const LIMITE_PENDENCIAS = 1000;
+
+/** O corpo é uma lista «título; título» só de passos conhecidos (títulos com «; » incluídos); se o texto foi cortado no limite, o fim pode ficar a meio de um título. */
+function corpoDoServidor(corpo: string, titulos: readonly string[], cortado: boolean): boolean {
+  if (corpo === '') return true;
+  return titulos.some((t) => corpo === t
+    || (corpo.startsWith(`${t}; `) && corpoDoServidor(corpo.slice(t.length + 2), titulos, cortado))
+    || (cortado && `${t}; `.startsWith(corpo)));
+}
 
 /** Texto de pendências a gravar ao fechar a visita: o texto gerado pelo servidor refaz-se (ou limpa-se se já não há passos por concluir); o que a pessoa escreveu mantém-se. */
 export function pendenciasAGravar(atual: string | null, gerado: string, titulos: readonly string[]): { alterar: boolean; texto: string | null } {
   // Só é «do servidor» se for exatamente prefixo + títulos de passos obrigatórios; qualquer acrescento da pessoa torna o texto dela.
-  const conhecidos = new Set(titulos.map((t) => t.trim()));
-  const doServidor = atual !== null && atual.trim().startsWith(`${PREFIXO_PENDENCIAS} `)
-    && atual.trim().slice(PREFIXO_PENDENCIAS.length + 1).split('; ').every((t) => conhecidos.has(t));
-  if (atual !== null && atual.trim() !== '' && !doServidor) return { alterar: false, texto: atual };
+  const conhecidos = titulos.map((t) => t.trim()).filter((t) => t !== '');
+  const texto = atual === null ? '' : atual.trim();
+  const doServidor = texto.startsWith(`${PREFIXO_PENDENCIAS} `)
+    && corpoDoServidor(texto.slice(PREFIXO_PENDENCIAS.length + 1), conhecidos, texto.length >= LIMITE_PENDENCIAS - 1);
+  if (atual !== null && texto !== '' && !doServidor) return { alterar: false, texto: atual };
   if (gerado === '') return { alterar: doServidor, texto: null };
   return { alterar: true, texto: gerado };
 }
 
+/** Pendências do roteiro ao fechar a visita da véspera: títulos dos passos obrigatórios por concluir (texto curto, ≤1000 como `pendencias_checkout`). */
 export function pendenciasDoRoteiro(obrigatorios: ReadonlyArray<{ id: string; titulo: string }>, concluidos: ReadonlySet<string>): string {
   const em = obrigatorios.filter((i) => !concluidos.has(i.id)).map((i) => i.titulo.trim()).filter((t) => t !== '');
   if (em.length === 0) return '';
-  return `${PREFIXO_PENDENCIAS} ${em.join('; ')}`.slice(0, 1000);
+  return `${PREFIXO_PENDENCIAS} ${em.join('; ')}`.slice(0, LIMITE_PENDENCIAS);
 }
