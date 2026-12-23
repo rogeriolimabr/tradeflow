@@ -266,11 +266,14 @@ test('fechar de novo mantém o texto que a pessoa escreveu nas pendências (#460
 });
 
 test('regra pura: pendências a gravar (gerado refaz-se, escrito mantém-se)', () => {
-  assert.deepEqual(pendenciasAGravar(null, ''), { alterar: false, texto: null });
-  assert.deepEqual(pendenciasAGravar(null, 'Passos obrigatórios por concluir: A'), { alterar: true, texto: 'Passos obrigatórios por concluir: A' });
-  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A; B', 'Passos obrigatórios por concluir: B'), { alterar: true, texto: 'Passos obrigatórios por concluir: B' });
-  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A', ''), { alterar: true, texto: null });
-  assert.equal(pendenciasAGravar('Faltou material', 'Passos obrigatórios por concluir: A').alterar, false);
+  assert.deepEqual(pendenciasAGravar(null, '', []), { alterar: false, texto: null });
+  assert.deepEqual(pendenciasAGravar(null, 'Passos obrigatórios por concluir: A', ['A']), { alterar: true, texto: 'Passos obrigatórios por concluir: A' });
+  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A; B', 'Passos obrigatórios por concluir: B', ['A', 'B']), { alterar: true, texto: 'Passos obrigatórios por concluir: B' });
+  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A', '', ['A']), { alterar: true, texto: null });
+  assert.equal(pendenciasAGravar('Faltou material', 'Passos obrigatórios por concluir: A', ['A']).alterar, false);
+  // acrescento da pessoa ao texto gerado (#464): mantém-se
+  assert.equal(pendenciasAGravar('Passos obrigatórios por concluir: A. Faltou material', '', ['A']).alterar, false);
+  assert.equal(pendenciasAGravar('Passos obrigatórios por concluir: A; Faltou material', '', ['A']).alterar, false);
 });
 
 test('regra pura: pendências do roteiro', () => {

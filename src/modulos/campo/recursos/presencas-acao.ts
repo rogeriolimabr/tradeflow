@@ -270,7 +270,7 @@ export const presencasAcao = definirRecurso({
         // Pendências do roteiro (T44 já feito): passos obrigatórios visíveis à pessoa que ela não concluiu nesta ação.
         const { obrigatorios, concluidos } = passosDoRoteiro(servicos, registro);
         // Se a visita foi revertida e fechada de novo, o texto gerado antes refaz-se; o que a pessoa escreveu mantém-se.
-        const pendencias = pendenciasAGravar(vazio(registro.pendencias_checkout) ? null : String(registro.pendencias_checkout), pendenciasDoRoteiro(obrigatorios, concluidos));
+        const pendencias = pendenciasAGravar(vazio(registro.pendencias_checkout) ? null : String(registro.pendencias_checkout), pendenciasDoRoteiro(obrigatorios, concluidos), obrigatorios.map((i) => i.titulo));
         // O check-in original mantém-se; conta como «saiu sem concluir» e fica marcada como fechada no dia seguinte.
         return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
           status: 'SAIU_SEM_CONCLUIR', checkout_em: agora, checkout_com_pendencias: false, fechado_no_dia_seguinte: true, fechado_no_dia_seguinte_em: agora,

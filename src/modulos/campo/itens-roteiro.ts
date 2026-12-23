@@ -80,8 +80,11 @@ export function roteiroCompleto(visiveis: readonly string[], feitos: ReadonlySet
 const PREFIXO_PENDENCIAS = 'Passos obrigatórios por concluir:';
 
 /** Texto de pendências a gravar ao fechar a visita: o texto gerado pelo servidor refaz-se (ou limpa-se se já não há passos por concluir); o que a pessoa escreveu mantém-se. */
-export function pendenciasAGravar(atual: string | null, gerado: string): { alterar: boolean; texto: string | null } {
-  const doServidor = atual !== null && atual.trim().startsWith(PREFIXO_PENDENCIAS);
+export function pendenciasAGravar(atual: string | null, gerado: string, titulos: readonly string[]): { alterar: boolean; texto: string | null } {
+  // Só é «do servidor» se for exatamente prefixo + títulos de passos obrigatórios; qualquer acrescento da pessoa torna o texto dela.
+  const conhecidos = new Set(titulos.map((t) => t.trim()));
+  const doServidor = atual !== null && atual.trim().startsWith(`${PREFIXO_PENDENCIAS} `)
+    && atual.trim().slice(PREFIXO_PENDENCIAS.length + 1).split('; ').every((t) => conhecidos.has(t));
   if (atual !== null && atual.trim() !== '' && !doServidor) return { alterar: false, texto: atual };
   if (gerado === '') return { alterar: doServidor, texto: null };
   return { alterar: true, texto: gerado };
