@@ -2,12 +2,13 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador } from '../regras.js';
-import { corrigirQuiz, lerRespostasQuiz } from '../quiz.ts';
+import { corrigirQuiz, lerRespostasQuiz, pontosQuizTreinamento } from '../quiz.ts';
+import { regraDaAcao } from '../regras-pontuacao.ts';
 
 /**
  * Tentativa de quiz (réplica de TentativaQuizCampo): a pessoa envia só as escolhas [{pergunta_id, escolha}]; o servidor corrige com as
  * perguntas ativas do treinamento (todas respondidas, sem repetidas), calcula acertos, nota e aprovação (≥ 70 %), numera a tentativa
- * por pessoa e treinamento e fixa nomes, dia e hora. Imutável e sem arquivar. Os pontos da tentativa ficam a 0 até ligar a T15.
+ * por pessoa e treinamento e fixa nomes, dia e hora. Imutável e sem arquivar. Na 1.ª aprovação da pessoa no treinamento, os pontos vêm da regra de pontuação (`pontos_quiz_max`, ação > empresa, limitado a 20 do treinamento) e lançam TREINAMENTO_APROVADO no ranking (idempotente por tentativa; ação com pontuação desligada não pontua).
  */
 export const tentativasQuizCampo = definirRecurso({
   nome: 'tentativas_quiz_campo',
@@ -54,13 +55,29 @@ export const tentativasQuizCampo = definirRecurso({
         .map((r) => ({ id: String(r.id), resposta_correta: Number(r.resposta_correta), versao: Number(r.versao_quiz) || 1 }));
       const c = corrigirQuiz(perguntas, respostas);
       if ('erro' in c) { erros.respostas_json = c.erro; return; }
-      const anteriores = servicos.store.todos('tentativas_quiz_campo').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.treinamento_id === trein.id && r.colaborador_id === pessoa.id).length;
+      const anterioresTodas = servicos.store.todos('tentativas_quiz_campo').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.treinamento_id === trein.id && r.colaborador_id === pessoa.id);
+      const anteriores = anterioresTodas.length;
+      const acaoPont = vazio(final.acao_id) ? undefined : servicos.store.todos('acoes_campo').find((a) => a.id === final.acao_id);
+      const semPontuacao = !!acaoPont && (acaoPont.pontuacao_ativa === false || acaoPont.pontuacao_ativa === 0);
+      const pontosMax = regraDaAcao(servicos.store.todos('regras_pontuacao_campo').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id), vazio(final.acao_id) ? '' : String(final.acao_id)).pontos_quiz_max;
       fixar('treinamento_titulo', String(trein.titulo ?? '')); fixar('pessoa_nome', String(pessoa.nome ?? ''));
       fixar('respostas_json', JSON.stringify(respostas));
       fixar('acertos', c.resultado.acertos); fixar('total', c.resultado.total); fixar('score', c.resultado.score);
-      fixar('aprovado', c.resultado.aprovado ? 'SIM' : 'NAO'); fixar('pontos_ganhos', 0);
+      fixar('aprovado', c.resultado.aprovado ? 'SIM' : 'NAO'); fixar('pontos_ganhos', semPontuacao ? 0 : pontosQuizTreinamento(c.resultado.aprovado, anterioresTodas.some((r) => r.aprovado === 'SIM'), c.resultado.score, pontosMax));
       fixar('tentativa', anteriores + 1); fixar('quiz_versao', c.resultado.quizVersao);
       fixar('dia', dataDeLuanda()); fixar('data_hora', new Date().toISOString());
+    },
+    // Aprovação com pontos → evento no ranking (idempotente por tentativa; o ranking é auxiliar e nunca impede a tentativa).
+    depois({ acao, registro, usuario, servicos }) {
+      if (acao !== 'criar') return;
+      const pontos = Number(registro.pontos_ganhos ?? 0);
+      if (!(pontos > 0) || vazio(registro.colaborador_id)) return;
+      try {
+        servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'TREINAMENTO_APROVADO', pontos, motivo: `Treinamento ${String(registro.treinamento_titulo ?? '')} aprovado com ${String(registro.score ?? '')} %.`, chave_idempotencia: `TREINAMENTO_APROVADO:${registro.id}` }, {
+          porServico: true,
+          definir: { colaborador_id: registro.colaborador_id, acao_id: vazio(registro.acao_id) ? null : registro.acao_id, origem_id: String(registro.id) },
+        });
+      } catch { /* o ranking é auxiliar */ }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Uma tentativa registada não se arquiva.'); },
   },

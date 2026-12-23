@@ -28,7 +28,7 @@ test('regras puras: pergunta válida, correção e leitura das respostas', () =>
   assert.equal(lerRespostasQuiz('lixo'), null);
 });
 
-test('trava: perguntas só da gestão, tentativa corrigida e numerada pelo servidor, imutável', () => {
+test('trava: perguntas só da gestão, tentativa corrigida e numerada pelo servidor, imutável, pontos só na 1.ª aprovação', async () => {
   const t = ambiente();
   try {
     const trein = t.registros.criar(t.admin, 'treinamentos', { empresa_id: t.emp1.id, titulo: 'Produto X', youtube_url: 'https://youtu.be/dQw4w9WgXcQ' });
@@ -41,10 +41,16 @@ test('trava: perguntas só da gestão, tentativa corrigida e numerada pelo servi
     const p2 = t.registros.criar(t.gestor1, 'perguntas_quiz_campo', { treinamento_id: trein.id, ordem: 2, enunciado: 'Outra', opcoes_json: '["a","b","c"]', resposta_correta: 2 });
     const certas = JSON.stringify([{ pergunta_id: p1.id, escolha: 1 }, { pergunta_id: p2.id, escolha: 2 }]);
     const a = t.registros.criar(t.gestor1, 'tentativas_quiz_campo', { treinamento_id: trein.id, colaborador_id: ana.id, respostas_json: certas, score: 5, aprovado: 'NAO', pessoa_nome: 'Falso' });
-    assert.equal(a.score, 100); assert.equal(a.aprovado, 'SIM'); assert.equal(a.tentativa, 1); assert.equal(a.pessoa_nome, 'Ana'); assert.equal(a.treinamento_titulo, 'Produto X'); assert.equal(a.pontos_ganhos, 0);
+    assert.equal(a.score, 100); assert.equal(a.aprovado, 'SIM'); assert.equal(a.tentativa, 1); assert.equal(a.pessoa_nome, 'Ana'); assert.equal(a.treinamento_titulo, 'Produto X'); assert.equal(a.pontos_ganhos, 20);
     const erradas = JSON.stringify([{ pergunta_id: p1.id, escolha: 0 }, { pergunta_id: p2.id, escolha: 2 }]);
     const b = t.registros.criar(t.gestor1, 'tentativas_quiz_campo', { treinamento_id: trein.id, colaborador_id: ana.id, respostas_json: erradas });
-    assert.equal(b.score, 50); assert.equal(b.aprovado, 'NAO'); assert.equal(b.tentativa, 2);
+    assert.equal(b.score, 50); assert.equal(b.aprovado, 'NAO'); assert.equal(b.tentativa, 2); assert.equal(b.pontos_ganhos, 0);
+    const c2 = t.registros.criar(t.gestor1, 'tentativas_quiz_campo', { treinamento_id: trein.id, colaborador_id: ana.id, respostas_json: certas });
+    assert.equal(c2.aprovado, 'SIM'); assert.equal(c2.pontos_ganhos, 0); // só a 1.ª aprovação pontua
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id && e.tipo === 'TREINAMENTO_APROVADO');
+    assert.equal(ev.length, 1); assert.equal(ev[0]?.pontos, 20); assert.equal(ev[0]?.origem_id, a.id);
+    const q = await import('../src/modulos/campo/quiz.ts');
+    assert.equal(q.pontosQuizTreinamento(true, false, 80, 10), 8); assert.equal(q.pontosQuizTreinamento(false, false, 60, 10), 0); assert.equal(q.pontosQuizTreinamento(true, false, 100, 50, 30), 30);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_campo', { treinamento_id: trein.id, colaborador_id: ana.id, respostas_json: JSON.stringify([{ pergunta_id: p1.id, escolha: 1 }]) })).detalhes?.erros?.respostas_json);
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'tentativas_quiz_campo', a.id, { score: 0 })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'tentativas_quiz_campo', a.id)).status >= 400);

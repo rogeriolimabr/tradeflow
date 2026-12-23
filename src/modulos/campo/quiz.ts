@@ -73,6 +73,13 @@ export function corrigirQuiz(perguntas: PerguntaCorrecao[], respostas: RespostaQ
   return { resultado: { acertos, total, score, aprovado: score >= NOTA_MINIMA_QUIZ_CAMPO, quizVersao: Math.max(...perguntas.map((p) => p.versao)) } };
 }
 
+/** Pontos do quiz de formação (TentativaQuizCampo do Base44): só na 1.ª aprovação da pessoa no treinamento; min(máximo da regra, pontos do treinamento) × nota/100. */
+export const PONTOS_TREINAMENTO_PADRAO = 20;
+export function pontosQuizTreinamento(aprovado: boolean, jaAprovado: boolean, score: number, pontosMax: number, pontosTreinamento: number = PONTOS_TREINAMENTO_PADRAO): number {
+  if (!aprovado || jaAprovado) return 0;
+  return Math.round(Math.min(Math.max(0, pontosMax), Math.max(0, pontosTreinamento)) * (score / 100));
+}
+
 // ---- Quiz de produtos Cowbell (réplica de PerguntaQuizCowbell/TentativaQuizCowbell; função treinamentoProdutosCowbell do Base44) ----
 export const NOTA_MINIMA_COWBELL = 80;
 export const PONTOS_MAX_COWBELL = 20;
