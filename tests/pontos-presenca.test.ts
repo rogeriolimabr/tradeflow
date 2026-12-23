@@ -99,11 +99,11 @@ test('trava: bónus de dia completo e de substituição no check-out, uma só ve
     const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
     const fim = Date.now() + 5; while (Date.now() < fim) { /* espera */ }
     t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'checkout');
-    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && e.tipo !== 'OPERACAO_ROTEIRO_COMPLETO').map((e) => [e.tipo, e.pontos]).sort();
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && !['OPERACAO_ROTEIRO_COMPLETO', 'PASSO_ROTEIRO'].includes(String(e.tipo))).map((e) => [e.tipo, e.pontos]).sort();
     assert.deepEqual(ev, [['MERITO_DIA_COMPLETO', 5], ['MERITO_SUBSTITUICAO', 5], ['OPERACAO_CHECKIN', 5], ['OPERACAO_CHECKOUT', 5]]);
     t.registros.atualizar(t.gestor1, 'presencas_acao', String(p.id), { motivo_reversao: 'Saída por engano' });
     t.registros.executarAcao(t.gestor1, 'presencas_acao', String(p.id), 'reverter_checkout');
-    const tot = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && e.tipo !== 'OPERACAO_ROTEIRO_COMPLETO').reduce((s, e) => s + Number(e.pontos), 0);
+    const tot = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === bia.id && !['OPERACAO_ROTEIRO_COMPLETO', 'PASSO_ROTEIRO'].includes(String(e.tipo))).reduce((s, e) => s + Number(e.pontos), 0);
     assert.equal(tot, 5); // os três lançamentos do check-out são estornados
   } finally { t.fechar(); }
 });

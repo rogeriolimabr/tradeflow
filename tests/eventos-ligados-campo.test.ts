@@ -40,6 +40,7 @@ test('trava: o passo do roteiro concluído lança os pontos do passo como evento
     t.registros.atualizar(t.gestor1, 'execucoes_roteiro_campo', String(e.id), { resposta: 'x', motivo_correcao: 'Correção de texto' });
     assert.equal(t.store.todos('eventos_performance_campo').filter((x) => x.colaborador_id === ana.id).length, 1);
     // passo sem pontos não lança evento
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Sem pontos de atividade', pontos_atividade: 0 }); // sem pontos no item nem na regra
     const zero = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Sorrir', pontos: 0 });
     t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: zero.id, request_id: 'r2', concluido: true });
     assert.equal(t.store.todos('eventos_performance_campo').filter((x) => x.colaborador_id === ana.id).length, 1);
