@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { errosDestaque, pontosDoDestaque } from '../src/modulos/campo/destaque-diario.ts';
+import { errosDestaque, lancamentosDoDestaque, pontosDoDestaque } from '../src/modulos/campo/destaque-diario.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -49,10 +49,30 @@ test('trava: só a supervisão destaca, um por dia e tipo, nomes e origem do ser
     assert.equal(evs[0]?.origem_id, d.id);
     const troca = t.registros.atualizar(t.gestor1, 'destaques_diarios_campo', String(d.id), { colaborador_id: bia.id, motivo: 'Afinal a Bia' });
     assert.equal(troca.pessoa_nome, 'Bia');
+    // #452: trocar a pessoa estorna a Ana e dá os pontos à Bia; mudar os pontos acerta a diferença; repetir não duplica.
+    const total = (id: string) => t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === id && e.origem_id === d.id).reduce((s, e) => s + Number(e.pontos), 0);
+    assert.equal(total(String(ana.id)), 0);
+    assert.equal(total(String(bia.id)), 10);
+    t.registros.atualizar(t.gestor1, 'destaques_diarios_campo', String(d.id), { pontos: 30 });
+    assert.equal(total(String(bia.id)), 30);
+    t.registros.atualizar(t.gestor1, 'destaques_diarios_campo', String(d.id), { motivo: 'Só o motivo' });
+    assert.equal(total(String(bia.id)), 30);
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.origem_id === d.id).length, 4);
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'destaques_diarios_campo', String(d.id), { tipo: 'LOJA', loja_nome: 'X' })).detalhes?.erros?.tipo);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'destaques_diarios_campo', { dia: '2026-01-01', colaborador_id: ana.id })).detalhes?.erros?.motivo);
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'destaques_diarios_campo', { dia: '2026-01-01', colaborador_id: 'nao-existe', motivo: 'x' })).detalhes?.erros?.colaborador_id);
     assert.ok(erroDe(() => t.registros.criar(t.promotor1, 'destaques_diarios_campo', { dia: '2026-01-02', colaborador_id: ana.id, motivo: 'x' })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'destaques_diarios_campo', String(d.id))).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('regras puras: lançamentos que acertam o ranking com o destaque (#452)', () => {
+  assert.deepEqual(lancamentosDoDestaque('d', { colaborador_id: 'a', pontos: 10 }, []), [{ colaborador_id: 'a', tipo: 'DESTAQUE_DIA', pontos: 10, chave: 'DESTAQUE:d' }]);
+  assert.deepEqual(lancamentosDoDestaque('d', { colaborador_id: 'a', pontos: 10 }, [{ colaborador_id: 'a', pontos: 10 }]), []);
+  assert.deepEqual(lancamentosDoDestaque('d', null, []), []);
+  const troca = lancamentosDoDestaque('d', { colaborador_id: 'b', pontos: 10 }, [{ colaborador_id: 'a', pontos: 10 }]);
+  assert.deepEqual(troca.map((l) => [l.colaborador_id, l.tipo, l.pontos]).sort(), [['a', 'ESTORNO_DESTAQUE_DIA', -10], ['b', 'DESTAQUE_DIA', 10]]);
+  assert.equal(new Set(troca.map((l) => l.chave)).size, 2);
+  assert.deepEqual(lancamentosDoDestaque('d', { colaborador_id: 'a', pontos: 25 }, [{ colaborador_id: 'a', pontos: 10 }]).map((l) => l.pontos), [15]);
+  assert.deepEqual(lancamentosDoDestaque('d', { colaborador_id: 'a', pontos: 4 }, [{ colaborador_id: 'a', pontos: 10 }]).map((l) => [l.tipo, l.pontos]), [['ESTORNO_DESTAQUE_DIA', -6]]);
 });
