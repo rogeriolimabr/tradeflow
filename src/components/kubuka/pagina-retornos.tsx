@@ -38,7 +38,7 @@ export function PaginaRetornos() {
 
   const abrir = (r: RetornoLinha, acao: AcaoRetorno) => {
     setAberta({ id: r.id, acao });
-    setCondicao(acao.chave === 'libertar' ? '' : 'CONFORME');
+    setCondicao('');
     setQuantidade(String(acao.chave === 'receber' ? faltaReceber(r) : acao.chave === 'libertar' ? porLibertar(r) : ''));
   };
 
@@ -97,6 +97,7 @@ export function PaginaRetornos() {
                           <Input type="text" inputMode="decimal" className="w-28" value={quantidade} aria-label={aberta.acao.chave === 'inspecionar' ? 'Quantidade conforme' : 'Quantidade'} placeholder={aberta.acao.chave === 'inspecionar' ? 'Conforme' : 'Quantidade'} onChange={(ev: { target: { value: string } }) => setQuantidade(ev.target.value)} />
                           {aberta.acao.chave !== 'libertar' && (
                             <select className="border-input bg-background h-9 rounded-md border px-2 text-sm" value={condicao} aria-label="Condição" onChange={(ev) => setCondicao(ev.target.value)}>
+                              <option value="">Escolha a condição</option>
                               {opcoes(aberta.acao).map((c) => <option key={c} value={c}>{c}</option>)}
                             </select>
                           )}

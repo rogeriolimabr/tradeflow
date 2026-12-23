@@ -41,6 +41,8 @@ test('retornos: receber exige quantidade até ao que falta e condição à chega
   assert.deepEqual(entradaAcaoRetorno(r, 'receber', '6', 'DANIFICADA'), { ok: true, campos: { rececao_quantidade: 6, rececao_condicao: 'DANIFICADA' } });
   assert.equal(entradaAcaoRetorno(r, 'receber', '7', 'CONFORME').ok, false);
   assert.equal(entradaAcaoRetorno(r, 'receber', '0', 'CONFORME').ok, false);
+  assert.equal(entradaAcaoRetorno(r, 'receber', '3', '').ok, false); // sem condição escolhida (#469)
+  assert.equal(entradaAcaoRetorno(r, 'inspecionar', '3', '').ok, false);
   assert.equal(entradaAcaoRetorno(r, 'receber', '3', 'MISTA').ok, false);
 });
 
