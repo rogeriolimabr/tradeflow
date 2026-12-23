@@ -15,17 +15,17 @@ const verdadeiro = (v: unknown) => v === true || v === 1;
 // tipo-unknown: campo de texto JSON do registo
 const textos = (v: unknown) => listaDeTextosJson(typeof v === 'string' ? v : null) ?? [];
 
-/**
- * Ao concluir (réplica de execucaoCampo/concluir): a resposta cumpre o tipo do passo, o passo anterior de que depende já está
- * concluído por esta pessoa, a evidência exigida existe (foto ou pendência declarada). Devolve [campo, erro] ou, se tudo certo,
- * os pontos do passo e a resposta em texto (síntese da opção, lista ou número quando o texto está vazio).
- */
 type Servicos = { store: { todos(n: string): Registo[] } };
 function regrasDaEmpresa(servicos: Servicos, empresaId: string): Registo[] { return servicos.store.todos('regras_pontuacao_campo').filter((r) => !r.arquivado && r.empresa_id === empresaId); }
 function pontosAtividadeDa(servicos: Servicos, empresaId: string | null | undefined, acaoId: string): number { return regraDaAcao(regrasDaEmpresa(servicos, String(empresaId)), acaoId).pontos_atividade; }
 /** Ação com pontuação desligada (`pontuacao_ativa` falso) não dá pontos; sem o campo vale ligada, como no Base44. */
 function pontuacaoLigada(a: Registo | undefined | null): boolean { return !a || !(a.pontuacao_ativa === false || a.pontuacao_ativa === 0); }
 
+/**
+ * Ao concluir (réplica de execucaoCampo/concluir): a resposta cumpre o tipo do passo, o passo anterior de que depende já está
+ * concluído por esta pessoa, a evidência exigida existe (foto ou pendência declarada). Devolve [campo, erro] ou, se tudo certo,
+ * os pontos do passo e a resposta em texto (síntese da opção, lista ou número quando o texto está vazio).
+ */
 function concluirPasso(item: Registo, final: Registo, todas: Registo[], pontosAtividade: number): { campo: string; erro: string } | { pontos: number; resposta: string | null } {
   const opcoes = textos(item.opcoes);
   const lista = listaDeTextosJson(final.resposta_lista as string | null);
