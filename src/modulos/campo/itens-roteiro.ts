@@ -75,3 +75,10 @@ export function erroEvidenciaPasso(o: { exigida: boolean; fotoId?: string | null
 export function roteiroCompleto(visiveis: readonly string[], feitos: ReadonlySet<string>): boolean {
   return visiveis.length > 0 && visiveis.every((id) => feitos.has(id));
 }
+
+/** Pendências do roteiro ao fechar a visita da véspera: títulos dos passos obrigatórios por concluir (texto curto, ≤1000 como `pendencias_checkout`). */
+export function pendenciasDoRoteiro(obrigatorios: ReadonlyArray<{ id: string; titulo: string }>, concluidos: ReadonlySet<string>): string {
+  const em = obrigatorios.filter((i) => !concluidos.has(i.id)).map((i) => i.titulo.trim()).filter((t) => t !== '');
+  if (em.length === 0) return '';
+  return `Passos obrigatórios por concluir: ${em.join('; ')}`.slice(0, 1000);
+}

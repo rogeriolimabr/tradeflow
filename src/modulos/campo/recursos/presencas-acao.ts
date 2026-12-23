@@ -5,7 +5,7 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
 import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
 import { erroPontoDoCheckin } from '../pontos-acao.ts';
-import { listaDeTextosJson, passoVisivel } from '../itens-roteiro.ts';
+import { listaDeTextosJson, passoVisivel, pendenciasDoRoteiro } from '../itens-roteiro.ts';
 import { regraDaAcao } from '../regras-pontuacao.ts';
 import { chaveCheckin, chaveCheckout, chaveDiaCompleto, chaveSubstituicao, diaCompleto, estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../pontos-presenca.ts';
 import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroReverterCheckout, erroMotivoSaida, erroDecidirPresenca, erroAnexarFotoCheckin, origemFotoCheckin, estadoCheckout } from '../presenca-acao.ts';
@@ -258,10 +258,18 @@ export const presencasAcao = definirRecurso({
         const e = erroFecharDiaAnterior({ estado: String(registro.status ?? ''), dia: vazio(registro.data) ? null : String(registro.data), hoje: dataDeLuanda() });
         if (e) falhar(409, e);
         const agora = new Date().toISOString();
+        // Pendências do roteiro (T44 já feito): passos obrigatórios visíveis à pessoa que ela não concluiu nesta ação.
+        const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
+        const pessoa = servicos.store.todos('colaboradores').find((c) => c.id === colab);
+        const obrigatorios = servicos.store.todos('itens_roteiro_acao').filter((i) => !i.arquivado && i.empresa_id === registro.empresa_id && i.acao_id === acaoId && (i.obrigatorio === true || i.obrigatorio === 1)
+          && passoVisivel(listaDeTextosJson(typeof i.publico === 'string' ? i.publico : null) ?? [], pessoa ? String(pessoa.funcao ?? '') : null)).map((i) => ({ id: String(i.id), titulo: String(i.titulo ?? '') }));
+        const concluidos = new Set(servicos.store.todos('execucoes_roteiro_campo').filter((x) => !x.arquivado && x.empresa_id === registro.empresa_id && x.acao_id === acaoId && x.colaborador_id === colab && (x.concluido === true || x.concluido === 1)).map((x) => String(x.roteiro_item_id)));
+        const pendencias = pendenciasDoRoteiro(obrigatorios, concluidos);
         // O check-in original mantém-se; conta como «saiu sem concluir» e fica marcada como fechada no dia seguinte.
         return servicos.registros.atualizar(usuario, 'presencas_acao', String(registro.id), {}, { porServico: true, definir: {
           status: 'SAIU_SEM_CONCLUIR', checkout_em: agora, checkout_com_pendencias: false, fechado_no_dia_seguinte: true, fechado_no_dia_seguinte_em: agora,
           motivo_saida: vazio(registro.motivo_saida) ? 'Fechado no dia seguinte' : String(registro.motivo_saida),
+          ...(pendencias !== '' && vazio(registro.pendencias_checkout) ? { pendencias_checkout: pendencias } : {}),
         } });
       } },
     ...(['APROVADO', 'CONTESTADO'] as const).map((dec): DefAcao => ({

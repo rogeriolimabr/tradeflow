@@ -5,6 +5,7 @@ import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import { erroPontoDoCheckin } from '../src/modulos/campo/pontos-acao.ts';
 import { erroAnexarFotoCheckin, origemFotoCheckin, erroDecidirPresenca, erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
+import { pendenciasDoRoteiro } from '../src/modulos/campo/itens-roteiro.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -209,6 +210,30 @@ test('trava: a visita de hoje não se fecha como «dia anterior»; a de véspera
     assert.equal(f.checkin_em, p.checkin_em);
     assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior')).status >= 400);
   } finally { t.fechar(); }
+});
+
+test('fechar a visita de véspera regista as pendências do roteiro (passos obrigatórios por concluir)', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar expositor', obrigatorio: true });
+    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto final', obrigatorio: true });
+    t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Opcional', obrigatorio: false });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    const linha = t.store.todos('presencas_acao').find((r) => r.id === p.id);
+    assert.ok(linha);
+    linha.data = '2020-01-01';
+    t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior');
+    const f = t.registros.obter(promotor, 'presencas_acao', String(p.id));
+    assert.equal(f.status, 'SAIU_SEM_CONCLUIR');
+    assert.equal(f.pendencias_checkout, 'Passos obrigatórios por concluir: Montar expositor; Foto final');
+  } finally { t.fechar(); }
+});
+
+test('regra pura: pendências do roteiro', () => {
+  const obr = [{ id: 'a', titulo: 'A' }, { id: 'b', titulo: ' B ' }];
+  assert.equal(pendenciasDoRoteiro(obr, new Set(['a'])), 'Passos obrigatórios por concluir: B');
+  assert.equal(pendenciasDoRoteiro(obr, new Set(['a', 'b'])), '');
+  assert.equal(pendenciasDoRoteiro([], new Set()), '');
 });
 
 test('regras puras: ponto no check-in', () => {
