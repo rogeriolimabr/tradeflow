@@ -77,8 +77,18 @@ export function roteiroCompleto(visiveis: readonly string[], feitos: ReadonlySet
 }
 
 /** Pendências do roteiro ao fechar a visita da véspera: títulos dos passos obrigatórios por concluir (texto curto, ≤1000 como `pendencias_checkout`). */
+const PREFIXO_PENDENCIAS = 'Passos obrigatórios por concluir:';
+
+/** Texto de pendências a gravar ao fechar a visita: o texto gerado pelo servidor refaz-se (ou limpa-se se já não há passos por concluir); o que a pessoa escreveu mantém-se. */
+export function pendenciasAGravar(atual: string | null, gerado: string): { alterar: boolean; texto: string | null } {
+  const doServidor = atual !== null && atual.trim().startsWith(PREFIXO_PENDENCIAS);
+  if (atual !== null && atual.trim() !== '' && !doServidor) return { alterar: false, texto: atual };
+  if (gerado === '') return { alterar: doServidor, texto: null };
+  return { alterar: true, texto: gerado };
+}
+
 export function pendenciasDoRoteiro(obrigatorios: ReadonlyArray<{ id: string; titulo: string }>, concluidos: ReadonlySet<string>): string {
   const em = obrigatorios.filter((i) => !concluidos.has(i.id)).map((i) => i.titulo.trim()).filter((t) => t !== '');
   if (em.length === 0) return '';
-  return `Passos obrigatórios por concluir: ${em.join('; ')}`.slice(0, 1000);
+  return `${PREFIXO_PENDENCIAS} ${em.join('; ')}`.slice(0, 1000);
 }

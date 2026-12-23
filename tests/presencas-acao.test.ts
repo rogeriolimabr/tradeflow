@@ -5,7 +5,7 @@ import { ambiente, erroDe as erroBruto } from './ajuda.js';
 import { erroPontoDoCheckin } from '../src/modulos/campo/pontos-acao.ts';
 import { erroAnexarFotoCheckin, origemFotoCheckin, erroDecidirPresenca, erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroMotivoSaida, erroReverterCheckout, estadoCheckout } from '../src/modulos/campo/presenca-acao.ts';
 import { dentroJanela, diaDaSemanaISO, erroHorarioAcao, janelaDoDia } from '../src/modulos/campo/horario-dia.ts';
-import { pendenciasDoRoteiro } from '../src/modulos/campo/itens-roteiro.ts';
+import { pendenciasAGravar, pendenciasDoRoteiro } from '../src/modulos/campo/itens-roteiro.ts';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -227,6 +227,37 @@ test('fechar a visita de véspera regista as pendências do roteiro (passos obri
     assert.equal(f.status, 'SAIU_SEM_CONCLUIR');
     assert.equal(f.pendencias_checkout, 'Passos obrigatórios por concluir: Montar expositor; Foto final');
   } finally { t.fechar(); }
+});
+
+test('fechar de novo depois de reverter refaz as pendências geradas e mantém o que a pessoa escreveu (#460)', () => {
+  const { t, acao, ana, promotor } = cenario();
+  try {
+    const i1 = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar expositor', obrigatorio: true });
+    const i2 = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto final', obrigatorio: true });
+    const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+    const id = String(p.id);
+    const recuar = () => { const l = t.store.todos('presencas_acao').find((r) => r.id === p.id); assert.ok(l); l.data = '2020-01-01'; };
+    const fechar = () => { recuar(); t.registros.executarAcao(promotor, 'presencas_acao', id, 'fechar_dia_anterior'); return t.registros.obter(t.gestor1, 'presencas_acao', id); };
+    const reverter = () => { t.registros.atualizar(t.gestor1, 'presencas_acao', id, { motivo_reversao: 'Saiu por engano' }); t.registros.executarAcao(t.gestor1, 'presencas_acao', id, 'reverter_checkout'); };
+    const concluir = (item: { id: unknown }, rid: string) => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: item.id, request_id: rid, concluido: true });
+    assert.equal(fechar().pendencias_checkout, 'Passos obrigatórios por concluir: Montar expositor; Foto final');
+    reverter(); concluir(i1, 'r1');
+    assert.equal(fechar().pendencias_checkout, 'Passos obrigatórios por concluir: Foto final');
+    reverter(); concluir(i2, 'r2');
+    assert.equal(fechar().pendencias_checkout, null);
+    // texto escrito pela pessoa nunca se apaga nem se substitui
+    reverter();
+    t.registros.atualizar(promotor, 'presencas_acao', id, { pendencias_checkout: 'Faltou material' });
+    assert.equal(fechar().pendencias_checkout, 'Faltou material');
+  } finally { t.fechar(); }
+});
+
+test('regra pura: pendências a gravar (gerado refaz-se, escrito mantém-se)', () => {
+  assert.deepEqual(pendenciasAGravar(null, ''), { alterar: false, texto: null });
+  assert.deepEqual(pendenciasAGravar(null, 'Passos obrigatórios por concluir: A'), { alterar: true, texto: 'Passos obrigatórios por concluir: A' });
+  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A; B', 'Passos obrigatórios por concluir: B'), { alterar: true, texto: 'Passos obrigatórios por concluir: B' });
+  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A', ''), { alterar: true, texto: null });
+  assert.equal(pendenciasAGravar('Faltou material', 'Passos obrigatórios por concluir: A').alterar, false);
 });
 
 test('regra pura: pendências do roteiro', () => {
