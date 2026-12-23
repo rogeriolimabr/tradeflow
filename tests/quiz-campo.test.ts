@@ -128,7 +128,9 @@ test('Cowbell: ação com pontuação desligada não lança evento no ranking', 
     const cris = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Cris' });
     [0, 1, 2, 3, 0].forEach((r, i) => t.registros.criar(t.gestor1, 'perguntas_quiz_cowbell', { lote_id: 'L1', ordem: i + 1, enunciado: `P${i + 1}`, opcoes_json: '["a","b","c","d"]', resposta_correta: r }));
     const ac = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Sem pontos', pontuacao_ativa: false });
-    t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: cris.id, acao_id: ac.id, respostas_json: '[0,1,2,3,0]' });
+    const tent = t.registros.criar(t.gestor1, 'tentativas_quiz_cowbell', { lote_id: 'L1', colaborador_id: cris.id, acao_id: ac.id, respostas_json: '[0,1,2,3,0]' });
+    assert.equal(tent.aprovado, 'SIM');
+    assert.equal(tent.pontos_ganhos, 0);
     assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === cris.id && e.tipo === 'QUIZ_COWBELL').length, 0);
   } finally { t.fechar(); }
 });

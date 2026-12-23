@@ -56,7 +56,10 @@ export const tentativasQuizCowbell = definirRecurso({
       if ('erro' in c) { erros.lote_id = c.erro; return; }
       fixar('pessoa_nome', String(pessoa.nome ?? '')); fixar('respostas_json', JSON.stringify(respostas));
       fixar('acertos', c.resultado.acertos); fixar('total', c.resultado.total); fixar('score', c.resultado.score);
-      fixar('aprovado', c.resultado.aprovado ? 'SIM' : 'NAO'); fixar('pontos_ganhos', c.resultado.pontos);
+      // Ação com pontuação desligada não dá pontos (como o roteiro): grava 0, para o ecrã não mostrar o que o ranking não tem.
+      const acaoPont = vazio(final.acao_id) ? undefined : servicos.store.todos('acoes_campo').find((a) => a.id === final.acao_id);
+      const semPontuacao = !!acaoPont && (acaoPont.pontuacao_ativa === false || acaoPont.pontuacao_ativa === 0);
+      fixar('aprovado', c.resultado.aprovado ? 'SIM' : 'NAO'); fixar('pontos_ganhos', semPontuacao ? 0 : c.resultado.pontos);
       fixar('tentativa', anteriores.length + 1); fixar('dia', dataDeLuanda()); fixar('data_hora', new Date().toISOString());
     },
     // Aprovação com pontos → evento no ranking (idempotente por tentativa; o ranking é auxiliar e nunca impede a tentativa).
