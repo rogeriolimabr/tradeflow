@@ -85,3 +85,28 @@ test('regras puras: regularizar ponto', () => {
   assert.equal(erroRegularizarPonto({ veEquipa: true, checkinEm: 'x', acaoId: null })?.status, 422);
   assert.equal(erroRegularizarPonto({ veEquipa: true, checkinEm: 'x', acaoId: 'a' }), null);
 });
+
+test('trava: pontos do diário — pontuação da ação desligada dá 0 e nenhum evento; regra da ação vence a da empresa, que vence o padrão', () => {
+  const t = ambiente();
+  try {
+    // Um diário por pessoa e dia: cada cenário usa uma pessoa nova.
+    const finalizar = (nome: string, acaoId?: string) => {
+      const p = t.registros.criar(t.gestor1, 'colaboradores', { nome, funcao: 'PROMOTOR' });
+      const promotor = { ...t.promotor1, colaborador_id: String(p.id) };
+      const d = t.registros.criar(promotor, 'registos_diarios', acaoId ? { acao_id: acaoId } : {});
+      const f = t.registros.executarAcao(promotor, 'registos_diarios', String(d.id), 'finalizar') as { pontos_ganhos?: number };
+      const evs = t.store.todos('eventos_performance_campo').filter((e) => e.tipo === 'OPERACAO_DIARIO_FINALIZADO' && e.origem_id === String(d.id));
+      return { pontos: Number(f.pontos_ganhos), eventos: evs.length, ranking: Number(evs[0]?.pontos ?? 0) };
+    };
+    const comRegra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Com regra própria' });
+    const semRegra = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Só regra da empresa' });
+    const semPontos = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Sem pontos', pontuacao_ativa: false });
+    assert.deepEqual(finalizar('A', String(semPontos.id)), { pontos: 0, eventos: 0, ranking: 0 });
+    assert.deepEqual(finalizar('B', String(semRegra.id)), { pontos: 5, eventos: 1, ranking: 5 }); // padrão
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Empresa', pontos_checkout: 7 });
+    assert.equal(finalizar('C', String(semRegra.id)).pontos, 7); // regra da empresa vence o padrão
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Ação', acao_id: comRegra.id, pontos_checkout: 9 });
+    assert.deepEqual(finalizar('D', String(comRegra.id)), { pontos: 9, eventos: 1, ranking: 9 }); // regra da ação vence a da empresa
+    assert.equal(finalizar('E').pontos, 7); // sem ação: regra da empresa
+  } finally { t.fechar(); }
+});
