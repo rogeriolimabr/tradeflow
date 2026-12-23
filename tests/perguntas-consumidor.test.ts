@@ -20,3 +20,18 @@ test('trava: com opções vira OPCAO; sem perguntas devolve vazio; máximo 10', 
   assert.deepEqual(perguntasDoConsumidor([], 'A1'), []);
   assert.equal(perguntasDoConsumidor(Array.from({ length: 15 }, (_, i) => b({ id: `q${i}`, ordem: i })), 'A1').length, 10);
 });
+
+import { errosConsumidor } from '../src/modulos/campo/pesquisa-extra.ts';
+const base = { nome: 'Ana', perguntas: [{ id: 'p1' }], respostas: [{ id: 'p1', resposta: 'Sim' }], idade: null, genero: null };
+
+test('trava: ação que exige idade recusa resposta sem idade; sem a exigência passa', () => {
+  assert.equal(errosConsumidor({ ...base, exigeIdade: true })?.campo, 'consumidor_idade');
+  assert.equal(errosConsumidor({ ...base, exigeIdade: true, idade: 30 }), null);
+  assert.equal(errosConsumidor(base), null);
+});
+
+test('trava: ação que exige género recusa resposta sem género', () => {
+  assert.equal(errosConsumidor({ ...base, exigeGenero: true })?.campo, 'genero');
+  assert.equal(errosConsumidor({ ...base, exigeGenero: true, genero: '  ' })?.campo, 'genero');
+  assert.equal(errosConsumidor({ ...base, exigeGenero: true, genero: 'F' }), null);
+});

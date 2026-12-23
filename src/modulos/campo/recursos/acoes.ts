@@ -33,6 +33,8 @@ export const acoes = definirRecurso({
     { nome: 'checkin_fim', rotulo: 'Janela de check-in (até)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
     { nome: 'checkout_inicio', rotulo: 'Janela de check-out (de)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
     { nome: 'checkout_fim', rotulo: 'Janela de check-out (até)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
+    { nome: 'pesquisa_consumidor_exige_idade', rotulo: 'Pesquisa do consumidor exige idade', tipo: 'booleano', padrao: false },
+    { nome: 'pesquisa_consumidor_exige_genero', rotulo: 'Pesquisa do consumidor exige género', tipo: 'booleano', padrao: false },
     { nome: 'permitir_fora_horario', rotulo: 'Permitir check-in fora do horário', tipo: 'booleano', padrao: false },
     { nome: 'exige_aprovacao_presenca', rotulo: 'Presença exige aprovação', tipo: 'booleano', padrao: false, ajuda: 'O check-out fica pendente até a supervisão aprovar ou contestar.' },
     { nome: 'pontuacao_ativa', rotulo: 'Pontuação ativa', tipo: 'booleano', padrao: true, ajuda: 'Desligada, os passos do roteiro não dão pontos nem bónus nesta ação.' },

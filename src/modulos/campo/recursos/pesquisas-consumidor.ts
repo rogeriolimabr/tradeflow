@@ -59,6 +59,9 @@ export const pesquisasConsumidor = definirRecurso({
       const e = errosConsumidor({
         nome: vazio(final.consumidor_nome) ? null : String(final.consumidor_nome),
         perguntas: perguntas.map((p) => ({ id: String(p.id ?? '') })), respostas: itens, idade: vazio(final.consumidor_idade) ? null : Number(final.consumidor_idade),
+        genero: vazio(final.genero) ? null : String(final.genero),
+        exigeIdade: acao.pesquisa_consumidor_exige_idade === true || acao.pesquisa_consumidor_exige_idade === 1,
+        exigeGenero: acao.pesquisa_consumidor_exige_genero === true || acao.pesquisa_consumidor_exige_genero === 1,
       });
       if (e) { erros[e.campo] = e.mensagem; return; }
       fixar('acao_nome', String(acao.nome ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? '')); fixar('data', dataDeLuanda());

@@ -24,7 +24,7 @@ export function errosBanco(p: { enunciado: string | null; bloco: number | null; 
 export interface ItemConsumidor { id: string; resposta: string }
 
 /** Pesquisa do consumidor: nome obrigatório, todas as perguntas respondidas (por id ou, sem id, pela posição), idade 1–120 se dada. */
-export function errosConsumidor(p: { nome: string | null; perguntas: { id: string }[]; respostas: ItemConsumidor[]; idade: number | null }): { campo: string; mensagem: string } | null {
+export function errosConsumidor(p: { nome: string | null; perguntas: { id: string }[]; respostas: ItemConsumidor[]; idade: number | null; genero?: string | null; exigeIdade?: boolean; exigeGenero?: boolean }): { campo: string; mensagem: string } | null {
   if (!p.perguntas.length || !p.respostas.length) return { campo: 'perguntas_json', mensagem: 'Perguntas e respostas são obrigatórias.' };
   if (p.perguntas.length > MAX_PERGUNTAS_CONSUMIDOR) return { campo: 'perguntas_json', mensagem: `No máximo ${MAX_PERGUNTAS_CONSUMIDOR} perguntas.` };
   if (p.respostas.length > MAX_PERGUNTAS_CONSUMIDOR) return { campo: 'respostas_json', mensagem: `No máximo ${MAX_PERGUNTAS_CONSUMIDOR} respostas.` };
@@ -35,6 +35,8 @@ export function errosConsumidor(p: { nome: string | null; perguntas: { id: strin
   }).length;
   if (faltam) return { campo: 'respostas_json', mensagem: `Falta responder a ${faltam} pergunta(s).` };
   if (p.idade !== null && !(Number.isInteger(p.idade) && p.idade >= 1 && p.idade <= 120)) return { campo: 'consumidor_idade', mensagem: 'A idade vai de 1 a 120.' };
+  if (p.exigeIdade && p.idade === null) return { campo: 'consumidor_idade', mensagem: 'Falta a idade do consumidor.' };
+  if (p.exigeGenero && !(p.genero ?? '').trim()) return { campo: 'genero', mensagem: 'Falta o género do consumidor.' };
   return null;
 }
 
