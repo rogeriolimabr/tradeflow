@@ -229,27 +229,40 @@ test('fechar a visita de véspera regista as pendências do roteiro (passos obri
   } finally { t.fechar(); }
 });
 
-test('fechar de novo depois de reverter refaz as pendências geradas e mantém o que a pessoa escreveu (#460)', () => {
+// A reversão só se faz uma vez por visita: cada cenário abre uma visita nova.
+function cicloDePendencias(concluirItens: number, escrito?: string) {
   const { t, acao, ana, promotor } = cenario();
   try {
-    const i1 = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar expositor', obrigatorio: true });
-    const i2 = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto final', obrigatorio: true });
+    const itens = [t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar expositor', obrigatorio: true }),
+      t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Foto final', obrigatorio: true })];
     const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
     const id = String(p.id);
-    const recuar = () => { const l = t.store.todos('presencas_acao').find((r) => r.id === p.id); assert.ok(l); l.data = '2020-01-01'; };
-    const fechar = () => { recuar(); t.registros.executarAcao(promotor, 'presencas_acao', id, 'fechar_dia_anterior'); return t.registros.obter(t.gestor1, 'presencas_acao', id); };
-    const reverter = () => { t.registros.atualizar(t.gestor1, 'presencas_acao', id, { motivo_reversao: 'Saiu por engano' }); t.registros.executarAcao(t.gestor1, 'presencas_acao', id, 'reverter_checkout'); };
-    const concluir = (item: { id: unknown }, rid: string) => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: item.id, request_id: rid, concluido: true });
-    assert.equal(fechar().pendencias_checkout, 'Passos obrigatórios por concluir: Montar expositor; Foto final');
-    reverter(); concluir(i1, 'r1');
-    assert.equal(fechar().pendencias_checkout, 'Passos obrigatórios por concluir: Foto final');
-    reverter(); concluir(i2, 'r2');
-    assert.equal(fechar().pendencias_checkout, null);
-    // texto escrito pela pessoa nunca se apaga nem se substitui
-    reverter();
-    t.registros.atualizar(promotor, 'presencas_acao', id, { pendencias_checkout: 'Faltou material' });
-    assert.equal(fechar().pendencias_checkout, 'Faltou material');
+    const fechar = () => {
+      const l = t.store.todos('presencas_acao').find((r) => r.id === p.id); assert.ok(l); l.data = '2020-01-01';
+      t.registros.executarAcao(promotor, 'presencas_acao', id, 'fechar_dia_anterior');
+      return t.registros.obter(t.gestor1, 'presencas_acao', id).pendencias_checkout;
+    };
+    if (escrito !== undefined) t.registros.atualizar(promotor, 'presencas_acao', id, { pendencias_checkout: escrito });
+    const primeiro = fechar();
+    t.registros.atualizar(t.gestor1, 'presencas_acao', id, { motivo_reversao: 'Saiu por engano' });
+    t.registros.executarAcao(t.gestor1, 'presencas_acao', id, 'reverter_checkout');
+    itens.slice(0, concluirItens).forEach((it, n) => t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: it.id, request_id: `r${n}`, concluido: true }));
+    return { primeiro, segundo: fechar() };
   } finally { t.fechar(); }
+}
+
+test('fechar de novo depois de reverter refaz as pendências geradas (#460)', () => {
+  const um = cicloDePendencias(1);
+  assert.equal(um.primeiro, 'Passos obrigatórios por concluir: Montar expositor; Foto final');
+  assert.equal(um.segundo, 'Passos obrigatórios por concluir: Foto final');
+  const todos = cicloDePendencias(2);
+  assert.equal(todos.segundo, null);
+});
+
+test('fechar de novo mantém o texto que a pessoa escreveu nas pendências (#460)', () => {
+  const r = cicloDePendencias(1, 'Faltou material');
+  assert.equal(r.primeiro, 'Faltou material');
+  assert.equal(r.segundo, 'Faltou material');
 });
 
 test('regra pura: pendências a gravar (gerado refaz-se, escrito mantém-se)', () => {
