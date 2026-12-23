@@ -41,6 +41,12 @@ test('trava: só a supervisão destaca, um por dia e tipo, nomes e origem do ser
     const loja = t.registros.criar(t.gestor1, 'destaques_diarios_campo', { tipo: 'LOJA', loja_nome: 'Kero Viana', motivo: 'Melhor montra', pontos: 20 });
     assert.equal(loja.pessoa_nome, 'Kero Viana');
     assert.equal(loja.pontos, 20);
+    // Pontos no ranking: a promotora ganha um evento DESTAQUE_DIA (10, ligado ao destaque); a loja não tem pessoa e não pontua.
+    const evs = t.store.todos('eventos_performance_campo').filter((e) => e.tipo === 'DESTAQUE_DIA');
+    assert.equal(evs.length, 1);
+    assert.equal(evs[0]?.colaborador_id, ana.id);
+    assert.equal(evs[0]?.pontos, 10);
+    assert.equal(evs[0]?.origem_id, d.id);
     const troca = t.registros.atualizar(t.gestor1, 'destaques_diarios_campo', String(d.id), { colaborador_id: bia.id, motivo: 'Afinal a Bia' });
     assert.equal(troca.pessoa_nome, 'Bia');
     assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'destaques_diarios_campo', String(d.id), { tipo: 'LOJA', loja_nome: 'X' })).detalhes?.erros?.tipo);
