@@ -45,6 +45,10 @@ test('trava: check-in do dia com hora, dia e nomes do servidor; só em seu nome;
     assert.equal(f.status, 'FINALIZADO');
     assert.equal(f.conquistas, 'bom dia');
     assert.ok(f.checkout_em);
+    assert.equal(Number((f as { pontos_ganhos?: number }).pontos_ganhos), 5); // regra padrão: pontos_checkout
+    const evs = t.store.todos('eventos_performance_campo').filter((e) => e.tipo === 'OPERACAO_DIARIO_FINALIZADO' && e.origem_id === String(d.id));
+    assert.equal(evs.length, 1);
+    assert.equal(Number(evs[0]?.pontos), 5);
     assert.ok(erroDe(() => t.registros.executarAcao(promotor, 'registos_diarios', String(d.id), 'finalizar')).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'registos_diarios', String(d.id))).status >= 400);
   } finally { t.fechar(); }

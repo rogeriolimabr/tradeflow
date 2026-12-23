@@ -4,6 +4,7 @@ Cada execução acrescenta UMA entrada curta no topo (data, tarefa, PR, estado, 
 Ler antes de começar para não refazer trabalho. Manter só as 15 entradas mais recentes.
 
 ---
+- 2026-12-23 · T44n (faixa C) · PR (ver título 'T44n') · a verificar · finalizar o diário do dia dá `pontos_checkout` da regra e lança OPERACAO_DIARIO_FINALIZADO (como diarioCampo do Base44; idempotente). A pesquisa do consumidor não pontua no Base44 (confirmado, nada a fazer). Restante [C]: itens grandes ou decisões do dono.
 - 2026-12-23 · T46n (faixa C) · PR (ver título 'T46n') · a verificar · resposta à pesquisa semanal lança PESQUISA_SEMANAL em `eventos_performance_campo` (pontos > 0, idempotente; como awardPoints do pesquisaCampo); +asserções. Falta (T46): semear perguntas canónicas. Restante [C]: itens grandes ou decisões do dono.
 - 2026-12-23 · T42x (faixa C) · PR (ver título 'T42x') · a verificar · fechar a visita de véspera (`fechar_dia_anterior`) grava em `pendencias_checkout` os passos obrigatórios por concluir (regra pura `pendenciasDoRoteiro`; +2 testes). Restante [C]: itens grandes ou decisões do dono (rotas públicas, IA, segurança, EstoqueLojaItem, Café Angola/diplomas, selos do dia, feed TV, fecho 23:59 por agendador).
 - 2026-12-23 · T46m (faixa C) · PR (ver título 'T46m') · a verificar · ação com `pesquisa_consumidor_exige_idade`/`_genero` (esquema 740): a pesquisa do consumidor exige idade/género como no Base44; +2 testes. Falta (T46): semear perguntas canónicas, pontos, ecrãs. Restante [C]: itens grandes ou decisões do dono.

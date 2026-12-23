@@ -3,6 +3,8 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
 import { erroRegularizarPonto } from '../presenca-acao.ts';
+import { regraDaAcao } from '../regras-pontuacao.ts';
+import { vazio } from '../../../nucleo/texto.ts';
 import { erroFinalizarDia, ficaSemCheckout, normalizarRespostas, resumoDasRespostas } from '../diario-campo.ts';
 
 const ESTADOS = [op('RASCUNHO', 'Dia aberto', 'amarelo'), op('FINALIZADO', 'Finalizado', 'verde'), op('SEM_CHECKOUT', 'Sem check-out', 'vermelho'), op('FECHADO_AUTO', 'Fechado automaticamente', 'cinza')];
@@ -13,7 +15,7 @@ const safeJson = (v: unknown): unknown => { try { return JSON.parse(String(v ?? 
 /**
  * Diário do dia (réplica de RegistroDiarioCampo / diarioCampo do Base44): criar = check-in diário (um por pessoa e dia, repetir devolve o mesmo;
  * hora, dia e nomes do servidor; rascunhos de dias anteriores passam a SEM_CHECKOUT); a ação `finalizar` faz o check-out com as respostas da reflexão.
- * Os pontos do dia (regra de pontos, T15) e as perguntas por IA ficam para depois.
+ * Finalizar o dia vale `pontos_checkout` da regra de pontuação (ação > empresa > padrão; 0 com a pontuação da ação desligada) e lança OPERACAO_DIARIO_FINALIZADO no ranking (idempotente por pessoa e dia). As perguntas por IA ficam para depois.
  */
 export const registosDiarios = definirRecurso({
   nome: 'registos_diarios',
@@ -82,9 +84,21 @@ export const registosDiarios = definirRecurso({
         const e = erroFinalizarDia({ checkinEm: String(registro.checkin_em ?? ''), checkoutEm: null, data: String(registro.data ?? ''), hoje: dataDeLuanda(), agora });
         if (e) falhar(e.status, e.erro);
         const respostas = normalizarRespostas(safeJson(registro.respostas_json));
-        return servicos.registros.atualizar(usuario, 'registos_diarios', String(registro.id), {}, { porServico: true, definir: {
-          status: 'FINALIZADO', checkout_em: agora, respostas_json: JSON.stringify(respostas), ...resumoDasRespostas(respostas),
+        const acaoReg = vazio(registro.acao_id) ? null : servicos.store.todos('acoes_campo').find((a) => a.id === registro.acao_id && a.empresa_id === registro.empresa_id) ?? null;
+        const ligada = !acaoReg || !(acaoReg.pontuacao_ativa === false || acaoReg.pontuacao_ativa === 0);
+        const regra = regraDaAcao(servicos.store.todos('regras_pontuacao_campo').filter((r) => !r.arquivado && r.empresa_id === registro.empresa_id), vazio(registro.acao_id) ? '' : String(registro.acao_id));
+        const pontos = ligada ? Math.max(0, regra.pontos_checkout) : 0;
+        const feito = servicos.registros.atualizar(usuario, 'registos_diarios', String(registro.id), {}, { porServico: true, definir: {
+          status: 'FINALIZADO', checkout_em: agora, respostas_json: JSON.stringify(respostas), ...resumoDasRespostas(respostas), pontos_ganhos: pontos,
         } });
+        if (pontos > 0) { // o ranking é auxiliar: nunca impede o fecho do dia
+          try {
+            servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'OPERACAO_DIARIO_FINALIZADO', pontos, motivo: 'Diário de campo finalizado.', chave_idempotencia: `diario_checkout:${String(registro.colaborador_id)}:${String(registro.data)}` }, {
+              porServico: true, definir: { colaborador_id: registro.colaborador_id, ...(vazio(registro.acao_id) ? {} : { acao_id: registro.acao_id }), origem_id: String(registro.id) },
+            });
+          } catch { /* já lançado */ }
+        }
+        return feito;
       },
     }))(),
     {
