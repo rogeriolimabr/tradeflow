@@ -123,6 +123,21 @@ test('trava: bonus_dia_completo 0 na regra desliga o bónus do roteiro completo'
   } finally { t.fechar(); }
 });
 
+test('trava: a regra de pontuação de outra empresa não conta no roteiro (P6, D12)', () => {
+  const t = ambiente();
+  try {
+    // regra geral da empresa 2 (sem ação) com valores muito diferentes: não pode mudar nada na empresa 1
+    t.registros.criar(t.admin, 'regras_pontuacao_campo', { nome: 'Outra empresa', empresa_id: t.emp2.id, pontos_atividade: 50, bonus_dia_completo: 99 });
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const i1 = String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'A' }).id);
+    const e = t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: i1, request_id: 'oe1', concluido: true });
+    assert.equal(e.pontos_ganhos, 2); // padrão (pontos_atividade 2), não os 50 da outra empresa
+    const eventos = t.registros.listar(t.gestor1, 'eventos_performance_campo', {}).itens.map((x) => [String(x.tipo), Number(x.pontos)]);
+    assert.deepEqual(eventos.sort(), [['OPERACAO_ROTEIRO_COMPLETO', 10], ['PASSO_ROTEIRO', 2]]); // bónus padrão 10, não 99
+  } finally { t.fechar(); }
+});
+
 test('trava: ação com pontuação desligada não dá pontos nem bónus de roteiro', () => {
   const t = ambiente();
   try {
