@@ -86,6 +86,8 @@ test('trava: resposta pelo conjunto da função, blocos obrigatórios, uma por p
     assert.equal(r.funcao_alvo, 'CAMPO');
     assert.equal(r.acertos, 2); assert.equal(r.total, 3); assert.equal(r.aproveitamento, 67); assert.equal(r.pontos_ganhos, 6); // blocos 1 e 6 × 3 pontos
     assert.equal(r.colaborador_nome, 'Ana'); assert.ok(r.data);
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ficha.id && e.tipo === 'PESQUISA_SEMANAL');
+    assert.equal(ev.length, 1); assert.equal(ev[0]?.pontos, 6); assert.equal(ev[0]?.origem_id, r.id);
     assert.ok(erroDe(() => t.registros.criar(user, 'respostas_pesquisa_semanal', resp({ [String(q1.id)]: 'outra vez', [String(q6.id)]: 'Kero' }))).status >= 400);
     assert.ok(erroDe(() => t.registros.atualizar(user, 'respostas_pesquisa_semanal', String(r.id), { respostas_json: '{}' })).status >= 400);
     const mot = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rui', funcao: 'MOTORISTA' });

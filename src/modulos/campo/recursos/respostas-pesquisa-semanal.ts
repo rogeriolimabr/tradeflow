@@ -16,7 +16,7 @@ function lerRespostas(bruto: unknown): Record<string, unknown> | null {
  * Resposta à pesquisa semanal (réplica de RespostaPesquisaSemanal / pesquisaCampo.responder do Base44): uma por pessoa e pesquisa.
  * O conjunto de perguntas vem da função da ficha do colaborador (sem conjunto, como motorista, não responde). Os blocos 1, 2 e 6 são
  * obrigatórios quando têm perguntas; resposta com menos de 3 letras não conta; opção só aceita as opções. Aproveitamento, pontos,
- * nomes e dia vêm do servidor; não se altera nem se arquiva. (Os pontos ficam registados; lançá-los no ranking depende de T15.)
+ * nomes e dia vêm do servidor; não se altera nem se arquiva. Os pontos > 0 lançam PESQUISA_SEMANAL no ranking (idempotente por resposta).
  */
 export const respostasPesquisaSemanal = definirRecurso({
   nome: 'respostas_pesquisa_semanal',
@@ -68,6 +68,18 @@ export const respostasPesquisaSemanal = definirRecurso({
       fixar('semana', String(pesquisa.semana ?? '')); fixar('colaborador_nome', String(pessoa.nome ?? '')); fixar('funcao', funcao); fixar('funcao_alvo', conjunto);
       fixar('respostas_json', JSON.stringify(r.detalhe)); fixar('acertos', r.respondidas); fixar('total', r.total);
       fixar('aproveitamento', r.aproveitamento); fixar('pontos_ganhos', r.pontos); fixar('data', dataDeLuanda());
+    },
+    // Pontos → evento no ranking (como awardPoints de pesquisaCampo; o ranking é auxiliar e nunca impede a resposta).
+    depois({ acao, registro, usuario, servicos }) {
+      if (acao !== 'criar') return;
+      const pontos = Number(registro.pontos_ganhos ?? 0);
+      if (!(pontos > 0) || vazio(registro.colaborador_id)) return;
+      try {
+        servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'PESQUISA_SEMANAL', pontos, motivo: `Reflexão diária ${String(registro.semana ?? '')} (${String(registro.funcao_alvo ?? '')})`, chave_idempotencia: `PESQUISA_SEMANAL:${registro.id}` }, {
+          porServico: true,
+          definir: { colaborador_id: registro.colaborador_id, origem_id: String(registro.id) },
+        });
+      } catch { /* o ranking é auxiliar */ }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Uma resposta não se arquiva.'); },
   },
