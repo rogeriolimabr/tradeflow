@@ -70,8 +70,6 @@ export function erroEvidenciaPasso(o: { exigida: boolean; fotoId?: string | null
   return 'Esta atividade exige uma foto de evidência. Tire a foto no cartão do passo e tente de novo.';
 }
 
-/** Bónus por omissão do roteiro completo (réplica de execucaoCampo: `bonus_roteiro_completo ?? bonus_dia_completo ?? 10`; a regra de pontuação por ação ainda não existe). */
-export const BONUS_ROTEIRO_PADRAO = 10;
 
 /** O roteiro está completo quando há passos visíveis à pessoa e todos estão concluídos por ela. */
 export function roteiroCompleto(visiveis: readonly string[], feitos: ReadonlySet<string>): boolean {

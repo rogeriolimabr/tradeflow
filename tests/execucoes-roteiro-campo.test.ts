@@ -110,6 +110,19 @@ test('trava: a regra de pontuação da ação dá os pontos do passo sem pontos 
   } finally { t.fechar(); }
 });
 
+test('trava: bonus_dia_completo 0 na regra desliga o bónus do roteiro completo', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    t.registros.criar(t.gestor1, 'regras_pontuacao_campo', { nome: 'Sem bónus', acao_id: acao.id, bonus_dia_completo: 0 });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const i1 = String(t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'A', pontos: 3 }).id);
+    t.registros.criar(t.gestor1, 'execucoes_roteiro_campo', { acao_id: acao.id, colaborador_id: ana.id, roteiro_item_id: i1, request_id: 'r1', concluido: true });
+    const tipos = t.registros.listar(t.gestor1, 'eventos_performance_campo', {}).itens.map((e) => String(e.tipo));
+    assert.deepEqual(tipos, ['PASSO_ROTEIRO']);
+  } finally { t.fechar(); }
+});
+
 test('trava: ação com pontuação desligada não dá pontos nem bónus de roteiro', () => {
   const t = ambiente();
   try {
