@@ -2,7 +2,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, veEquipa } from '../regras.js';
-import { errosDestaque, pontosDoDestaque } from '../destaque-diario.ts';
+import { errosDestaque, lancamentosDoDestaque, pontosDoDestaque } from '../destaque-diario.ts';
 
 /**
  * Destaque do dia (réplica de DestaqueDiarioCampo/destaqueDiarioCampo): só a supervisão destaca, uma promotora e uma loja por dia e empresa
@@ -64,16 +64,22 @@ export const destaquesDiariosCampo = definirRecurso({
       fixar('origem', 'MANUAL'); fixar('criado_por_nome', String(usuario.nome ?? '')); fixar('data_hora', new Date().toISOString());
     },
     // Os pontos do destaque da promotora entram no ranking como evento (idempotente por destaque). A loja não tem pessoa, logo não pontua.
+    // Ao corrigir o destaque (outra pessoa ou outros pontos) acerta-se por acréscimo: estorno a quem já não o tem e evento à nova pessoa (#452).
     depois({ acao, registro, usuario, servicos }) {
-      if (acao !== 'criar' || registro.tipo !== 'PROMOTORA' || vazio(registro.colaborador_id)) return;
+      if (acao !== 'criar' && acao !== 'editar') return;
+      const existentes = servicos.store.todos('eventos_performance_campo')
+        .filter((e) => e.origem_id === String(registro.id) && e.empresa_id === registro.empresa_id && (e.tipo === 'DESTAQUE_DIA' || e.tipo === 'ESTORNO_DESTAQUE_DIA'))
+        .map((e) => ({ colaborador_id: String(e.colaborador_id), pontos: Number(e.pontos ?? 0) }));
       const pontos = Number(registro.pontos ?? 0);
-      if (!(pontos > 0)) return;
-      try {
-        servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: 'DESTAQUE_DIA', pontos, motivo: String(registro.motivo ?? ''), chave_idempotencia: `DESTAQUE:${registro.id}` }, {
-          porServico: true,
-          definir: { colaborador_id: registro.colaborador_id, acao_id: registro.acao_id ?? null, origem_id: String(registro.id) },
-        });
-      } catch { /* o ranking é auxiliar: nunca impede o destaque */ }
+      const desejado = registro.tipo === 'PROMOTORA' && !vazio(registro.colaborador_id) && pontos > 0 ? { colaborador_id: String(registro.colaborador_id), pontos } : null;
+      for (const l of lancamentosDoDestaque(String(registro.id), desejado, existentes)) {
+        try {
+          servicos.registros.criar(usuario, 'eventos_performance_campo', { tipo: l.tipo, pontos: l.pontos, motivo: String(registro.motivo ?? ''), chave_idempotencia: l.chave }, {
+            porServico: true,
+            definir: { colaborador_id: l.colaborador_id, acao_id: registro.acao_id ?? null, origem_id: String(registro.id) },
+          });
+        } catch { /* o ranking é auxiliar: nunca impede o destaque */ }
+      }
     },
     antesDeArquivar({ falhar }) { falhar(422, 'Um destaque do dia não se arquiva; corrija-o.'); },
   },
