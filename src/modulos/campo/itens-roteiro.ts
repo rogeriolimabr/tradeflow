@@ -81,10 +81,22 @@ const LIMITE_PENDENCIAS = 1000;
 
 /** O corpo é uma lista «título; título» só de passos conhecidos (títulos com «; » incluídos); se o texto foi cortado no limite, o fim pode ficar a meio de um título. */
 function corpoDoServidor(corpo: string, titulos: readonly string[], cortado: boolean): boolean {
-  if (corpo === '') return true;
-  return titulos.some((t) => corpo === t
-    || (corpo.startsWith(`${t}; `) && corpoDoServidor(corpo.slice(t.length + 2), titulos, cortado))
-    || (cortado && `${t}; `.startsWith(corpo)));
+  // Percorre por posições, cada uma só uma vez (sem recursão exponencial com títulos repetidos).
+  const unicos = [...new Set(titulos)];
+  const porVisitar = [0];
+  const vistas = new Set<number>();
+  while (porVisitar.length > 0) {
+    const p = porVisitar.pop() as number;
+    if (vistas.has(p)) continue;
+    vistas.add(p);
+    if (p === corpo.length) return true;
+    const resto = corpo.slice(p);
+    for (const t of unicos) {
+      if (resto === t || (cortado && `${t}; `.startsWith(resto))) return true;
+      if (resto.startsWith(`${t}; `)) porVisitar.push(p + t.length + 2);
+    }
+  }
+  return false;
 }
 
 /** Texto de pendências a gravar ao fechar a visita: o texto gerado pelo servidor refaz-se (ou limpa-se se já não há passos por concluir); o que a pessoa escreveu mantém-se. */

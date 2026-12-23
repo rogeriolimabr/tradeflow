@@ -281,6 +281,12 @@ test('regra pura: pendências a gravar (gerado refaz-se, escrito mantém-se)', (
   assert.equal(cortado.length, 1000);
   assert.deepEqual(pendenciasAGravar(cortado, '', longos), { alterar: true, texto: null });
   assert.equal(pendenciasAGravar(`${cortado} Faltou material`, '', longos).alterar, false);
+  // títulos iguais/ambíguos não explodem (#468)
+  const iguais = Array.from({ length: 40 }, () => 'A');
+  const inicio = Date.now();
+  assert.equal(pendenciasAGravar(`Passos obrigatórios por concluir: ${iguais.join('; ')}. Faltou`, '', iguais).alterar, false);
+  assert.deepEqual(pendenciasAGravar('Passos obrigatórios por concluir: A; A', '', ['A', 'A', 'A; A']), { alterar: true, texto: null });
+  assert.ok(Date.now() - inicio < 1000);
 });
 
 test('regra pura: pendências do roteiro', () => {
