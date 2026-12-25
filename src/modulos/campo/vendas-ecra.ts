@@ -8,7 +8,13 @@ export type VendaEcra = {
   quantidade?: number | null;
   valor_total_kz?: number | null;
   estado_validacao?: string | null;
+  _ref?: Record<string, { titulo?: string | null }>;
 };
+
+/** Nome do produto: o do catálogo vem em `_ref.produto_id.titulo`; `produto_nome` só existe para produto fora do catálogo. */
+export function nomeDoProduto(v: VendaEcra): string {
+  return (v._ref?.produto_id?.titulo || v.produto_nome || '').trim() || 'Produto sem nome';
+}
 
 export const ROTULO_ESTADO_VENDA: Record<string, string> = { DECLARADA: 'Declarada', REVISTA: 'Revista' };
 
