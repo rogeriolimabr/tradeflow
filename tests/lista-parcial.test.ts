@@ -24,3 +24,17 @@ test('ecrãs de campo com listar mostram AvisoListaParcial (ou tratam o total à
   }
   assert.deepEqual(sem, []);
 });
+
+test('ecrãs fora do campo com listar mostram AvisoListaParcial (issue #478)', () => {
+  const raiz = new URL('../src/components/', import.meta.url);
+  const sem: string[] = [];
+  for (const d of ['organizacao', 'kubuka', 'quero', 'crm', 'app']) {
+    const pasta = new URL(`${d}/`, raiz);
+    for (const f of readdirSync(pasta).filter((n) => /^pagina-.*\.tsx$/.test(n))) {
+      const t = readFileSync(new URL(f, pasta), 'utf8');
+      if (!t.includes('recursos.listar')) continue;
+      if (!t.includes('<AvisoListaParcial') && !/dados\?\.total/.test(t)) sem.push(`${d}/${f}`);
+    }
+  }
+  assert.deepEqual(sem, []);
+});

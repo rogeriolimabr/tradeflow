@@ -13,11 +13,12 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { CONDICOES_INSPECAO_ECRA, CONDICOES_RECECAO, acoesRetorno, agruparRetornos, entradaAcaoRetorno, faltaReceber, porLibertar, type AcaoRetorno, type RetornoLinha } from '@/modulos/kubuka/retornos-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 const ROTULO_ESTADO: Record<string, string> = { PENDENTE: 'Pendente', RECEBIDA_PARCIAL: 'Recebida em parte', RECEBIDA: 'Recebida' };
 
@@ -67,6 +68,7 @@ export function PaginaRetornos() {
   return (
     <div>
       <CabecalhoPagina titulo="Retornos de mercadoria" descricao="Mercadoria recusada que volta ao armazém: receber, inspecionar e libertar." voltarPara={null} acoes={<Link href="/entregas" className="text-sm underline-offset-2 hover:underline">Entregas</Link>}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={retornos.dados?.total} carregados={retornos.dados?.itens?.length} />
       {retornos.erro && <ErroCarga erro={retornos.erro} aoTentar={retornos.recarregar} />}
       {!retornos.dados && !retornos.erro && <Carregando />}
       {retornos.dados && !grupos.length && <EstadoVazio titulo="Sem retornos" texto="Quando uma entrega for recusada e a mercadoria voltar, aparece aqui." acao={null} />}

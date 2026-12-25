@@ -9,12 +9,13 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { formatarNumero } from '@/nucleo/texto';
 import { useSessao } from '@/components/app/sessao';
 import { candidatosParaVotar, jaVotouNoEcra, podeVotarNoEcra, type ParticipacaoEcra } from '@/modulos/organizacao/votacao-ecra';
 
-type Pagina<T> = { itens: T[] };
+type Pagina<T> = { itens: T[]; total?: number };
 type Campanha = { id: string; nome: string; premio_texto?: string | null; ativa: boolean };
 type Voto = { id: string; participacao_id: string; votante_id?: string | null };
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
@@ -55,6 +56,9 @@ export function PaginaVotacao() {
   return (
     <div>
       <CabecalhoPagina titulo="Votação dos vídeos" descricao="Vote no melhor vídeo da campanha. Um voto por campanha e só com check-in nesta semana." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={campanhas.dados?.total} carregados={campanhas.dados?.itens?.length} />
+      <AvisoListaParcial total={partes.dados?.total} carregados={partes.dados?.itens?.length} />
+      <AvisoListaParcial total={votos.dados?.total} carregados={votos.dados?.itens?.length} />
       {campanhas.erro && <ErroCarga erro={campanhas.erro} aoTentar={campanhas.recarregar} />}
       {campanhas.carregando && !campanhas.dados && <Carregando />}
       {campanhas.dados && !itens.length && <EstadoVazio titulo="Sem votações abertas" texto="Quando houver uma campanha de vídeo ativa, os vídeos aparecem aqui." acao={null} />}

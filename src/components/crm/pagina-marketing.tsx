@@ -12,12 +12,13 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { formatarKz } from '@/nucleo/texto';
 import { publicacoesPorAprovar, resumirCampanhas, totaisAtivas, type CampanhaEcra, type InfluencerEcra, type PublicacaoEcra } from '@/modulos/crm/marketing-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 /**
  * Marketing (réplica de Marketing.jsx): campanhas com orçamento, influenciadores e publicações por aprovar.
@@ -53,6 +54,9 @@ export function PaginaMarketing() {
   return (
     <div>
       <CabecalhoPagina titulo="Marketing" descricao="Campanhas, influenciadores e publicações por aprovar." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={camps.dados?.total} carregados={camps.dados?.itens?.length} />
+      <AvisoListaParcial total={infs.dados?.total} carregados={infs.dados?.itens?.length} />
+      <AvisoListaParcial total={pubs.dados?.total} carregados={pubs.dados?.itens?.length} />
       {erro && <ErroCarga erro={erro} aoTentar={recarregar} />}
       {!pronto && !erro && <Carregando />}
       {pronto && !resumos.length && <EstadoVazio titulo="Sem campanhas" texto="Crie campanhas em Campanhas de marketing; o resumo aparece aqui." acao={null} />}

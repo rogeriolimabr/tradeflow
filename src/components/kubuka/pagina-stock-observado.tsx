@@ -7,6 +7,7 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { produtosEmRuptura, resumirObservado, ultimosObservados, type ObservadoEcra } from '@/modulos/kubuka/stock-observado-ecra';
 
@@ -14,7 +15,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Stock observado nas lojas (réplica de StockObservado, só leitura): produtos mais vistos em ruptura e os últimos registos. Não mexe no saldo. */
 export function PaginaStockObservado() {
-  const c = useCarregar(() => recursos.listar('kubuka_stock_observado', { por_pagina: 200 }), []) as Carga<{ itens: ObservadoEcra[] }>;
+  const c = useCarregar(() => recursos.listar('kubuka_stock_observado', { por_pagina: 200 }), []) as Carga<{ itens: ObservadoEcra[]; total?: number }>;
   const itens = c.dados?.itens ?? [];
   const r = resumirObservado(itens);
   const ruptura = produtosEmRuptura(itens);
@@ -22,6 +23,7 @@ export function PaginaStockObservado() {
   return (
     <div>
       <CabecalhoPagina titulo="Stock observado" descricao="O que a equipa viu nas lojas: rupturas e quantidades." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={c.dados?.total} carregados={c.dados?.itens?.length} />
       {c.erro && <ErroCarga erro={c.erro} aoTentar={c.recarregar} />}
       {c.carregando && !c.dados && !c.erro && <Carregando />}
       {c.dados && !r.registos && <EstadoVazio titulo="Sem observações" texto="O stock visto nas visitas às lojas aparece aqui." acao={null} />}

@@ -7,11 +7,12 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { organizacao, recursos } from '@/lib/api';
 import { formatarNumero } from '@/nucleo/texto';
 import type { LinhaRanking } from '@/modulos/organizacao/ranking-mais-ativo';
 
-type Pagina<T> = { itens: T[] };
+type Pagina<T> = { itens: T[]; total?: number };
 type Campanha = { id: string; nome: string };
 type Colaborador = { id: string; nome: string };
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
@@ -33,6 +34,7 @@ export function PaginaRanking() {
   return (
     <div>
       <CabecalhoPagina titulo="Ranking das campanhas" descricao="Pontos do Mais ativo: visitas, check-ins, fotos, vendas e assiduidade, calculados no servidor." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={campanhas.dados?.total} carregados={campanhas.dados?.itens?.length} />
       {campanhas.erro && <ErroCarga erro={campanhas.erro} aoTentar={campanhas.recarregar} />}
       {campanhas.carregando && !campanhas.dados && <Carregando />}
       {campanhas.dados && !itens.length && <EstadoVazio titulo="Sem campanhas Mais ativo" texto="Crie uma campanha do tipo Mais ativo em Campanhas para ver o ranking." acao={null} />}

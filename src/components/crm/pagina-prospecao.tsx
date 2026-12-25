@@ -7,11 +7,12 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { concluidasSemResultado, resumirProspecao, visitasPorExecutarPorDia, type AprovacaoEcra, type ClassificacaoEcra, type TarefaEcra } from '@/modulos/crm/prospecao-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 /**
  * Prospeção (réplica de TarefasProspeccao.jsx e AprovacoesProspeccao.jsx, só leitura): visitas por executar por dia, concluídas
@@ -30,6 +31,9 @@ export function PaginaProspecao() {
   return (
     <div>
       <CabecalhoPagina titulo="Prospeção" descricao="Visitas a prospetos, resultados por registar e cadastros por aprovar." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={tarefas.dados?.total} carregados={tarefas.dados?.itens?.length} />
+      <AvisoListaParcial total={aprovacoes.dados?.total} carregados={aprovacoes.dados?.itens?.length} />
+      <AvisoListaParcial total={classificacoes.dados?.total} carregados={classificacoes.dados?.itens?.length} />
       {erro && <ErroCarga erro={erro} aoTentar={() => { tarefas.recarregar(); aprovacoes.recarregar(); classificacoes.recarregar(); }} />}
       {!pronto && !erro && <Carregando />}
       {r && !r.total && !r.aprovacoesPorDecidir && <EstadoVazio titulo="Sem prospeção" texto="As visitas a prospetos e os cadastros por aprovar aparecem aqui." acao={null} />}

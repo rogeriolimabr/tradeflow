@@ -12,13 +12,14 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { dataLuanda } from '@/modulos/quero/painel-vendedor-ecra';
 import { useConfirmar } from '@/components/app/confirmacao';
 import { acaoDaRota, agruparRotas, confirmacaoDaAcaoRota, contarRotas, type RotaEcra } from '@/modulos/crm/rotas-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 const ROTULO_ACAO = { iniciar: 'Iniciar', concluir: 'Concluir' } as const;
 const ROTULO_ESTADO: Record<string, string> = { PLANEADA: 'Planeada', INICIADA: 'Iniciada', CONCLUIDA: 'Concluída' };
@@ -56,6 +57,7 @@ export function PaginaRotas() {
   return (
     <div>
       <CabecalhoPagina titulo="Rotas" descricao="Rotas de visita e prospeção: inicie e conclua no dia." voltarPara={null} acoes={podeCriar ? <Link href="/r/crm_rotas/novo" className="text-sm underline-offset-2 hover:underline">Nova rota</Link> : null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={rotas.dados?.total} carregados={rotas.dados?.itens?.length} />
       {rotas.erro && <ErroCarga erro={rotas.erro} aoTentar={rotas.recarregar} />}
       {!rotas.dados && !rotas.erro && <Carregando />}
       {rotas.dados && !grupos.length && <EstadoVazio titulo="Sem rotas" texto="Quando houver rotas atribuídas a si, aparecem aqui." acao={null} />}

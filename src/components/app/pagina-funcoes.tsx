@@ -12,6 +12,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { BotaoVerComo } from '@/components/app/ver-como';
 import { useSessao } from '@/components/app/sessao';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { CATALOGO_PERMISSOES, RECURSOS } from '@/nucleo/registro';
 import { MODULOS } from '@/modulos/index.js';
@@ -22,7 +23,7 @@ import { lerPermissoes } from '@/modulos/acesso/regras';
 import type { Registro } from '@/nucleo/tipos';
 
 // tipo-unknown: erro de carga vindo da API, só repassado ao componente de erro
-interface Carga { dados: { itens: Registro[] } | null; erro: unknown; carregando: boolean; recarregar: () => void }
+interface Carga { dados: { itens: Registro[]; total?: number } | null; erro: unknown; carregando: boolean; recarregar: () => void }
 interface ErroDeApi { message?: string; detalhes?: { erros?: Record<string, string> } }
 
 const R = 'funcoes_acesso';
@@ -71,6 +72,7 @@ export function PaginaFuncoes() {
   return (
     <>
       <CabecalhoPagina titulo="Funções e permissões" descricao="O que cada função da empresa pode ver e fazer. Cada alteração fica no histórico." voltarPara={null} acoes={<BotaoVerComo className="min-h-10" />}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={dados?.total} carregados={dados?.itens?.length} />
       {funcoes.length === 0 ? <EstadoVazio titulo="Sem funções" texto="Esta empresa ainda não tem funções configuradas." acao={null} /> : (
         <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
           <nav aria-label="Funções" className="flex flex-row flex-wrap gap-2 md:flex-col">

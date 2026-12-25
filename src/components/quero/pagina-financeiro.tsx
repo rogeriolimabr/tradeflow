@@ -5,11 +5,12 @@ import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { despesasDoMes, formatarKz, mesLuanda, resumoFinanceiro, type DespesaEcra, type PagamentoEcra, type ReembolsoEcra } from '@/modulos/quero/financeiro-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 function Cartao({ rotulo, n, valor, para }: { rotulo: string; n: number; valor: number; para: string }) {
   return (
@@ -39,6 +40,9 @@ export function PaginaFinanceiro() {
   return (
     <div>
       <CabecalhoPagina titulo="Financeiro" descricao="Pagamentos, reembolsos e despesas. Valores em Kz inteiros, tal como o servidor os guarda." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={pagamentos.dados?.total} carregados={pagamentos.dados?.itens?.length} />
+      <AvisoListaParcial total={reembolsos.dados?.total} carregados={reembolsos.dados?.itens?.length} />
+      <AvisoListaParcial total={despesas.dados?.total} carregados={despesas.dados?.itens?.length} />
       {erro && <ErroCarga erro={erro} aoTentar={recarregar} />}
       {(pagamentos.carregando || reembolsos.carregando || despesas.carregando) && !pronto && !erro && <Carregando />}
       {!erro && pronto && (

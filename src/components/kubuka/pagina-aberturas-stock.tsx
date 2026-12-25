@@ -7,6 +7,7 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { avancoAbertura, ordenarAberturas, resumirAberturas, type AberturaEcra } from '@/modulos/kubuka/aberturas-ecra';
 
@@ -14,13 +15,14 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Aberturas de stock (réplica de oliveAbertura, só leitura): lotes por aplicar primeiro; aplicar o lote faz-se na ficha. */
 export function PaginaAberturasStock() {
-  const c = useCarregar(() => recursos.listar('kubuka_aberturas_stock', { por_pagina: 200 }), []) as Carga<{ itens: AberturaEcra[] }>;
+  const c = useCarregar(() => recursos.listar('kubuka_aberturas_stock', { por_pagina: 200 }), []) as Carga<{ itens: AberturaEcra[]; total?: number }>;
   const itens = c.dados?.itens ?? [];
   const r = resumirAberturas(itens);
   const lista = ordenarAberturas(itens);
   return (
     <div>
       <CabecalhoPagina titulo="Aberturas de stock" descricao="Lotes com o saldo inicial por produto." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={c.dados?.total} carregados={c.dados?.itens?.length} />
       {c.erro && <ErroCarga erro={c.erro} aoTentar={c.recarregar} />}
       {c.carregando && !c.dados && !c.erro && <Carregando />}
       {c.dados && !lista.length && <EstadoVazio titulo="Sem aberturas" texto="Os lotes de abertura de stock aparecem aqui." acao={null} />}

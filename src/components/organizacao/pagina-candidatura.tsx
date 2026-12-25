@@ -8,11 +8,12 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { organizacao, recursos } from '@/lib/api';
 import { useSessao } from '@/components/app/sessao';
 import { corpoCandidatura, postsParaCandidatar, type ParticipacaoPost, type PostCandidato } from '@/modulos/organizacao/candidatura-ecra';
 
-type Pagina<T> = { itens: T[] };
+type Pagina<T> = { itens: T[]; total?: number };
 type Campanha = { id: string; nome: string; tag?: string | null; premio_texto?: string | null };
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
@@ -50,6 +51,9 @@ export function PaginaCandidatura() {
   return (
     <div>
       <CabecalhoPagina titulo="Candidatar vídeo" descricao="Escolha um dos seus vídeos da rede social para concorrer. Exige ponto batido e visita concluída hoje, e só uma candidatura por semana." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={campanhas.dados?.total} carregados={campanhas.dados?.itens?.length} />
+      <AvisoListaParcial total={posts.dados?.total} carregados={posts.dados?.itens?.length} />
+      <AvisoListaParcial total={partes.dados?.total} carregados={partes.dados?.itens?.length} />
       {campanhas.erro && <ErroCarga erro={campanhas.erro} aoTentar={campanhas.recarregar} />}
       {campanhas.carregando && !campanhas.dados && <Carregando />}
       {campanhas.dados && !itens.length && <EstadoVazio titulo="Sem campanhas abertas" texto="Quando houver uma campanha de vídeo ativa, pode candidatar aqui o seu vídeo." acao={null} />}

@@ -12,6 +12,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { ControloImagem } from '@/components/recurso/controlo-imagem';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { obterPosicao } from '@/lib/dispositivo';
 import { formatarKz } from '@/nucleo/texto';
@@ -26,7 +27,7 @@ type ErroDeApi = Error & { erros?: Record<string, string> };
  * Preço, estado e bónus são do servidor; carteira bloqueada ou erro do servidor aparecem como mensagem.
  */
 export function PaginaPanico() {
-  const lista = useCarregar(() => recursos.listar('pedidos_panico', { por_pagina: 20 }), []) as Carga<{ itens: Pedido[] }>;
+  const lista = useCarregar(() => recursos.listar('pedidos_panico', { por_pagina: 20 }), []) as Carga<{ itens: Pedido[]; total?: number }>;
   const [f, setF] = useState<FormPanico>(FORM_PANICO_VAZIO);
   const [gps, setGps] = useState<Gps>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
@@ -58,6 +59,7 @@ export function PaginaPanico() {
   return (
     <div>
       <CabecalhoPagina titulo="Botão do Pânico" descricao="Gôndola vazia: peça um promotor para a loja." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={lista.dados?.total} carregados={lista.dados?.itens?.length} />
       <section className="bg-card mb-4 grid gap-3 rounded-xl border p-4">
         <div className="grid gap-1.5">
           <Label className="" htmlFor="panico-loja">Loja</Label>

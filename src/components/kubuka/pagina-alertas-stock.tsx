@@ -7,6 +7,7 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { alertasAbertos, alertasFechados, resumirAlertas, type AlertaEcra } from '@/modulos/kubuka/alertas-ecra';
 
@@ -14,7 +15,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Alertas de stock (réplica de Alertas.jsx, só leitura): abertos por gravidade e os últimos fechados; tratar e resolver faz-se na ficha. */
 export function PaginaAlertasStock() {
-  const c = useCarregar(() => recursos.listar('kubuka_alertas', { por_pagina: 200 }), []) as Carga<{ itens: AlertaEcra[] }>;
+  const c = useCarregar(() => recursos.listar('kubuka_alertas', { por_pagina: 200 }), []) as Carga<{ itens: AlertaEcra[]; total?: number }>;
   const itens = c.dados?.itens ?? [];
   const r = resumirAlertas(itens);
   const abertos = alertasAbertos(itens);
@@ -31,6 +32,7 @@ export function PaginaAlertasStock() {
   return (
     <div>
       <CabecalhoPagina titulo="Alertas de stock" descricao="Rupturas e mercadoria em quarentena por tratar." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={c.dados?.total} carregados={c.dados?.itens?.length} />
       {c.erro && <ErroCarga erro={c.erro} aoTentar={c.recarregar} />}
       {c.carregando && !c.dados && !c.erro && <Carregando />}
       {c.dados && !abertos.length && !fechados.length && <EstadoVazio titulo="Sem alertas" texto="Os alertas de ruptura e de quarentena aparecem aqui." acao={null} />}

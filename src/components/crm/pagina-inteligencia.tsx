@@ -7,12 +7,13 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { formatarKz } from '@/nucleo/texto';
 import { observacoesOrdenadas, resumirInteligencia, type ObservacaoEcra } from '@/modulos/crm/inteligencia-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 /**
  * Inteligência de mercado (réplica de MarketIntelligence.jsx, só leitura): observações vigentes da concorrência por impacto,
@@ -27,6 +28,7 @@ export function PaginaInteligencia() {
   return (
     <div>
       <CabecalhoPagina titulo="Inteligência de mercado" descricao="O que a concorrência faz nas lojas: preço, promoção, exposição e ruptura." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={obs.dados?.total} carregados={obs.dados?.itens?.length} />
       {obs.erro && <ErroCarga erro={obs.erro} aoTentar={obs.recarregar} />}
       {!obs.dados && !obs.erro && <Carregando />}
       {r && !itens.length && <EstadoVazio titulo="Sem observações vigentes" texto="As observações feitas em visita aparecem aqui durante 30 dias." acao={null} />}

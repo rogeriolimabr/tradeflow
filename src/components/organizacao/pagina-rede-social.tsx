@@ -9,12 +9,13 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { useSessao } from '@/components/app/sessao';
 import { recursos } from '@/lib/api';
 import { comentariosPorPost, feedVisivel, pessoasSugeridas, resumoAmizades, storiesAtivos, type AmizadeEcra, type ComentarioEcra, type PessoaEcra, type PostEcra, type StoryEcra } from '@/modulos/organizacao/rede-social-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 /**
  * Rede social interna (réplica de RedeSocial.jsx, só leitura): stories ativos (24 h) e feed com curtidas e comentários.
@@ -41,6 +42,10 @@ export function PaginaRedeSocial() {
   return (
     <div>
       <CabecalhoPagina titulo="Rede social" descricao="Stories do dia e publicações da equipa." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={posts.dados?.total} carregados={posts.dados?.itens?.length} />
+      <AvisoListaParcial total={stories.dados?.total} carregados={stories.dados?.itens?.length} />
+      <AvisoListaParcial total={comentarios.dados?.total} carregados={comentarios.dados?.itens?.length} />
+      <AvisoListaParcial total={amizades.dados?.total} carregados={amizades.dados?.itens?.length} />
       {erro && <ErroCarga erro={erro} aoTentar={() => { posts.recarregar(); stories.recarregar(); comentarios.recarregar(); }} />}
       {!pronto && !erro && <Carregando />}
       {amizades.dados && (resumo.recebidos.length > 0 || resumo.amigos.length > 0 || sugeridas.length > 0 || (pessoas.dados?.itens.length ?? 0) > 0) && (

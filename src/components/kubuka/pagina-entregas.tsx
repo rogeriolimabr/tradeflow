@@ -13,12 +13,13 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { dataLuanda } from '@/modulos/quero/painel-vendedor-ecra';
 import { acoesEntrega, agruparEntregas, contarEntregas, motivoEntrega, resumoRetornos, type AcaoEntrega, type EntregaEcra, type RetornoEcra } from '@/modulos/kubuka/entregas-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 type EntregaLinha = EntregaEcra & { cliente_nome?: string | null };
 
 const ROTULO_ESTADO: Record<string, string> = { PLANEADA: 'Planeada', EM_ROTA: 'Em rota', ENTREGUE: 'Entregue', PARCIAL: 'Parcial', RECUSADA: 'Recusada', CANCELADA: 'Cancelada' };
@@ -72,6 +73,8 @@ export function PaginaEntregas() {
   return (
     <div>
       <CabecalhoPagina titulo="Entregas" descricao="Entregas dos pedidos e retornos de mercadoria por tratar." voltarPara={null} acoes={<Link href="/r/kubuka_retornos" className="text-sm underline-offset-2 hover:underline">Retornos</Link>}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={entregas.dados?.total} carregados={entregas.dados?.itens?.length} />
+      <AvisoListaParcial total={retornos.dados?.total} carregados={retornos.dados?.itens?.length} />
       {entregas.erro && <ErroCarga erro={entregas.erro} aoTentar={entregas.recarregar} />}
       {!entregas.dados && !entregas.erro && <Carregando />}
       {entregas.dados && !grupos.length && <EstadoVazio titulo="Sem entregas" texto="Quando houver entregas de pedidos, aparecem aqui." acao={null} />}

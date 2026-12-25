@@ -5,11 +5,12 @@ import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { convitesAtrasados, pessoasPorFuncao, resumoEquipa, type CadastroEcra } from '@/modulos/organizacao/equipa-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
-type Lista<T> = { itens: T[] };
+type Lista<T> = { itens: T[]; total?: number };
 
 function Cartao({ rotulo, n }: { rotulo: string; n: number }) {
   return (
@@ -33,6 +34,7 @@ export function PaginaEquipa() {
   return (
     <div>
       <CabecalhoPagina titulo="Equipa" descricao="Convites e acessos da equipa. As ações fazem-se na lista." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={cadastros.dados?.total} carregados={cadastros.dados?.itens?.length} />
       {cadastros.erro && <ErroCarga erro={cadastros.erro} aoTentar={cadastros.recarregar} />}
       {cadastros.carregando && !cadastros.dados && !cadastros.erro && <Carregando />}
       {!cadastros.erro && cadastros.dados && (

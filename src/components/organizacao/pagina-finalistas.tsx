@@ -10,11 +10,12 @@ import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { formatarNumero } from '@/nucleo/texto';
 import { acoesParticipacao, alteracoesFinalistas, motivoDesclassificacao, participacoesGestao, type ParticipacaoGestao } from '@/modulos/organizacao/finalistas-ecra';
 
-type Pagina<T> = { itens: T[] };
+type Pagina<T> = { itens: T[]; total?: number };
 type Campanha = { id: string; nome: string; tipo: string };
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
@@ -67,6 +68,8 @@ export function PaginaFinalistas() {
   return (
     <div>
       <CabecalhoPagina titulo="Finalistas e vencedor" descricao="Defina as 3 finalistas mais votadas, confirme o vencedor e marque o prémio entregue." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={campanhas.dados?.total} carregados={campanhas.dados?.itens?.length} />
+      <AvisoListaParcial total={partes.dados?.total} carregados={partes.dados?.itens?.length} />
       {campanhas.erro && <ErroCarga erro={campanhas.erro} aoTentar={campanhas.recarregar} />}
       {campanhas.carregando && !campanhas.dados && <Carregando />}
       {campanhas.dados && !itens.length && <EstadoVazio titulo="Sem campanhas de vídeo" texto="Crie uma campanha de vídeo para gerir as candidaturas aqui." acao={null} />}

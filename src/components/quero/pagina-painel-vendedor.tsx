@@ -5,6 +5,7 @@ import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { useCarregar } from '@/hooks/use-carregar';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { recursos } from '@/lib/api';
 import { acoesAtrasadas, contarPedidos, dataLuanda, proximasAcoes, type OportunidadeEcra, type PedidoEcra } from '@/modulos/quero/painel-vendedor-ecra';
 
@@ -37,6 +38,8 @@ export function PaginaPainelVendedor() {
   return (
     <div>
       <CabecalhoPagina titulo="Painel do vendedor" descricao="Carteira, próximas ações e pedidos. Cada número vem do servidor para o seu perfil." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
+      <AvisoListaParcial total={ops.dados?.total} carregados={ops.dados?.itens?.length} />
+      <AvisoListaParcial total={pedidos.dados?.total} carregados={pedidos.dados?.itens?.length} />
       {erro && <ErroCarga erro={erro} aoTentar={recarregar} />}
       {(clientes.carregando || ops.carregando || pedidos.carregando) && !ops.dados && <Carregando />}
       {!erro && ops.dados && pedidos.dados && (
