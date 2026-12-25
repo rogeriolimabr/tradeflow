@@ -14,7 +14,7 @@ import { campo, recursos } from '@/lib/api';
 import type { PerguntaParaResponder } from '@/modulos/campo/quiz';
 import { mensagemDoResultado, perguntasEmFalta, podeEnviarQuiz, respostasEmJson, resumoDoTreinamento, type TentativaEcra } from '@/modulos/campo/quiz-ecra';
 
-type Pagina<T> = { itens: T[] };
+type Pagina<T> = { itens: T[]; total?: number };
 type Treinamento = { id: string; titulo: string; status?: string | null };
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
