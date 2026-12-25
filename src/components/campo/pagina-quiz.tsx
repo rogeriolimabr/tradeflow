@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -52,6 +53,8 @@ export function PaginaQuiz() {
     <div>
       <CabecalhoPagina titulo="Quiz de formação" descricao="Escolha o treinamento e responda a todas as perguntas. Passa com 70 % ou mais." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {treinos.erro && <ErroCarga erro={treinos.erro} aoTentar={treinos.recarregar} />}
+      <AvisoListaParcial total={treinos.dados?.total} carregados={treinos.dados?.itens?.length} />
+      <AvisoListaParcial total={tentativas.dados?.total} carregados={tentativas.dados?.itens?.length} />
       {treinos.carregando && !treinos.dados && <Carregando />}
       {treinos.dados && !ativos.length && <EstadoVazio titulo="Sem treinamentos ativos" texto="Quando houver um treinamento com quiz, aparece aqui." acao={null} />}
       {ativos.length > 0 && (

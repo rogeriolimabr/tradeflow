@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { estadoDaAtivacao, ordenarAtivacoes, resumoDeAtivacoes, type AtivacaoVis
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Ativação da Visibilidade PDV: só leitura. */
 export function PaginaAtivacaoVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_config_empresa', { por_pagina: 200 }), []) as Carga<{ itens: AtivacaoVisEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_config_empresa', { por_pagina: 200 }), []) as Carga<{ itens: AtivacaoVisEcra[]; total?: number }>;
   const registos = ordenarAtivacoes(carga.dados?.itens ?? []);
   const r = resumoDeAtivacoes(registos);
 
@@ -19,6 +20,7 @@ export function PaginaAtivacaoVisibilidade() {
     <div>
       <CabecalhoPagina titulo="Ativação da Visibilidade PDV" descricao="Se a empresa tem a Visibilidade PDV e o painel de Produtos e Stock ligados; só a gestão grava." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem configuração" texto="A ativação da Visibilidade PDV aparece aqui." acao={null} />}
       {registos.length > 0 && (

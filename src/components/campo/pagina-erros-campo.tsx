@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Erros do campo (réplica do app Campo): só leitura; por resolver e do sistema primeiro. */
 export function PaginaErrosCampo() {
-  const carga = useCarregar(() => recursos.listar('erros_sistema_campo', { por_pagina: 200 }), []) as Carga<{ itens: ErroCampoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('erros_sistema_campo', { por_pagina: 200 }), []) as Carga<{ itens: ErroCampoEcra[]; total?: number }>;
   const registos = ordenarErrosCampo(carga.dados?.itens ?? []);
   const r = resumoDeErrosCampo(registos);
 
@@ -20,6 +21,7 @@ export function PaginaErrosCampo() {
     <div>
       <CabecalhoPagina titulo="Erros do campo" descricao="Erros que a equipa de campo encontrou, para a gestão tratar." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem erros" texto="Os erros registados pela equipa de campo aparecem aqui." acao={null} />}
       {registos.length > 0 && (

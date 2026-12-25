@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Autorizações de check-in (réplica do app Campo): só leitura; pendentes primeiro (aprovar ou recusar é do servidor, só da supervisão). */
 export function PaginaAutorizacoesCampo() {
-  const carga = useCarregar(() => recursos.listar('autorizacoes_checkin', { por_pagina: 200 }), []) as Carga<{ itens: AutorizacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('autorizacoes_checkin', { por_pagina: 200 }), []) as Carga<{ itens: AutorizacaoEcra[]; total?: number }>;
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeAutorizacoes(registos);
 
@@ -20,6 +21,7 @@ export function PaginaAutorizacoesCampo() {
     <div>
       <CabecalhoPagina titulo="Autorizações de check-in" descricao="Pedidos de check-in fora do horário e de saída antecipada." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem pedidos" texto="Os pedidos de autorização aparecem aqui." acao={null} />}
       {registos.length > 0 && (

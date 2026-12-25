@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -13,7 +14,7 @@ type LojaNome = { id: string; nome?: string | null };
 
 /** Visitas de visibilidade PDV (réplica do app Campo): só leitura; dia mais recente primeiro, sem check-out à frente (hora e distância são do servidor). */
 export function PaginaVisitasVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_visitas', { por_pagina: 200 }), []) as Carga<{ itens: VisitaVisEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_visitas', { por_pagina: 200 }), []) as Carga<{ itens: VisitaVisEcra[]; total?: number }>;
   const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const registos = ordenarVisitasVis(carga.dados?.itens ?? []);
@@ -23,6 +24,7 @@ export function PaginaVisitasVisibilidade() {
     <div>
       <CabecalhoPagina titulo="Visitas de visibilidade" descricao="Check-in e check-out nas lojas, com a distância validada no servidor." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem visitas" texto="As visitas de visibilidade às lojas aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -13,7 +14,7 @@ type AcaoNome = { id: string; nome?: string | null };
 
 /** Alocações às ações (réplica do app Campo): só leitura; quem está em cada ação, ativas primeiro (as regras são do servidor). */
 export function PaginaAlocacoesCampo() {
-  const carga = useCarregar(() => recursos.listar('alocacoes_acao', { por_pagina: 200 }), []) as Carga<{ itens: AlocacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('alocacoes_acao', { por_pagina: 200 }), []) as Carga<{ itens: AlocacaoEcra[]; total?: number }>;
   const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
@@ -23,6 +24,7 @@ export function PaginaAlocacoesCampo() {
     <div>
       <CabecalhoPagina titulo="Alocações às ações" descricao="Quem está em cada ação e em que estado." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem alocações" texto="As pessoas alocadas às ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

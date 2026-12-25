@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Stock contado nas lojas das ações (só leitura): última contagem por produto; as «a confirmar» ficam fora dos totais. */
 export function PaginaStockCampo() {
-  const lista = useCarregar(() => recursos.listar('contagens_stock_campo', { por_pagina: 200 }), []) as Carga<{ itens: ContagemEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('contagens_stock_campo', { por_pagina: 200 }), []) as Carga<{ itens: ContagemEcra[]; total?: number }>;
   const contagens = lista.dados?.itens ?? [];
   const resumo = resumoDeStock(contagens);
   const acoes = stockPorAcao(contagens);
@@ -22,6 +23,7 @@ export function PaginaStockCampo() {
     <div>
       <CabecalhoPagina titulo="Stock do campo" descricao="Contagens das promotoras por loja e produto." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {lista.erro && <ErroCarga erro={lista.erro} aoTentar={lista.recarregar} />}
+      <AvisoListaParcial total={lista.dados?.total} carregados={lista.dados?.itens?.length} />
       {lista.carregando && !lista.dados && <Carregando />}
       {lista.dados && !contagens.length && <EstadoVazio titulo="Sem contagens" texto="As contagens de stock visíveis para si aparecem aqui." acao={null} />}
       {contagens.length > 0 && (

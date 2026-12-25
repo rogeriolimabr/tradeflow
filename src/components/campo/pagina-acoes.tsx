@@ -2,6 +2,7 @@
 
 import { Badge } from '@/components/ui/badge';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -15,7 +16,7 @@ const kz = (n: number) => `${n.toLocaleString('pt-PT')} Kz`;
 
 /** Ações do campo (réplica de Acao): só leitura; o servidor decide o que cada pessoa vê e calcula orçamento, custo e ROI. */
 export function PaginaAcoes() {
-  const lista = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoEcra[]; total?: number }>;
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const acoes = lista.dados?.itens ?? [];
   const grupos = gruposDeAcoes(acoes);
@@ -25,6 +26,7 @@ export function PaginaAcoes() {
     <div>
       <CabecalhoPagina titulo="Ações do campo" descricao="Campanhas com período, execução e custo." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {lista.erro && <ErroCarga erro={lista.erro} aoTentar={lista.recarregar} />}
+      <AvisoListaParcial total={lista.dados?.total} carregados={lista.dados?.itens?.length} />
       {lista.carregando && !lista.dados && <Carregando />}
       {lista.dados && !acoes.length && <EstadoVazio titulo="Sem ações" texto="As ações visíveis para si aparecem aqui." acao={null} />}
       {acoes.length > 0 && (

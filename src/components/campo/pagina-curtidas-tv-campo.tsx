@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Curtidas dos conteúdos da TV (réplica de CurtidaTVCowbell): só leitura; recentes primeiro. O e-mail não se mostra. */
 export function PaginaCurtidasTvCampo() {
-  const carga = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvGestaoEcra[]; total?: number }>;
   const registos = ordenarCurtidasTv(carga.dados?.itens ?? []);
   const porCategoria = curtidasPorCategoria(registos);
 
@@ -20,6 +21,7 @@ export function PaginaCurtidasTvCampo() {
     <div>
       <CabecalhoPagina titulo="Curtidas da TV" descricao="Quem curtiu os conteúdos da TV TradeFlow; cada pessoa vê as suas e a supervisão vê todas." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem curtidas" texto="As curtidas aos conteúdos da TV aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { ordenarContasSemPerfil, resumoDeContasSemPerfil, type ContaSemPerfilEcr
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Contas sem perfil: só leitura (a edição faz-se no recurso, só a equipa). */
 export function PaginaContasSemPerfil() {
-  const carga = useCarregar(() => recursos.listar('contas_sem_perfil_campo', { por_pagina: 200 }), []) as Carga<{ itens: ContaSemPerfilEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('contas_sem_perfil_campo', { por_pagina: 200 }), []) as Carga<{ itens: ContaSemPerfilEcra[]; total?: number }>;
   const registos = ordenarContasSemPerfil(carga.dados?.itens ?? []);
   const r = resumoDeContasSemPerfil(registos);
 
@@ -19,6 +20,7 @@ export function PaginaContasSemPerfil() {
     <div>
       <CabecalhoPagina titulo="Contas sem perfil" descricao="Contas que entraram sem perfil: por tratar primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem contas" texto="As contas sem perfil aparecem aqui." acao={null} />}
       {registos.length > 0 && (

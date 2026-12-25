@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Missões diárias do campo (réplica do app Campo): só leitura; o servidor decide quem vê cada missão e valida a evidência. */
 export function PaginaMissoesCampo() {
-  const carga = useCarregar(() => recursos.listar('missoes_diarias', { por_pagina: 100 }), []) as Carga<{ itens: MissaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('missoes_diarias', { por_pagina: 100 }), []) as Carga<{ itens: MissaoEcra[]; total?: number }>;
   const missoes = ordenarMissoes(carga.dados?.itens ?? []);
   const r = resumoDeMissoes(missoes);
 
@@ -20,6 +21,7 @@ export function PaginaMissoesCampo() {
     <div>
       <CabecalhoPagina titulo="Missões do dia" descricao="Missões por fazer, em validação e concluídas." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !missoes.length && <EstadoVazio titulo="Sem missões" texto="As missões atribuídas a si aparecem aqui." acao={null} />}
       {missoes.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -13,7 +14,7 @@ type PessoaNome = { id: string; nome?: string | null };
 
 /** Membros do módulo de visibilidade (réplica do app Campo): só leitura; ativos primeiro (conceder e revogar é do servidor). */
 export function PaginaMembrosVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_membros', { por_pagina: 200 }), []) as Carga<{ itens: MembroVisEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_membros', { por_pagina: 200 }), []) as Carga<{ itens: MembroVisEcra[]; total?: number }>;
   const pessoas = useCarregar(() => recursos.listar('usuarios', { por_pagina: 200 }), []) as Carga<{ itens: PessoaNome[] }>;
   const nomes = new Map((pessoas.dados?.itens ?? []).map((p) => [p.id, p.nome ?? '']));
   const registos = ordenarMembrosVis(carga.dados?.itens ?? []);
@@ -23,6 +24,7 @@ export function PaginaMembrosVisibilidade() {
     <div>
       <CabecalhoPagina titulo="Membros da visibilidade" descricao="Quem pode executar visitas de visibilidade, e com que papel." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem membros" texto="As pessoas com acesso à visibilidade aparecem aqui." acao={null} />}
       {registos.length > 0 && (

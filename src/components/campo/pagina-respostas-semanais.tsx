@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Respostas da pesquisa semanal (réplica do app Campo): só leitura; o servidor corrige e calcula aproveitamento e pontos. */
 export function PaginaRespostasSemanais() {
-  const carga = useCarregar(() => recursos.listar('respostas_pesquisa_semanal', { por_pagina: 100 }), []) as Carga<{ itens: RespostaSemanalEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('respostas_pesquisa_semanal', { por_pagina: 100 }), []) as Carga<{ itens: RespostaSemanalEcra[]; total?: number }>;
   const respostas = ordenarRespostasSemanais(carga.dados?.itens ?? []);
   const r = resumoDeRespostasSemanais(respostas);
 
@@ -20,6 +21,7 @@ export function PaginaRespostasSemanais() {
     <div>
       <CabecalhoPagina titulo="Pesquisa semanal" descricao="Respostas por semana, com o aproveitamento de cada pessoa." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !respostas.length && <EstadoVazio titulo="Sem respostas" texto="As respostas enviadas aparecem aqui." acao={null} />}
       {respostas.length > 0 && (

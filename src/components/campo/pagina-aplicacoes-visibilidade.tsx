@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -14,7 +15,7 @@ type Aplicacao = AplicacaoVisEcra & { loja_id?: string | null; marca?: string | 
 
 /** Aplicações de material nas visitas de visibilidade (réplica do app Campo): só leitura; mais recentes primeiro. */
 export function PaginaAplicacoesVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_aplicacoes', { por_pagina: 200 }), []) as Carga<{ itens: Aplicacao[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_aplicacoes', { por_pagina: 200 }), []) as Carga<{ itens: Aplicacao[]; total?: number }>;
   const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const registos = ordenarAplicacoesVis(carga.dados?.itens ?? []);
@@ -24,6 +25,7 @@ export function PaginaAplicacoesVisibilidade() {
     <div>
       <CabecalhoPagina titulo="Aplicações de material" descricao="Material de visibilidade instalado nas lojas, com fotografia." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem aplicações" texto="As aplicações de material aparecem aqui." acao={null} />}
       {registos.length > 0 && (

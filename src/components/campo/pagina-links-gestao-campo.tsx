@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Links de gestão da empresa (réplica de LinkGestaoEmpresaCampo): só leitura. O token, o hash e os e-mails nunca se mostram; só a contagem de e-mails. */
 export function PaginaLinksGestaoCampo() {
-  const carga = useCarregar(() => recursos.listar('links_gestao_empresa', { por_pagina: 200 }), []) as Carga<{ itens: LinkGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('links_gestao_empresa', { por_pagina: 200 }), []) as Carga<{ itens: LinkGestaoEcra[]; total?: number }>;
   const agora = Date.now();
   const registos = ordenarLinksGestao(carga.dados?.itens ?? [], agora);
   const r = resumoDeLinksGestao(registos, agora);
@@ -21,6 +22,7 @@ export function PaginaLinksGestaoCampo() {
     <div>
       <CabecalhoPagina titulo="Links de gestão" descricao="Links para a gestão da empresa ver o painel; só a gestão gera e revoga." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem links de gestão" texto="Os links gerados para a gestão das empresas aparecem aqui." acao={null} />}
       {registos.length > 0 && (

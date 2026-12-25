@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { ordenarItensCheck, resumoDeItensCheck, type ItemCheckEcra } from '@/mod
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Itens do check: só leitura (a edição faz-se no recurso, só a equipa). */
 export function PaginaItensCheckCampo() {
-  const carga = useCarregar(() => recursos.listar('check_itens', { por_pagina: 200 }), []) as Carga<{ itens: ItemCheckEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('check_itens', { por_pagina: 200 }), []) as Carga<{ itens: ItemCheckEcra[]; total?: number }>;
   const registos = ordenarItensCheck(carga.dados?.itens ?? []);
   const r = resumoDeItensCheck(registos);
 
@@ -19,6 +20,7 @@ export function PaginaItensCheckCampo() {
     <div>
       <CabecalhoPagina titulo="Itens do check" descricao="Produtos vistos nas lojas: problemas de stock primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem itens" texto="Os itens dos checks aparecem aqui." acao={null} />}
       {registos.length > 0 && (

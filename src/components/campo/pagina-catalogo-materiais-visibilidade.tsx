@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { materialAtivo, ordenarMateriais, resumoDeMateriais, type MaterialCatalo
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Catálogo de materiais: só leitura. */
 export function PaginaCatalogoMateriaisVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_materiais', { por_pagina: 200 }), []) as Carga<{ itens: MaterialCatalogoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_materiais', { por_pagina: 200 }), []) as Carga<{ itens: MaterialCatalogoEcra[]; total?: number }>;
   const registos = ordenarMateriais(carga.dados?.itens ?? []);
   const r = resumoDeMateriais(registos);
 
@@ -19,6 +20,7 @@ export function PaginaCatalogoMateriaisVisibilidade() {
     <div>
       <CabecalhoPagina titulo="Catálogo de materiais" descricao="Materiais de merchandising que a empresa pode aplicar nas lojas; só a gestão grava." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem materiais" texto="Os materiais do catálogo aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,9 +13,9 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Configuração do campo (réplica do app Campo): só leitura; definições por grupo e as últimas alterações do log. */
 export function PaginaConfiguracaoCampo() {
-  const defs = useCarregar(() => recursos.listar('configuracao_sistema_campo', { por_pagina: 200 }), []) as Carga<{ itens: DefinicaoEcra[] }>;
-  const log = useCarregar(() => recursos.listar('log_configuracao_campo', { por_pagina: 50 }), []) as Carga<{ itens: EntradaLogEcra[] }>;
-  const menu = useCarregar(() => recursos.listar('configuracao_navegacao_campo', { por_pagina: 200 }), []) as Carga<{ itens: ItemMenuEcra[] }>;
+  const defs = useCarregar(() => recursos.listar('configuracao_sistema_campo', { por_pagina: 200 }), []) as Carga<{ itens: DefinicaoEcra[]; total?: number }>;
+  const log = useCarregar(() => recursos.listar('log_configuracao_campo', { por_pagina: 50 }), []) as Carga<{ itens: EntradaLogEcra[]; total?: number }>;
+  const menu = useCarregar(() => recursos.listar('configuracao_navegacao_campo', { por_pagina: 200 }), []) as Carga<{ itens: ItemMenuEcra[]; total?: number }>;
   const itensMenu = ordenarMenuCampo(menu.dados?.itens ?? []);
   const grupos = agruparDefinicoes(defs.dados?.itens ?? []);
   const entradas = ordenarLogConfiguracao(log.dados?.itens ?? []);
@@ -23,6 +24,9 @@ export function PaginaConfiguracaoCampo() {
     <div>
       <CabecalhoPagina titulo="Configuração do campo" descricao="Interruptores e valores do campo, e quem os alterou." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {defs.erro && <ErroCarga erro={defs.erro} aoTentar={defs.recarregar} />}
+      <AvisoListaParcial total={defs.dados?.total} carregados={defs.dados?.itens?.length} />
+      <AvisoListaParcial total={log.dados?.total} carregados={log.dados?.itens?.length} />
+      <AvisoListaParcial total={menu.dados?.total} carregados={menu.dados?.itens?.length} />
       {defs.carregando && !defs.dados && <Carregando />}
       {defs.dados && !grupos.length && <EstadoVazio titulo="Sem definições" texto="As definições do campo criadas pela gestão aparecem aqui." acao={null} />}
       {grupos.map((g) => (

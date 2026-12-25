@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Observações do campo (réplica do app Campo): só leitura; mais recentes primeiro (o servidor decide o que cada perfil vê). */
 export function PaginaObservacoesCampo() {
-  const carga = useCarregar(() => recursos.listar('observacoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: ObservacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('observacoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: ObservacaoEcra[]; total?: number }>;
   const registos = ordenarObservacoes(carga.dados?.itens ?? []);
   const r = resumoDeObservacoes(registos);
 
@@ -20,6 +21,7 @@ export function PaginaObservacoesCampo() {
     <div>
       <CabecalhoPagina titulo="Observações do campo" descricao="Notas das ações, com o que o cliente pode ver." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem observações" texto="As observações registadas nas ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

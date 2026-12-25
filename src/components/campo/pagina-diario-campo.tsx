@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Diário do campo (réplica do app Campo): só leitura; o servidor decide quem vê cada dia, fecha-o e calcula os pontos. */
 export function PaginaDiarioCampo() {
-  const carga = useCarregar(() => recursos.listar('registos_diarios', { por_pagina: 100 }), []) as Carga<{ itens: RegistoDiarioEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('registos_diarios', { por_pagina: 100 }), []) as Carga<{ itens: RegistoDiarioEcra[]; total?: number }>;
   const registos = ordenarDiarios(carga.dados?.itens ?? []);
   const r = resumoDeDiarios(registos);
 
@@ -20,6 +21,7 @@ export function PaginaDiarioCampo() {
     <div>
       <CabecalhoPagina titulo="Diário do campo" descricao="Dias abertos, sem check-out e finalizados." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem registos" texto="Os dias registados aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -15,8 +16,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Guia do campo (réplica de GuiaSemanaCampo/GuiaSlideCampo): só leitura; semana a semana, os passos e bloqueios de cada função. */
 export function PaginaGuia() {
-  const semanas = useCarregar(() => recursos.listar('guias_semana_campo', { por_pagina: 100 }), []) as Carga<{ itens: Semana[] }>;
-  const slides = useCarregar(() => recursos.listar('guias_slide_campo', { por_pagina: 200 }), []) as Carga<{ itens: SlideBruto[] }>;
+  const semanas = useCarregar(() => recursos.listar('guias_semana_campo', { por_pagina: 100 }), []) as Carga<{ itens: Semana[]; total?: number }>;
+  const slides = useCarregar(() => recursos.listar('guias_slide_campo', { por_pagina: 200 }), []) as Carga<{ itens: SlideBruto[]; total?: number }>;
   const [funcao, setFuncao] = useState('');
   const [escolhida, setEscolhida] = useState(0);
   const todos = slides.dados?.itens ?? [];
@@ -29,6 +30,8 @@ export function PaginaGuia() {
     <div>
       <CabecalhoPagina titulo="Guia do campo" descricao="Passos e cuidados de cada semana, por função." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {(semanas.erro || slides.erro) && <ErroCarga erro={(semanas.erro ?? slides.erro) as Error} aoTentar={() => { semanas.recarregar(); slides.recarregar(); }} />}
+      <AvisoListaParcial total={semanas.dados?.total} carregados={semanas.dados?.itens?.length} />
+      <AvisoListaParcial total={slides.dados?.total} carregados={slides.dados?.itens?.length} />
       {slides.carregando && !slides.dados && <Carregando />}
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>

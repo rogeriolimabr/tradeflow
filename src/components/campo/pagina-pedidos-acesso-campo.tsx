@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de acesso do campo (réplica do app Campo): só leitura; pendentes primeiro (aprovar e rejeitar são do servidor). */
 export function PaginaPedidosAcessoCampo() {
-  const carga = useCarregar(() => recursos.listar('pedidos_acesso_campo', { por_pagina: 200 }), []) as Carga<{ itens: PedidoAcessoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_acesso_campo', { por_pagina: 200 }), []) as Carga<{ itens: PedidoAcessoEcra[]; total?: number }>;
   const registos = ordenarPedidosAcesso(carga.dados?.itens ?? []);
   const r = resumoDePedidosAcesso(registos);
 
@@ -20,6 +21,7 @@ export function PaginaPedidosAcessoCampo() {
     <div>
       <CabecalhoPagina titulo="Pedidos de acesso" descricao="Pedidos de acesso e alertas de acesso negado." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem pedidos" texto="Os pedidos de acesso aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,13 +13,14 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Folgas da empresa (réplica de Empresa.folgas_semanais): só leitura; a escala das ações não usa estes dias. */
 export function PaginaFolgas() {
-  const carga = useCarregar(() => recursos.listar('folgas_empresa', { por_pagina: 50 }), []) as Carga<{ itens: FolgaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('folgas_empresa', { por_pagina: 50 }), []) as Carga<{ itens: FolgaEcra[]; total?: number }>;
   const registos = ordenarFolgas(carga.dados?.itens ?? []);
 
   return (
     <div>
       <CabecalhoPagina titulo="Folgas da empresa" descricao="Dias da semana sem trabalho para toda a empresa." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem folgas" texto="Os dias de folga coletiva aparecem aqui." acao={null} />}
       {registos.length > 0 && (

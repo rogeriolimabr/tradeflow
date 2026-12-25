@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { contarOpcoesQuiz, ordenarPerguntasQuiz, resumoDePerguntasQuiz, type Per
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Perguntas dos quizzes (réplica de PerguntaQuizCampo): só leitura; a resposta correta nunca se mostra. */
 export function PaginaPerguntasQuizCampo() {
-  const carga = useCarregar(() => recursos.listar('perguntas_quiz_campo', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaQuizEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('perguntas_quiz_campo', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaQuizEcra[]; total?: number }>;
   const registos = ordenarPerguntasQuiz(carga.dados?.itens ?? []);
   const r = resumoDePerguntasQuiz(registos);
 
@@ -19,6 +20,7 @@ export function PaginaPerguntasQuizCampo() {
     <div>
       <CabecalhoPagina titulo="Perguntas dos quizzes" descricao="Perguntas de escolha múltipla de cada treinamento; só a gestão as vê e grava." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem perguntas" texto="As perguntas dos quizzes aparecem aqui." acao={null} />}
       {registos.length > 0 && (

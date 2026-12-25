@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Selos de conquista (réplica do app Campo): só leitura; nome, pontos e estado vêm do servidor e só a supervisão decide. */
 export function PaginaSelos() {
-  const carga = useCarregar(() => recursos.listar('selos_conquista_campo', { por_pagina: 200 }), []) as Carga<{ itens: SeloEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('selos_conquista_campo', { por_pagina: 200 }), []) as Carga<{ itens: SeloEcra[]; total?: number }>;
   const registos = ordenarSelos(carga.dados?.itens ?? []);
   const r = resumoDeSelos(registos);
 
@@ -20,6 +21,7 @@ export function PaginaSelos() {
     <div>
       <CabecalhoPagina titulo="Selos de conquista" descricao="Selos ganhos por promotoras e lojas, os por decidir primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem selos" texto="Os selos conquistados aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { ordenarAvisosAtencao, resumoDeAvisosAtencao, type AvisoAtencaoEcra } fr
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Avisos de atenção: só leitura (a edição faz-se no recurso, só a equipa). */
 export function PaginaAvisosAtencaoCampo() {
-  const carga = useCarregar(() => recursos.listar('avisos_atencao', { por_pagina: 200 }), []) as Carga<{ itens: AvisoAtencaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('avisos_atencao', { por_pagina: 200 }), []) as Carga<{ itens: AvisoAtencaoEcra[]; total?: number }>;
   const agora = new Date().toISOString();
   const registos = ordenarAvisosAtencao(carga.dados?.itens ?? [], agora);
   const r = resumoDeAvisosAtencao(registos, agora);
@@ -20,6 +21,7 @@ export function PaginaAvisosAtencaoCampo() {
     <div>
       <CabecalhoPagina titulo="Avisos de atenção" descricao="Comunicados da gestão: urgentes ativos primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem avisos" texto="Os avisos da gestão aparecem aqui." acao={null} />}
       {registos.length > 0 && (

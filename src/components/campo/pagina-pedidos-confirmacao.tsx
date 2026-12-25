@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de confirmação do supervisor (réplica do app Campo): só leitura; aprovar e recusar continuam nas fichas e o servidor decide. */
 export function PaginaPedidosConfirmacao() {
-  const carga = useCarregar(() => recursos.listar('pedidos_confirmacao', { por_pagina: 100 }), []) as Carga<{ itens: PedidoConfirmacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_confirmacao', { por_pagina: 100 }), []) as Carga<{ itens: PedidoConfirmacaoEcra[]; total?: number }>;
   const pedidos = ordenarPedidos(carga.dados?.itens ?? []);
   const r = resumoDePedidos(pedidos);
 
@@ -20,6 +21,7 @@ export function PaginaPedidosConfirmacao() {
     <div>
       <CabecalhoPagina titulo="Pedidos de confirmação" descricao="Pedidos por decidir primeiro, por prioridade." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !pedidos.length && <EstadoVazio titulo="Sem pedidos" texto="Os pedidos da equipa de campo aparecem aqui." acao={null} />}
       {pedidos.length > 0 && (

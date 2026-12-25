@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,8 +13,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Destaques do dia e selos de conquista (réplica do app Campo): só leitura; quem destaca e quem decide os selos usa as ações do recurso. */
 export function PaginaDestaquesCampo() {
-  const dest = useCarregar(() => recursos.listar('destaques_diarios_campo', { por_pagina: 100 }), []) as Carga<{ itens: DestaqueEcra[] }>;
-  const selosCarga = useCarregar(() => recursos.listar('selos_conquista_campo', { por_pagina: 100 }), []) as Carga<{ itens: SeloEcra[] }>;
+  const dest = useCarregar(() => recursos.listar('destaques_diarios_campo', { por_pagina: 100 }), []) as Carga<{ itens: DestaqueEcra[]; total?: number }>;
+  const selosCarga = useCarregar(() => recursos.listar('selos_conquista_campo', { por_pagina: 100 }), []) as Carga<{ itens: SeloEcra[]; total?: number }>;
   const destaques = ordenarDestaques(dest.dados?.itens ?? []);
   const selos = ordenarSelos(selosCarga.dados?.itens ?? []);
   const rd = resumoDeDestaques(destaques);
@@ -24,6 +25,8 @@ export function PaginaDestaquesCampo() {
     <div>
       <CabecalhoPagina titulo="Destaques do campo" descricao="Destaque do dia e selos de conquista." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {erro && <ErroCarga erro={erro} aoTentar={() => { dest.recarregar(); selosCarga.recarregar(); }} />}
+      <AvisoListaParcial total={dest.dados?.total} carregados={dest.dados?.itens?.length} />
+      <AvisoListaParcial total={selosCarga.dados?.total} carregados={selosCarga.dados?.itens?.length} />
       {(dest.carregando && !dest.dados) && <Carregando />}
       {dest.dados && !destaques.length && !selos.length && <EstadoVazio titulo="Sem destaques" texto="Os destaques e selos visíveis para si aparecem aqui." acao={null} />}
       {destaques.length > 0 && (

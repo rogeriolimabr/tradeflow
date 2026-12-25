@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Correções de cupão (réplica do app Campo): só leitura; pendentes primeiro (aprovar ou recusar é do servidor, só da supervisão). */
 export function PaginaCorrecoesCupao() {
-  const carga = useCarregar(() => recursos.listar('pedidos_correcao_cupao', { por_pagina: 200 }), []) as Carga<{ itens: CorrecaoCupaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_correcao_cupao', { por_pagina: 200 }), []) as Carga<{ itens: CorrecaoCupaoEcra[]; total?: number }>;
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeCorrecoesCupao(registos);
 
@@ -20,6 +21,7 @@ export function PaginaCorrecoesCupao() {
     <div>
       <CabecalhoPagina titulo="Correções de cupões" descricao="Pedidos das promotoras para corrigir o número de um cupão." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem pedidos" texto="Os pedidos de correção de cupões aparecem aqui." acao={null} />}
       {registos.length > 0 && (

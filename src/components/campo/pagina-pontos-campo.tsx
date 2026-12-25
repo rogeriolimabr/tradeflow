@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,8 +13,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pontos de ação (lojas e locais) e as suas ligações às ações (réplica do app Campo): só leitura; o servidor valida e escolhe o que se vê. */
 export function PaginaPontosCampo() {
-  const pontosCarga = useCarregar(() => recursos.listar('pontos_acao', { por_pagina: 200 }), []) as Carga<{ itens: PontoEcra[] }>;
-  const ligacoesCarga = useCarregar(() => recursos.listar('acao_pontos', { por_pagina: 200 }), []) as Carga<{ itens: LigacaoPontoEcra[] }>;
+  const pontosCarga = useCarregar(() => recursos.listar('pontos_acao', { por_pagina: 200 }), []) as Carga<{ itens: PontoEcra[]; total?: number }>;
+  const ligacoesCarga = useCarregar(() => recursos.listar('acao_pontos', { por_pagina: 200 }), []) as Carga<{ itens: LigacaoPontoEcra[]; total?: number }>;
   const pontos = ordenarPontos(pontosCarga.dados?.itens ?? []);
   const ligacoes = ordenarLigacoes(ligacoesCarga.dados?.itens ?? []);
   const r = resumoDePontos(pontos);
@@ -23,6 +24,8 @@ export function PaginaPontosCampo() {
     <div>
       <CabecalhoPagina titulo="Pontos de ação" descricao="Lojas e locais onde as ações acontecem, e a que ações estão ligados." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {erro && <ErroCarga erro={erro} aoTentar={() => { pontosCarga.recarregar(); ligacoesCarga.recarregar(); }} />}
+      <AvisoListaParcial total={pontosCarga.dados?.total} carregados={pontosCarga.dados?.itens?.length} />
+      <AvisoListaParcial total={ligacoesCarga.dados?.total} carregados={ligacoesCarga.dados?.itens?.length} />
       {pontosCarga.carregando && !pontosCarga.dados && <Carregando />}
       {pontosCarga.dados && !pontos.length && <EstadoVazio titulo="Sem pontos" texto="Os pontos de ação aparecem aqui quando forem criados." acao={null} />}
       {pontos.length > 0 && (

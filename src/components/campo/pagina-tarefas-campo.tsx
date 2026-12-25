@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -15,8 +16,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Tarefas do dia e pedidos de material (réplica do app Campo): só leitura; o servidor decide o que cada pessoa vê. */
 export function PaginaTarefasCampo() {
-  const tarefasCarga = useCarregar(() => recursos.listar('tarefas_diarias_campo', { por_pagina: 200 }), []) as Carga<{ itens: TarefaEcra[] }>;
-  const pedidosCarga = useCarregar(() => recursos.listar('solicitacoes_material', { por_pagina: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[] }>;
+  const tarefasCarga = useCarregar(() => recursos.listar('tarefas_diarias_campo', { por_pagina: 200 }), []) as Carga<{ itens: TarefaEcra[]; total?: number }>;
+  const pedidosCarga = useCarregar(() => recursos.listar('solicitacoes_material', { por_pagina: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[]; total?: number }>;
   const tarefas = ordenarTarefas(tarefasCarga.dados?.itens ?? []);
   const pedidos = ordenarPedidos(pedidosCarga.dados?.itens ?? []);
   const rt = resumoDeTarefas(tarefas);
@@ -28,6 +29,8 @@ export function PaginaTarefasCampo() {
     <div>
       <CabecalhoPagina titulo="Tarefas do campo" descricao="Tarefas do dia e pedidos de material." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {erro && <ErroCarga erro={erro} aoTentar={recarregar} />}
+      <AvisoListaParcial total={tarefasCarga.dados?.total} carregados={tarefasCarga.dados?.itens?.length} />
+      <AvisoListaParcial total={pedidosCarga.dados?.total} carregados={pedidosCarga.dados?.itens?.length} />
       {(tarefasCarga.carregando || pedidosCarga.carregando) && !tarefasCarga.dados && !pedidosCarga.dados && <Carregando />}
       {tarefasCarga.dados && pedidosCarga.dados && !tarefas.length && !pedidos.length && (
         <EstadoVazio titulo="Sem tarefas nem pedidos" texto="As tarefas e os pedidos de material visíveis para si aparecem aqui." acao={null} />

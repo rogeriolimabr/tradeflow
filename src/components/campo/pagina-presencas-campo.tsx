@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Presenças nas ações (réplica do app Campo): só leitura; o servidor decide o que cada pessoa vê e as decisões ficam nas ações do recurso. */
 export function PaginaPresencasCampo() {
-  const carga = useCarregar(() => recursos.listar('presencas_acao', { por_pagina: 200 }), []) as Carga<{ itens: PresencaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('presencas_acao', { por_pagina: 200 }), []) as Carga<{ itens: PresencaEcra[]; total?: number }>;
   const presencas = ordenarPresencas(carga.dados?.itens ?? []);
   const r = resumoDePresencas(presencas);
 
@@ -20,6 +21,7 @@ export function PaginaPresencasCampo() {
     <div>
       <CabecalhoPagina titulo="Presenças do campo" descricao="Check-in e check-out por ação." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !presencas.length && <EstadoVazio titulo="Sem presenças" texto="As presenças visíveis para si aparecem aqui." acao={null} />}
       {presencas.length > 0 && (

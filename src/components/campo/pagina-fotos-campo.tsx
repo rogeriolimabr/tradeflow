@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Fotos da ação (réplica do app Campo): só leitura; as por classificar e as falhadas primeiro (as regras são do servidor). */
 export function PaginaFotosCampo() {
-  const carga = useCarregar(() => recursos.listar('fotos_acao', { por_pagina: 200 }), []) as Carga<{ itens: FotoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('fotos_acao', { por_pagina: 200 }), []) as Carga<{ itens: FotoEcra[]; total?: number }>;
   const registos = ordenarFotos(carga.dados?.itens ?? []);
   const r = resumoDeFotos(registos);
 
@@ -20,6 +21,7 @@ export function PaginaFotosCampo() {
     <div>
       <CabecalhoPagina titulo="Fotos da ação" descricao="Evidência fotográfica das ações: o que falta classificar ou enviar aparece primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem fotos" texto="As fotos tiradas nas ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

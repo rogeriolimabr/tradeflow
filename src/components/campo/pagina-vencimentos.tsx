@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Vencimentos (réplica do app Campo): só leitura; dias e estado vêm calculados do servidor e só a gestão marca «resolvido». */
 export function PaginaVencimentos() {
-  const carga = useCarregar(() => recursos.listar('vencimentos', { por_pagina: 200 }), []) as Carga<{ itens: VencimentoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vencimentos', { por_pagina: 200 }), []) as Carga<{ itens: VencimentoEcra[]; total?: number }>;
   const registos = ordenarVencimentos(carga.dados?.itens ?? []);
   const r = resumoDeVencimentos(registos);
 
@@ -20,6 +21,7 @@ export function PaginaVencimentos() {
     <div>
       <CabecalhoPagina titulo="Vencimentos" descricao="Produtos vencidos ou perto de vencer, os mais urgentes primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem vencimentos" texto="Os produtos com validade registados aparecem aqui." acao={null} />}
       {registos.length > 0 && (

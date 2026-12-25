@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de material das promotoras (réplica do app Campo): só leitura; pendentes primeiro (aprovar, rejeitar e atender são do servidor). */
 export function PaginaPedidosMaterialCampo() {
-  const carga = useCarregar(() => recursos.listar('solicitacoes_material', { por_pagina: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('solicitacoes_material', { por_pagina: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[]; total?: number }>;
   const registos = ordenarPedidosMaterial(carga.dados?.itens ?? []);
   const r = resumoDePedidosMaterial(registos);
 
@@ -20,6 +21,7 @@ export function PaginaPedidosMaterialCampo() {
     <div>
       <CabecalhoPagina titulo="Pedidos de material" descricao="Material pedido pelas promotoras, a decidir pela supervisão." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem pedidos" texto="Os pedidos de material aparecem aqui." acao={null} />}
       {registos.length > 0 && (

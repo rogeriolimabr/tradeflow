@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pesquisas do consumidor (réplica do app Campo): só leitura; a validação e os dados fixos são do servidor. */
 export function PaginaPesquisasConsumidor() {
-  const carga = useCarregar(() => recursos.listar('pesquisas_consumidor', { por_pagina: 200 }), []) as Carga<{ itens: PesquisaConsumidorEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pesquisas_consumidor', { por_pagina: 200 }), []) as Carga<{ itens: PesquisaConsumidorEcra[]; total?: number }>;
   const registos = ordenarPesquisasConsumidor(carga.dados?.itens ?? []);
   const r = resumoDeConsumidor(registos);
 
@@ -20,6 +21,7 @@ export function PaginaPesquisasConsumidor() {
     <div>
       <CabecalhoPagina titulo="Pesquisas do consumidor" descricao="O que os consumidores responderam nas ações." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem pesquisas" texto="As pesquisas feitas aos consumidores aparecem aqui." acao={null} />}
       {registos.length > 0 && (

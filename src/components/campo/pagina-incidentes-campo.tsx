@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Incidentes operacionais (réplica do app Campo): só leitura; o servidor valida as transições e a trava de regressão. */
 export function PaginaIncidentesCampo() {
-  const carga = useCarregar(() => recursos.listar('incidentes_operacionais', { por_pagina: 100 }), []) as Carga<{ itens: IncidenteEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('incidentes_operacionais', { por_pagina: 100 }), []) as Carga<{ itens: IncidenteEcra[]; total?: number }>;
   const incidentes = ordenarIncidentes(carga.dados?.itens ?? []);
   const r = resumoDeIncidentes(incidentes);
 
@@ -20,6 +21,7 @@ export function PaginaIncidentesCampo() {
     <div>
       <CabecalhoPagina titulo="Incidentes operacionais" descricao="Incidentes em aberto primeiro, por nível de risco." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !incidentes.length && <EstadoVazio titulo="Sem incidentes" texto="Os incidentes registados aparecem aqui." acao={null} />}
       {incidentes.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Canais da TV TradeFlow (réplica de CanalTVTradeFlow): só leitura; ativos primeiro. */
 export function PaginaCanaisTvCampo() {
-  const carga = useCarregar(() => recursos.listar('canais_tv', { por_pagina: 200 }), []) as Carga<{ itens: CanalTvEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('canais_tv', { por_pagina: 200 }), []) as Carga<{ itens: CanalTvEcra[]; total?: number }>;
   const registos = ordenarCanaisTv(carga.dados?.itens ?? []);
   const r = resumoDeCanaisTv(registos);
 
@@ -20,6 +21,7 @@ export function PaginaCanaisTvCampo() {
     <div>
       <CabecalhoPagina titulo="Canais da TV" descricao="Canais onde se publicam os conteúdos da TV TradeFlow; só a gestão grava." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem canais" texto="Os canais criados para a TV aparecem aqui." acao={null} />}
       {registos.length > 0 && (

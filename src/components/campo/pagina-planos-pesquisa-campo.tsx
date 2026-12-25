@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Planos de ação da pesquisa (réplica de PlanoAcaoPesquisa): só leitura; por concluir primeiro, prioridade alta à frente. */
 export function PaginaPlanosPesquisaCampo() {
-  const carga = useCarregar(() => recursos.listar('planos_acao_pesquisa', { por_pagina: 200 }), []) as Carga<{ itens: PlanoPesquisaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('planos_acao_pesquisa', { por_pagina: 200 }), []) as Carga<{ itens: PlanoPesquisaEcra[]; total?: number }>;
   const registos = ordenarPlanosPesquisa(carga.dados?.itens ?? []);
   const hoje = new Date().toISOString().slice(0, 10);
   const r = resumoDePlanosPesquisa(registos, hoje);
@@ -21,6 +22,7 @@ export function PaginaPlanosPesquisaCampo() {
     <div>
       <CabecalhoPagina titulo="Planos de ação da pesquisa" descricao="Ações de melhoria nascidas das respostas da pesquisa semanal; só a gestão grava." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem planos" texto="Os planos de ação criados a partir da pesquisa aparecem aqui." acao={null} />}
       {registos.length > 0 && (

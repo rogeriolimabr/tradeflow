@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Falhas de stock (réplica do app Campo): só leitura; o servidor fixa protocolo, hora e autor e só a equipa resolve. */
 export function PaginaFalhasStock() {
-  const carga = useCarregar(() => recursos.listar('falhas_stock', { por_pagina: 100 }), []) as Carga<{ itens: FalhaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('falhas_stock', { por_pagina: 100 }), []) as Carga<{ itens: FalhaEcra[]; total?: number }>;
   const falhas = ordenarFalhas(carga.dados?.itens ?? []);
   const r = resumoDeFalhas(falhas);
 
@@ -20,6 +21,7 @@ export function PaginaFalhasStock() {
     <div>
       <CabecalhoPagina titulo="Falhas de stock" descricao="Gravações de stock que falharam no telemóvel, por resolver primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !falhas.length && <EstadoVazio titulo="Sem falhas" texto="As falhas de gravação do stock aparecem aqui." acao={null} />}
       {falhas.length > 0 && (

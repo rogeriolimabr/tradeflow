@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 type AcaoNome = { id: string; nome?: string | null };
 /** Passos do roteiro das ações: só leitura, por ação e fase. */
 export function PaginaPassosRoteiroCampo() {
-  const carga = useCarregar(() => recursos.listar('itens_roteiro_acao', { por_pagina: 200 }), []) as Carga<{ itens: PassoRoteiroEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('itens_roteiro_acao', { por_pagina: 200 }), []) as Carga<{ itens: PassoRoteiroEcra[]; total?: number }>;
   const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
@@ -22,6 +23,7 @@ export function PaginaPassosRoteiroCampo() {
     <div>
       <CabecalhoPagina titulo="Passos do roteiro" descricao="O que a equipa executa em cada ação, por fase." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem passos" texto="Os passos dos roteiros das ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

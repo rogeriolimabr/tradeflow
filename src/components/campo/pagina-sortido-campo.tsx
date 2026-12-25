@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Sortido da rede (réplica do app Campo): só leitura; o da loja tem prioridade sobre o da rede e só o administrador grava. */
 export function PaginaSortidoCampo() {
-  const carga = useCarregar(() => recursos.listar('sortido_rede', { por_pagina: 200 }), []) as Carga<{ itens: SortidoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('sortido_rede', { por_pagina: 200 }), []) as Carga<{ itens: SortidoEcra[]; total?: number }>;
   const registos = carga.dados?.itens ?? [];
   const grupos = agruparSortido(registos);
   const r = resumoDeSortido(registos);
@@ -21,6 +22,7 @@ export function PaginaSortidoCampo() {
     <div>
       <CabecalhoPagina titulo="Sortido da rede" descricao="Produtos que cada rede ou loja deve ter na gôndola." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !grupos.length && <EstadoVazio titulo="Sem sortido" texto="O sortido configurado aparece aqui." acao={null} />}
       {grupos.length > 0 && (

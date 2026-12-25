@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -13,7 +14,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Ranking de pontos do campo (réplica de Ranking/RankingDiario): só leitura; quem não vê a equipa só vê os seus próprios pontos (filtro do servidor). */
 export function PaginaRanking() {
-  const lista = useCarregar(() => recursos.listar('eventos_performance_campo', { por_pagina: 200, ordem: '-data_hora' }), []) as Carga<{ itens: EventoRanking[] }>;
+  const lista = useCarregar(() => recursos.listar('eventos_performance_campo', { por_pagina: 200, ordem: '-data_hora' }), []) as Carga<{ itens: EventoRanking[]; total?: number }>;
   const [periodo, setPeriodo] = useState<PeriodoRanking>('dia');
   const [dia, setDia] = useState(() => hojeEmLuanda());
   const linhas = useMemo(() => quadroRanking(lista.dados?.itens ?? [], periodo, dia || hojeEmLuanda()), [lista.dados, periodo, dia]);
@@ -23,6 +24,7 @@ export function PaginaRanking() {
     <div>
       <CabecalhoPagina titulo="Ranking do campo" descricao="Pontos por pessoa no dia, na semana ou no mês." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {lista.erro && <ErroCarga erro={lista.erro} aoTentar={lista.recarregar} />}
+      <AvisoListaParcial total={lista.dados?.total} carregados={lista.dados?.itens?.length} />
       {lista.carregando && !lista.dados && <Carregando />}
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div>

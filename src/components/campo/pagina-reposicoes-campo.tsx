@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de reposição da loja (réplica do app Campo): só leitura; abertos primeiro (atender e cancelar são do servidor). */
 export function PaginaReposicoesCampo() {
-  const carga = useCarregar(() => recursos.listar('pedidos_reposicao_loja', { por_pagina: 200 }), []) as Carga<{ itens: ReposicaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_reposicao_loja', { por_pagina: 200 }), []) as Carga<{ itens: ReposicaoEcra[]; total?: number }>;
   const registos = ordenarReposicoes(carga.dados?.itens ?? []);
   const r = resumoDeReposicoes(registos);
 
@@ -20,6 +21,7 @@ export function PaginaReposicoesCampo() {
     <div>
       <CabecalhoPagina titulo="Pedidos de reposição" descricao="Produtos a repor nas lojas, pedidos por quem está no terreno." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem pedidos" texto="Os pedidos de reposição feitos nas lojas aparecem aqui." acao={null} />}
       {registos.length > 0 && (

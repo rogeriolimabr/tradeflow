@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -11,7 +12,7 @@ import { ordenarPerguntasSemanais, resumoDePerguntasSemanais, type PerguntaSeman
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Perguntas da pesquisa semanal (réplica de PerguntaPesquisaSemanal): só leitura; as da rotação primeiro. */
 export function PaginaPerguntasPesquisaSemanalCampo() {
-  const carga = useCarregar(() => recursos.listar('perguntas_pesquisa_semanal', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaSemanalEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('perguntas_pesquisa_semanal', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaSemanalEcra[]; total?: number }>;
   const registos = ordenarPerguntasSemanais(carga.dados?.itens ?? []);
   const r = resumoDePerguntasSemanais(registos);
 
@@ -19,6 +20,7 @@ export function PaginaPerguntasPesquisaSemanalCampo() {
     <div>
       <CabecalhoPagina titulo="Perguntas da pesquisa semanal" descricao="Perguntas de cada pesquisa semanal, por semana, bloco e função." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem perguntas" texto="As perguntas das pesquisas semanais aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -15,8 +16,8 @@ type Colaborador = { id: string; nome?: string | null };
 
 /** Painel de pesquisas do repositor (réplica do painel de PesquisaRepositorPadrao): só leitura, para a gestão; filtros por datas e pessoa. */
 export function PaginaPesquisas() {
-  const lista = useCarregar(() => recursos.listar('pesquisas_repositor', { por_pagina: 200, ordem: '-data' }), []) as Carga<{ itens: PesquisaBruta[] }>;
-  const equipa = useCarregar(() => recursos.listar('colaboradores', { por_pagina: 200 }), []) as Carga<{ itens: Colaborador[] }>;
+  const lista = useCarregar(() => recursos.listar('pesquisas_repositor', { por_pagina: 200, ordem: '-data' }), []) as Carga<{ itens: PesquisaBruta[]; total?: number }>;
+  const equipa = useCarregar(() => recursos.listar('colaboradores', { por_pagina: 200 }), []) as Carga<{ itens: Colaborador[]; total?: number }>;
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
   const [pessoa, setPessoa] = useState('');
@@ -28,6 +29,8 @@ export function PaginaPesquisas() {
     <div>
       <CabecalhoPagina titulo="Pesquisas do repositor" descricao="Relatórios do dia da equipa de campo." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {lista.erro && <ErroCarga erro={lista.erro} aoTentar={lista.recarregar} />}
+      <AvisoListaParcial total={lista.dados?.total} carregados={lista.dados?.itens?.length} />
+      <AvisoListaParcial total={equipa.dados?.total} carregados={equipa.dados?.itens?.length} />
       {lista.carregando && !lista.dados && <Carregando />}
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <div><label htmlFor="pq-de" className="text-muted-foreground mb-1 block text-xs">De</label><input id="pq-de" type="date" className={entrada} value={de} onChange={(e) => setDe(e.target.value)} /></div>

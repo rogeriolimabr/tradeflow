@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Participantes de voucher (réplica do app Campo): só leitura; em revisão primeiro (confirmar e anular é do servidor, só da supervisão). */
 export function PaginaVouchers() {
-  const carga = useCarregar(() => recursos.listar('participantes_voucher', { por_pagina: 200 }), []) as Carga<{ itens: ParticipanteVoucherEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('participantes_voucher', { por_pagina: 200 }), []) as Carga<{ itens: ParticipanteVoucherEcra[]; total?: number }>;
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeParticipantes(registos);
 
@@ -20,6 +21,7 @@ export function PaginaVouchers() {
     <div>
       <CabecalhoPagina titulo="Participantes de voucher" descricao="Quem trocou embalagens por vouchers e em que estado está a troca." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem participantes" texto="As trocas por vouchers aparecem aqui." acao={null} />}
       {registos.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Conteúdos da TV para a gestão (réplica de ConteudoTVCowbell): só leitura; por aprovar primeiro. */
 export function PaginaConteudosTvCampo() {
-  const carga = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvGestaoEcra[]; total?: number }>;
   const registos = ordenarConteudosTvGestao(carga.dados?.itens ?? []);
   const r = resumoDeConteudosTvGestao(registos);
 
@@ -20,6 +21,7 @@ export function PaginaConteudosTvCampo() {
     <div>
       <CabecalhoPagina titulo="Conteúdos da TV" descricao="Todos os conteúdos da TV TradeFlow, com os enviados pela equipa por aprovar em primeiro." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem conteúdos" texto="Os conteúdos da TV aparecem aqui." acao={null} />}
       {registos.length > 0 && (

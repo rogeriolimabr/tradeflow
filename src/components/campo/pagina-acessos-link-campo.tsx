@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ import { ROTULO_TIPO_LINK } from '@/modulos/campo/links-ecra';
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Log de acessos aos links das ações (réplica de LogAcessoLink): só leitura; falhas primeiro; token, IP e navegador nunca se mostram. */
 export function PaginaAcessosLinkCampo() {
-  const carga = useCarregar(() => recursos.listar('log_acessos_link', { por_pagina: 200 }), []) as Carga<{ itens: AcessoLinkEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('log_acessos_link', { por_pagina: 200 }), []) as Carga<{ itens: AcessoLinkEcra[]; total?: number }>;
   const registos = ordenarAcessosLink(carga.dados?.itens ?? []);
   const r = resumoDeAcessosLink(registos);
 
@@ -20,6 +21,7 @@ export function PaginaAcessosLinkCampo() {
     <div>
       <CabecalhoPagina titulo="Acessos aos links" descricao="Quem abriu os links das ações e com que resultado; registo do servidor, só a gestão lê." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem acessos" texto="Os acessos aos links das ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

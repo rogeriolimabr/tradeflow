@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Faturas de troca (réplica do app Campo): só leitura; conferir e anular continua na ficha, com as travas do servidor. */
 export function PaginaFaturasTroca() {
-  const carga = useCarregar(() => recursos.listar('faturas_troca', { por_pagina: 100 }), []) as Carga<{ itens: FaturaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('faturas_troca', { por_pagina: 100 }), []) as Carga<{ itens: FaturaEcra[]; total?: number }>;
   const faturas = ordenarFaturas(carga.dados?.itens ?? []);
   const r = resumoDeFaturas(faturas);
 
@@ -20,6 +21,7 @@ export function PaginaFaturasTroca() {
     <div>
       <CabecalhoPagina titulo="Faturas de troca" descricao="Faturas por conferir, válidas e anuladas." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !faturas.length && <EstadoVazio titulo="Sem faturas" texto="As faturas registadas nas trocas aparecem aqui." acao={null} />}
       {faturas.length > 0 && (

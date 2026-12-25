@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -13,7 +14,7 @@ type LojaNome = { id: string; nome?: string | null };
 
 /** Ordens de visibilidade PDV (réplica do app Campo): só leitura; pendentes primeiro, prazo mais próximo à frente. */
 export function PaginaOrdensVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_ordens', { por_pagina: 200 }), []) as Carga<{ itens: OrdemVisEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_ordens', { por_pagina: 200 }), []) as Carga<{ itens: OrdemVisEcra[]; total?: number }>;
   const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const hoje = new Date().toISOString().slice(0, 10);
@@ -24,6 +25,7 @@ export function PaginaOrdensVisibilidade() {
     <div>
       <CabecalhoPagina titulo="Ordens de visibilidade" descricao="Trabalhos de visibilidade pedidos para cada loja." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem ordens" texto="As ordens de visibilidade para as lojas aparecem aqui." acao={null} />}
       {registos.length > 0 && (

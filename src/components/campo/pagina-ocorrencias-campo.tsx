@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 const PRAZO: Record<string, string> = { NO_PRAZO: 'no prazo', PROXIMO_VENCIMENTO: 'perto de vencer', VENCIDO: 'vencida' };
 /** Ocorrências do campo: só leitura. */
 export function PaginaOcorrenciasCampo() {
-  const carga = useCarregar(() => recursos.listar('ocorrencias', { por_pagina: 200 }), []) as Carga<{ itens: OcorrenciaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('ocorrencias', { por_pagina: 200 }), []) as Carga<{ itens: OcorrenciaEcra[]; total?: number }>;
   const registos = ordenarOcorrencias(carga.dados?.itens ?? []);
   const r = resumoDeOcorrencias(registos);
 
@@ -20,6 +21,7 @@ export function PaginaOcorrenciasCampo() {
     <div>
       <CabecalhoPagina titulo="Ocorrências do campo" descricao="Abertas primeiro: vencidas, depois perto de vencer, por prioridade." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem ocorrências" texto="As ocorrências do campo aparecem aqui." acao={null} />}
       {registos.length > 0 && (

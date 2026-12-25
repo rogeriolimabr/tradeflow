@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,13 +13,14 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Eventos de performance (réplica do app Campo): só leitura; pontos por pessoa e os eventos mais recentes (os pontos são do servidor). */
 export function PaginaEventosPerformanceCampo() {
-  const carga = useCarregar(() => recursos.listar('eventos_performance_campo', { por_pagina: 200 }), []) as Carga<{ itens: EventoPerformanceEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('eventos_performance_campo', { por_pagina: 200 }), []) as Carga<{ itens: EventoPerformanceEcra[]; total?: number }>;
   const registos = ordenarEventosPerformance(carga.dados?.itens ?? []);
 
   return (
     <div>
       <CabecalhoPagina titulo="Eventos de performance" descricao="Pontos ganhos ou perdidos pelas pessoas do campo." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem eventos" texto="Os pontos lançados no campo aparecem aqui." acao={null} />}
       {registos.length > 0 && (

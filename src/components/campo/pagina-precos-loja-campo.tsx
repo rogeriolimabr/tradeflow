@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Preços por loja e produto (réplica de PrecoLojaCampo): só leitura; estimados e mais caros que o concorrente à frente (quem atualizou e quando são do servidor). */
 export function PaginaPrecosLojaCampo() {
-  const carga = useCarregar(() => recursos.listar('precos_loja_campo', { por_pagina: 200 }), []) as Carga<{ itens: PrecoLojaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('precos_loja_campo', { por_pagina: 200 }), []) as Carga<{ itens: PrecoLojaEcra[]; total?: number }>;
   const registos = ordenarPrecosLoja(carga.dados?.itens ?? []);
   const r = resumoDePrecosLoja(registos);
 
@@ -20,6 +21,7 @@ export function PaginaPrecosLojaCampo() {
     <div>
       <CabecalhoPagina titulo="Preços por loja" descricao="O nosso preço e o do concorrente por loja e produto, em Kz." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem preços" texto="Os preços registados por loja aparecem aqui." acao={null} />}
       {registos.length > 0 && (

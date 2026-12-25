@@ -2,6 +2,7 @@
 
 import { useSessao } from '@/components/app/sessao';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -15,7 +16,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Reconhecimentos entre colegas (réplica do app Campo): só leitura; o servidor fixa quem deu, o dia e a hora, e cada um só vê os seus. */
 export function PaginaReconhecimentos() {
   const { usuario } = useSessao();
-  const carga = useCarregar(() => recursos.listar('reconhecimentos_peer', { por_pagina: 100 }), []) as Carga<{ itens: ReconhecimentoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('reconhecimentos_peer', { por_pagina: 100 }), []) as Carga<{ itens: ReconhecimentoEcra[]; total?: number }>;
   const registos = ordenarReconhecimentos(carga.dados?.itens ?? []);
   const r = resumoDeReconhecimentos(registos, (usuario as { colaborador_id?: string } | null)?.colaborador_id, dataDeLuanda());
 
@@ -23,6 +24,7 @@ export function PaginaReconhecimentos() {
     <div>
       <CabecalhoPagina titulo="Reconhecimentos" descricao="Selos que os colegas dão uns aos outros, com o motivo." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem reconhecimentos" texto="Os selos dados ou recebidos por si aparecem aqui." acao={null} />}
       {registos.length > 0 && (

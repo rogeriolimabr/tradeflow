@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useSessao } from '@/components/app/sessao';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -24,9 +25,9 @@ export function PaginaTv() {
   const { usuario } = useSessao();
   const userId = (usuario as { id?: string } | null)?.id ?? null;
   const veTodas = Boolean(usuario && pode(usuario, 'ver_equipa', 'campo'));
-  const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 100 }), []) as Carga<{ itens: AnuncioTvEcra[] }>;
-  const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvEcra[] }>;
-  const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvEcra[] }>;
+  const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 100 }), []) as Carga<{ itens: AnuncioTvEcra[]; total?: number }>;
+  const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvEcra[]; total?: number }>;
+  const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvEcra[]; total?: number }>;
   const [aCurtir, setACurtir] = useState('');
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);
@@ -46,6 +47,9 @@ export function PaginaTv() {
     <div>
       <CabecalhoPagina titulo="TV TradeFlow" descricao="Anúncios e conteúdos por canal." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {(conteudos.erro || anuncios.erro) && <ErroCarga erro={(conteudos.erro ?? anuncios.erro) as Error} aoTentar={() => { conteudos.recarregar(); anuncios.recarregar(); }} />}
+      <AvisoListaParcial total={anuncios.dados?.total} carregados={anuncios.dados?.itens?.length} />
+      <AvisoListaParcial total={conteudos.dados?.total} carregados={conteudos.dados?.itens?.length} />
+      <AvisoListaParcial total={curtidas.dados?.total} carregados={curtidas.dados?.itens?.length} />
       {conteudos.carregando && !conteudos.dados && <Carregando />}
       {avisos.length > 0 && (
         <ul className="mb-4 grid gap-2">

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Cupões de troca (réplica do razão do app Campo): só leitura; o servidor decide o que cada pessoa vê e calcula os saldos. */
 export function PaginaCupoes() {
-  const lista = useCarregar(() => recursos.listar('movimentos_cupao', { por_pagina: 200 }), []) as Carga<{ itens: MovimentoEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('movimentos_cupao', { por_pagina: 200 }), []) as Carga<{ itens: MovimentoEcra[]; total?: number }>;
   const movimentos = lista.dados?.itens ?? [];
   const resumo = resumoDeCupoes(movimentos);
   const saldos = saldosPorPessoa(movimentos);
@@ -23,6 +24,7 @@ export function PaginaCupoes() {
     <div>
       <CabecalhoPagina titulo="Cupões" descricao="Saldo de cada promotora e últimos movimentos." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {lista.erro && <ErroCarga erro={lista.erro} aoTentar={lista.recarregar} />}
+      <AvisoListaParcial total={lista.dados?.total} carregados={lista.dados?.itens?.length} />
       {lista.carregando && !lista.dados && <Carregando />}
       {lista.dados && !movimentos.length && <EstadoVazio titulo="Sem movimentos" texto="Os movimentos de cupões visíveis para si aparecem aqui." acao={null} />}
       {movimentos.length > 0 && (

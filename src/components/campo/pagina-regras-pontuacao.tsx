@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -13,7 +14,7 @@ type AcaoNome = { id: string; nome?: string | null };
 
 /** Regras de pontuação do campo (réplica de RegraPontuacaoCampo): só leitura; ativas primeiro, por ação ou para toda a empresa. */
 export function PaginaRegrasPontuacao() {
-  const carga = useCarregar(() => recursos.listar('regras_pontuacao_campo', { por_pagina: 200 }), []) as Carga<{ itens: RegraEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('regras_pontuacao_campo', { por_pagina: 200 }), []) as Carga<{ itens: RegraEcra[]; total?: number }>;
   const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = ordenarRegras(carga.dados?.itens ?? []);
@@ -22,6 +23,7 @@ export function PaginaRegrasPontuacao() {
     <div>
       <CabecalhoPagina titulo="Regras de pontuação" descricao="Pontos do ranking: sem regra, valem os valores padrão." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem regras" texto="Sem regra, o check-in dá 5 pontos (+3 pontual) e o check-out 5 (+2)." acao={null} />}
       {registos.length > 0 && (

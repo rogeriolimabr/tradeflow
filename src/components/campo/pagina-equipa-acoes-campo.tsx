@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 type Nome = { id: string; nome?: string | null };
 /** Equipa das ações: só leitura; o custo previsto vem do servidor. */
 export function PaginaEquipaAcoesCampo() {
-  const carga = useCarregar(() => recursos.listar('equipa_acao', { por_pagina: 200 }), []) as Carga<{ itens: MembroAcaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('equipa_acao', { por_pagina: 200 }), []) as Carga<{ itens: MembroAcaoEcra[]; total?: number }>;
   const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: Nome[] }>;
   const pessoas = useCarregar(() => recursos.listar('colaboradores', { por_pagina: 200 }), []) as Carga<{ itens: Nome[] }>;
   const nomesAcao = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
@@ -24,6 +25,7 @@ export function PaginaEquipaAcoesCampo() {
     <div>
       <CabecalhoPagina titulo="Equipa das ações" descricao="Quem está em cada ação, com função, período e custo previsto." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem equipa" texto="Os membros alocados às ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

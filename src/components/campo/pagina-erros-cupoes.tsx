@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,8 +13,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Erros e pendências dos cupões (réplica do app Campo): só leitura; por tratar primeiro (tratar é do servidor, só da supervisão). */
 export function PaginaErrosCupoes() {
-  const erros = useCarregar(() => recursos.listar('erros_cupao_detectado', { por_pagina: 200 }), []) as Carga<{ itens: ErroCupaoEcra[] }>;
-  const pendencias = useCarregar(() => recursos.listar('pendencias_cupao', { por_pagina: 200 }), []) as Carga<{ itens: PendenciaCupaoEcra[] }>;
+  const erros = useCarregar(() => recursos.listar('erros_cupao_detectado', { por_pagina: 200 }), []) as Carga<{ itens: ErroCupaoEcra[]; total?: number }>;
+  const pendencias = useCarregar(() => recursos.listar('pendencias_cupao', { por_pagina: 200 }), []) as Carga<{ itens: PendenciaCupaoEcra[]; total?: number }>;
   const listaErros = erros.dados?.itens ?? [];
   const listaPend = pendencias.dados?.itens ?? [];
   const r = resumoDeErrosCupao(listaErros, listaPend);
@@ -22,6 +23,8 @@ export function PaginaErrosCupoes() {
     <div>
       <CabecalhoPagina titulo="Erros dos cupões" descricao="Erros detetados nos cupões e pendências de conferência." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {erros.erro && <ErroCarga erro={erros.erro} aoTentar={erros.recarregar} />}
+      <AvisoListaParcial total={erros.dados?.total} carregados={erros.dados?.itens?.length} />
+      <AvisoListaParcial total={pendencias.dados?.total} carregados={pendencias.dados?.itens?.length} />
       {pendencias.erro && <ErroCarga erro={pendencias.erro} aoTentar={pendencias.recarregar} />}
       {(erros.carregando && !erros.dados) && <Carregando />}
       {erros.dados && !listaErros.length && !listaPend.length && <EstadoVazio titulo="Sem erros" texto="Os erros e pendências dos cupões aparecem aqui." acao={null} />}

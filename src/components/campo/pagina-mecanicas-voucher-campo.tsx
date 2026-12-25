@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Mecânicas de vouchers (réplica de MecanicaVoucher): só leitura; ativas primeiro, com embalagens e limites. */
 export function PaginaMecanicasVoucherCampo() {
-  const carga = useCarregar(() => recursos.listar('mecanicas_voucher', { por_pagina: 200 }), []) as Carga<{ itens: MecanicaVoucherEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('mecanicas_voucher', { por_pagina: 200 }), []) as Carga<{ itens: MecanicaVoucherEcra[]; total?: number }>;
   const registos = ordenarMecanicasVoucher(carga.dados?.itens ?? []);
   const r = resumoDeMecanicasVoucher(registos);
 
@@ -20,6 +21,7 @@ export function PaginaMecanicasVoucherCampo() {
     <div>
       <CabecalhoPagina titulo="Mecânicas de vouchers" descricao="Regras de vouchers de cada ação: embalagens por voucher e limites; só a gestão grava." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem mecânicas" texto="As mecânicas de vouchers configuradas aparecem aqui." acao={null} />}
       {registos.length > 0 && (

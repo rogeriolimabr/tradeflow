@@ -2,6 +2,7 @@
 
 import { useSessao } from '@/components/app/sessao';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -14,7 +15,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Mensagens entre supervisor e promotoras (réplica do app Campo): só leitura; o servidor só devolve as de quem envia ou recebe. */
 export function PaginaMensagensCampo() {
   const { usuario } = useSessao();
-  const carga = useCarregar(() => recursos.listar('mensagens_supervisor_campo', { por_pagina: 100 }), []) as Carga<{ itens: MensagemEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('mensagens_supervisor_campo', { por_pagina: 100 }), []) as Carga<{ itens: MensagemEcra[]; total?: number }>;
   const mensagens = ordenarMensagens(carga.dados?.itens ?? []);
   const r = resumoDeMensagens(mensagens, (usuario as { id?: string } | null)?.id);
 
@@ -22,6 +23,7 @@ export function PaginaMensagensCampo() {
     <div>
       <CabecalhoPagina titulo="Mensagens do campo" descricao="Mensagens do supervisor e das promotoras por ação." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !mensagens.length && <EstadoVazio titulo="Sem mensagens" texto="As mensagens enviadas ou recebidas por si aparecem aqui." acao={null} />}
       {mensagens.length > 0 && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Preços da concorrência por loja (réplica do app Campo): só leitura; o histórico e o autor ficam no servidor. */
 export function PaginaPrecosConcorrente() {
-  const carga = useCarregar(() => recursos.listar('precos_concorrente_loja', { por_pagina: 200 }), []) as Carga<{ itens: PrecoConcorrenteEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('precos_concorrente_loja', { por_pagina: 200 }), []) as Carga<{ itens: PrecoConcorrenteEcra[]; total?: number }>;
   const registos = carga.dados?.itens ?? [];
   const grupos = agruparPrecosPorLoja(registos);
   const r = resumoDePrecos(registos);
@@ -21,6 +22,7 @@ export function PaginaPrecosConcorrente() {
     <div>
       <CabecalhoPagina titulo="Preços da concorrência" descricao="Último preço visto de cada produto concorrente, por loja." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !grupos.length && <EstadoVazio titulo="Sem preços" texto="Os preços registados nas visitas aparecem aqui." acao={null} />}
       {grupos.length > 0 && (

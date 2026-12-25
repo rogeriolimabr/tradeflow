@@ -1,6 +1,7 @@
 'use client';
 
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -12,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Links das ações (réplica de LinkAcao): só leitura; ativos primeiro. O token e a revogação ficam no servidor e nunca se mostram aqui. */
 export function PaginaLinksCampo() {
-  const carga = useCarregar(() => recursos.listar('links_acao', { por_pagina: 200 }), []) as Carga<{ itens: LinkAcaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('links_acao', { por_pagina: 200 }), []) as Carga<{ itens: LinkAcaoEcra[]; total?: number }>;
   const registos = ordenarLinks(carga.dados?.itens ?? []);
   const r = resumoDeLinks(registos);
 
@@ -20,6 +21,7 @@ export function PaginaLinksCampo() {
     <div>
       <CabecalhoPagina titulo="Links das ações" descricao="Links de inscrição, de campo e do cliente; só a gestão gera e revoga." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem links" texto="Os links gerados para as ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

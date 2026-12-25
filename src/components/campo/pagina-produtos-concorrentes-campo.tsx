@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { CabecalhoPagina } from '@/components/comum/cabecalho-pagina';
+import { AvisoListaParcial } from '@/components/comum/aviso-lista-parcial';
 import { Carregando } from '@/components/comum/carregando';
 import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
@@ -14,7 +15,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Produtos da concorrência (réplica de ProdutoConcorrente): só leitura, com pesquisa; por marca e nome. */
 export function PaginaProdutosConcorrentesCampo() {
   const [termo, setTermo] = useState('');
-  const carga = useCarregar(() => recursos.listar('produtos_concorrentes', { por_pagina: 200 }), []) as Carga<{ itens: ProdutoConcorrenteEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('produtos_concorrentes', { por_pagina: 200 }), []) as Carga<{ itens: ProdutoConcorrenteEcra[]; total?: number }>;
   const todos = carga.dados?.itens ?? [];
   const registos = ordenarProdutosConcorrentes(filtrarProdutosConcorrentes(todos, termo));
   const r = resumoDeProdutosConcorrentes(todos);
@@ -23,6 +24,7 @@ export function PaginaProdutosConcorrentesCampo() {
     <div>
       <CabecalhoPagina titulo="Produtos da concorrência" descricao="Produtos concorrentes cujo preço se acompanha nas lojas." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
+      <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !todos.length && <EstadoVazio titulo="Sem produtos" texto="Os produtos da concorrência cadastrados aparecem aqui." acao={null} />}
       {todos.length > 0 && (
