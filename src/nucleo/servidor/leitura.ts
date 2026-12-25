@@ -166,7 +166,8 @@ export function criarLeitura({ store }: { store: StoreSqlite }) {
 
   function listar(usuario: Usuario, nome: string, consulta: Consulta = {}): Pagina<RegistroPublico & { _pendencias: number }> {
     const itens = filtrar(usuario, nome, consulta);
-    const porPagina = inteiro(consulta.por_pagina, 25, 1, 200);
+    // `limite` é alias de `por_pagina` (issue #478: era ignorado em silêncio e devolvia só 25)
+    const porPagina = inteiro(consulta.por_pagina ?? consulta.limite, 25, 1, 200);
     const paginas = Math.max(1, Math.ceil(itens.length / porPagina));
     const pagina = Math.min(inteiro(consulta.pagina, 1, 1, 1e6), paginas);
     const fatia = itens.slice((pagina - 1) * porPagina, pagina * porPagina);
