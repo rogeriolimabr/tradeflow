@@ -25,9 +25,9 @@ function Cartao({ rotulo, valor, para }: { rotulo: string; valor: number; para: 
  * Só mostra: cada lista já vem limitada pelo servidor ao que a pessoa pode ver; nada é calculado a favor do utilizador.
  */
 export function PaginaPainelVendedor() {
-  const clientes = useCarregar(() => recursos.listar('crm_clientes', { limite: 1 }), []) as Carga<Lista<{ id: string }>>;
-  const ops = useCarregar(() => recursos.listar('crm_oportunidades', { limite: 200 }), []) as Carga<Lista<OportunidadeEcra>>;
-  const pedidos = useCarregar(() => recursos.listar('quero_pedidos', { limite: 200 }), []) as Carga<Lista<PedidoEcra>>;
+  const clientes = useCarregar(() => recursos.listar('crm_clientes', { por_pagina: 1 }), []) as Carga<Lista<{ id: string }>>;
+  const ops = useCarregar(() => recursos.listar('crm_oportunidades', { por_pagina: 200 }), []) as Carga<Lista<OportunidadeEcra>>;
+  const pedidos = useCarregar(() => recursos.listar('quero_pedidos', { por_pagina: 200 }), []) as Carga<Lista<PedidoEcra>>;
   const hoje = dataLuanda(new Date());
   const listaOps = ops.dados?.itens ?? [];
   const contagens = contarPedidos(pedidos.dados?.itens ?? []);

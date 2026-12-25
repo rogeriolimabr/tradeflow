@@ -32,7 +32,7 @@ const rotuloDe = (chave: string): string => RECURSOS[chave]?.rotulo ?? chave.rep
 export function PaginaFuncoes() {
   const { usuario, admin, empresaAtiva } = useSessao();
   const podeEditar = pode(usuario, 'editar', CAPACIDADE_GERIR_FUNCOES);
-  const { dados, erro, carregando, recarregar } = useCarregar(() => recursos.listar(R, { empresa_id: empresaAtiva || undefined, limite: 100 }), [empresaAtiva]) as Carga;
+  const { dados, erro, carregando, recarregar } = useCarregar(() => recursos.listar(R, { empresa_id: empresaAtiva || undefined, por_pagina: 100 }), [empresaAtiva]) as Carga;
   const [escolhida, setEscolhida] = useState<string>('');
   const [mapa, setMapa] = useState<Record<string, readonly string[]>>({});
   const [gravando, setGravando] = useState(false);

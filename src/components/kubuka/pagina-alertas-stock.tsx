@@ -14,7 +14,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Alertas de stock (réplica de Alertas.jsx, só leitura): abertos por gravidade e os últimos fechados; tratar e resolver faz-se na ficha. */
 export function PaginaAlertasStock() {
-  const c = useCarregar(() => recursos.listar('kubuka_alertas', { limite: 200 }), []) as Carga<{ itens: AlertaEcra[] }>;
+  const c = useCarregar(() => recursos.listar('kubuka_alertas', { por_pagina: 200 }), []) as Carga<{ itens: AlertaEcra[] }>;
   const itens = c.dados?.itens ?? [];
   const r = resumirAlertas(itens);
   const abertos = alertasAbertos(itens);

@@ -31,8 +31,8 @@ const ROTULO_ESTADO: Record<string, string> = { PLANEADA: 'Planeada', EM_ROTA: '
 export function PaginaEntregas() {
   const { usuario } = useSessao();
   const [aExecutar, setAExecutar] = useState<string | null>(null);
-  const entregas = useCarregar(() => recursos.listar('kubuka_entregas', { limite: 200 }), []) as Carga<Lista<EntregaLinha>>;
-  const retornos = useCarregar(() => recursos.listar('kubuka_retornos', { limite: 200 }), []) as Carga<Lista<RetornoEcra>>;
+  const entregas = useCarregar(() => recursos.listar('kubuka_entregas', { por_pagina: 200 }), []) as Carga<Lista<EntregaLinha>>;
+  const retornos = useCarregar(() => recursos.listar('kubuka_retornos', { por_pagina: 200 }), []) as Carga<Lista<RetornoEcra>>;
   const podeEditar = pode(usuario, 'editar', 'kubuka_entregas');
   const lista = entregas.dados?.itens ?? [];
   const grupos = agruparEntregas(lista, dataLuanda(new Date()));

@@ -21,8 +21,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
  * (visitas, check-ins, fotos, vendas, assiduidade); o ecrã só mostra, nunca recalcula nem grava.
  */
 export function PaginaRanking() {
-  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'MAIS_ATIVO', limite: 100 }), []) as Carga<Pagina<Campanha>>;
-  const nomes = useCarregar(() => recursos.listar('colaboradores', { limite: 100 }), []) as Carga<Pagina<Colaborador>>;
+  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'MAIS_ATIVO', por_pagina: 100 }), []) as Carga<Pagina<Campanha>>;
+  const nomes = useCarregar(() => recursos.listar('colaboradores', { por_pagina: 100 }), []) as Carga<Pagina<Colaborador>>;
   const [escolhida, setEscolhida] = useState('');
   const itens = campanhas.dados?.itens ?? [];
   const campanhaId = escolhida || itens[0]?.id || '';

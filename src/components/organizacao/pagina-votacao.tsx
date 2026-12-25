@@ -27,14 +27,14 @@ const COR: Record<string, 'azul' | 'amarelo' | 'verde' | 'cinza'> = { RECEBIDA: 
  * campanha da sua empresa) são do servidor; o ecrã mostra a mensagem que ele devolver.
  */
 export function PaginaVotacao() {
-  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'VIDEO_DICA_OURO', ativa: 1, limite: 100 }), []) as Carga<Pagina<Campanha>>;
+  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'VIDEO_DICA_OURO', ativa: 1, por_pagina: 100 }), []) as Carga<Pagina<Campanha>>;
   const [escolhida, setEscolhida] = useState('');
   const [aVotar, setAVotar] = useState('');
   const itens = campanhas.dados?.itens ?? [];
   const campanha = itens.find((c) => c.id === escolhida) ?? itens[0];
   const campanhaId = campanha?.id ?? '';
-  const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoEcra> | null>;
-  const votos = useCarregar(() => (campanhaId ? recursos.listar('votos_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<Voto> | null>;
+  const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, por_pagina: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoEcra> | null>;
+  const votos = useCarregar(() => (campanhaId ? recursos.listar('votos_campanha', { campanha_id: campanhaId, por_pagina: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<Voto> | null>;
   const candidatos = candidatosParaVotar(partes.dados?.itens ?? []);
   const { usuario } = useSessao() as { usuario: { id?: string } | null };
   const jaVotou = jaVotouNoEcra(votos.dados?.itens ?? [], usuario?.id);

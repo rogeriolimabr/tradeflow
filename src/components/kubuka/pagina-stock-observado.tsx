@@ -14,7 +14,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Stock observado nas lojas (réplica de StockObservado, só leitura): produtos mais vistos em ruptura e os últimos registos. Não mexe no saldo. */
 export function PaginaStockObservado() {
-  const c = useCarregar(() => recursos.listar('kubuka_stock_observado', { limite: 200 }), []) as Carga<{ itens: ObservadoEcra[] }>;
+  const c = useCarregar(() => recursos.listar('kubuka_stock_observado', { por_pagina: 200 }), []) as Carga<{ itens: ObservadoEcra[] }>;
   const itens = c.dados?.itens ?? [];
   const r = resumirObservado(itens);
   const ruptura = produtosEmRuptura(itens);

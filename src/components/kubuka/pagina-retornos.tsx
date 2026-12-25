@@ -28,7 +28,7 @@ const ROTULO_ESTADO: Record<string, string> = { PENDENTE: 'Pendente', RECEBIDA_P
  */
 export function PaginaRetornos() {
   const { usuario } = useSessao();
-  const retornos = useCarregar(() => recursos.listar('kubuka_retornos', { limite: 200 }), []) as Carga<Lista<RetornoLinha>>;
+  const retornos = useCarregar(() => recursos.listar('kubuka_retornos', { por_pagina: 200 }), []) as Carga<Lista<RetornoLinha>>;
   const podeEditar = pode(usuario, 'editar', 'kubuka_retornos');
   const grupos = agruparRetornos(retornos.dados?.itens ?? []);
   const [aExecutar, setAExecutar] = useState<string | null>(null);

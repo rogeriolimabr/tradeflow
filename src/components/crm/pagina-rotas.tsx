@@ -31,7 +31,7 @@ export function PaginaRotas() {
   const { usuario } = useSessao();
   const confirmar = useConfirmar() as ((o: { titulo: string; texto: string; rotulo: string }) => Promise<boolean>) | null;
   const [aExecutar, setAExecutar] = useState<string | null>(null);
-  const rotas = useCarregar(() => recursos.listar('crm_rotas', { limite: 200 }), []) as Carga<Lista<RotaEcra>>;
+  const rotas = useCarregar(() => recursos.listar('crm_rotas', { por_pagina: 200 }), []) as Carga<Lista<RotaEcra>>;
   const podeEditar = pode(usuario, 'editar', 'crm_rotas');
   const podeCriar = pode(usuario, 'criar', 'crm_rotas');
   const lista = rotas.dados?.itens ?? [];

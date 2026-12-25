@@ -21,12 +21,12 @@ type Lista<T> = { itens: T[] };
  * O servidor decide o que cada pessoa vê; publicar, curtir e comentar fazem-se nas fichas do recurso.
  */
 export function PaginaRedeSocial() {
-  const posts = useCarregar(() => recursos.listar('posts_rede_social', { limite: 100 }), []) as Carga<Lista<PostEcra>>;
-  const stories = useCarregar(() => recursos.listar('stories_rede_social', { limite: 100 }), []) as Carga<Lista<StoryEcra>>;
-  const comentarios = useCarregar(() => recursos.listar('comentarios_rede_social', { limite: 200 }), []) as Carga<Lista<ComentarioEcra>>;
+  const posts = useCarregar(() => recursos.listar('posts_rede_social', { por_pagina: 100 }), []) as Carga<Lista<PostEcra>>;
+  const stories = useCarregar(() => recursos.listar('stories_rede_social', { por_pagina: 100 }), []) as Carga<Lista<StoryEcra>>;
+  const comentarios = useCarregar(() => recursos.listar('comentarios_rede_social', { por_pagina: 200 }), []) as Carga<Lista<ComentarioEcra>>;
   const { usuario } = useSessao();
-  const amizades = useCarregar(() => recursos.listar('amizades_rede_social', { limite: 200 }), []) as Carga<Lista<AmizadeEcra>>;
-  const pessoas = useCarregar(() => recursos.listar('usuarios', { limite: 200 }), []) as Carga<Lista<PessoaEcra>>;
+  const amizades = useCarregar(() => recursos.listar('amizades_rede_social', { por_pagina: 200 }), []) as Carga<Lista<AmizadeEcra>>;
+  const pessoas = useCarregar(() => recursos.listar('usuarios', { por_pagina: 200 }), []) as Carga<Lista<PessoaEcra>>;
   const [termo, setTermo] = useState('');
   const euId = String((usuario as { id?: string } | null)?.id ?? '');
   const resumo = resumoAmizades(amizades.dados?.itens ?? [], euId);

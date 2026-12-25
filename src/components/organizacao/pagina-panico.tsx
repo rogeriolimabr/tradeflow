@@ -26,7 +26,7 @@ type ErroDeApi = Error & { erros?: Record<string, string> };
  * Preço, estado e bónus são do servidor; carteira bloqueada ou erro do servidor aparecem como mensagem.
  */
 export function PaginaPanico() {
-  const lista = useCarregar(() => recursos.listar('pedidos_panico', { limite: 20 }), []) as Carga<{ itens: Pedido[] }>;
+  const lista = useCarregar(() => recursos.listar('pedidos_panico', { por_pagina: 20 }), []) as Carga<{ itens: Pedido[] }>;
   const [f, setF] = useState<FormPanico>(FORM_PANICO_VAZIO);
   const [gps, setGps] = useState<Gps>(null);
   const [erros, setErros] = useState<Record<string, string>>({});

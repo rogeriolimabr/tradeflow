@@ -27,14 +27,14 @@ const ROTULO: Record<string, string> = { RECEBIDA: 'Recebida', FINALISTA: 'Final
  * marcar o prémio entregue. As transições são validadas pelo servidor; o ecrã mostra o erro que ele devolver.
  */
 export function PaginaFinalistas() {
-  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'VIDEO_DICA_OURO', limite: 100 }), []) as Carga<Pagina<Campanha>>;
+  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'VIDEO_DICA_OURO', por_pagina: 100 }), []) as Carga<Pagina<Campanha>>;
   const [escolhida, setEscolhida] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [motivos, setMotivos] = useState<Record<string, string>>({});
   const itens = campanhas.dados?.itens ?? [];
   const campanha = itens.find((c) => c.id === escolhida) ?? itens[0];
   const campanhaId = campanha?.id ?? '';
-  const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoGestao> | null>;
+  const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, por_pagina: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoGestao> | null>;
   const lista = participacoesGestao(partes.dados?.itens ?? []);
 
   // tipo-unknown: o resultado da chamada à API não é usado

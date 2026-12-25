@@ -25,7 +25,7 @@ function Cartao({ rotulo, n }: { rotulo: string; n: number }) {
  * reativar fazem-se na lista (ações do servidor, com as travas do último administrador e do próprio acesso).
  */
 export function PaginaEquipa() {
-  const cadastros = useCarregar(() => recursos.listar('cadastros_equipa', { limite: 200 }), []) as Carga<Lista<CadastroEcra>>;
+  const cadastros = useCarregar(() => recursos.listar('cadastros_equipa', { por_pagina: 200 }), []) as Carga<Lista<CadastroEcra>>;
   const itens = cadastros.dados?.itens ?? [];
   const r = resumoEquipa(itens);
   const atrasados = convitesAtrasados(itens, new Date());

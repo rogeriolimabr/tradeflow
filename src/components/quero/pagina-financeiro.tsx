@@ -26,9 +26,9 @@ function Cartao({ rotulo, n, valor, para }: { rotulo: string; n: number; valor: 
  * nas listas (ações do servidor, só administração); aqui nada é decidido nem calculado a favor do utilizador.
  */
 export function PaginaFinanceiro() {
-  const pagamentos = useCarregar(() => recursos.listar('quero_pagamentos', { limite: 200 }), []) as Carga<Lista<PagamentoEcra>>;
-  const reembolsos = useCarregar(() => recursos.listar('quero_reembolsos', { limite: 200 }), []) as Carga<Lista<ReembolsoEcra>>;
-  const despesas = useCarregar(() => recursos.listar('quero_despesas', { limite: 200 }), []) as Carga<Lista<DespesaEcra>>;
+  const pagamentos = useCarregar(() => recursos.listar('quero_pagamentos', { por_pagina: 200 }), []) as Carga<Lista<PagamentoEcra>>;
+  const reembolsos = useCarregar(() => recursos.listar('quero_reembolsos', { por_pagina: 200 }), []) as Carga<Lista<ReembolsoEcra>>;
+  const despesas = useCarregar(() => recursos.listar('quero_despesas', { por_pagina: 200 }), []) as Carga<Lista<DespesaEcra>>;
   const erro = pagamentos.erro ?? reembolsos.erro ?? despesas.erro;
   const recarregar = () => { pagamentos.recarregar(); reembolsos.recarregar(); despesas.recarregar(); };
   const mes = mesLuanda(new Date());

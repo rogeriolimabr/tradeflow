@@ -59,7 +59,7 @@ export function BotaoVerComo({ className }: { className?: string }) {
   const [enviando, setEnviando] = useState(false);
   const empresa = admin ? empresaId : usuario?.empresa_id ?? '';
   const { dados } = useCarregar(
-    () => (aberto && empresa ? recursos.listar('funcoes_acesso', { empresa_id: empresa, limite: 100 }) : Promise.resolve({ itens: [] })),
+    () => (aberto && empresa ? recursos.listar('funcoes_acesso', { empresa_id: empresa, por_pagina: 100 }) : Promise.resolve({ itens: [] })),
     [aberto, empresa],
   ) as { dados: { itens: Registro[] } | null };
   if (verComo || !usuario || !pode(usuario, ACAO_VER_COMO, CAPACIDADE_VER_COMO)) return null;

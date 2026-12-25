@@ -14,7 +14,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Aberturas de stock (réplica de oliveAbertura, só leitura): lotes por aplicar primeiro; aplicar o lote faz-se na ficha. */
 export function PaginaAberturasStock() {
-  const c = useCarregar(() => recursos.listar('kubuka_aberturas_stock', { limite: 200 }), []) as Carga<{ itens: AberturaEcra[] }>;
+  const c = useCarregar(() => recursos.listar('kubuka_aberturas_stock', { por_pagina: 200 }), []) as Carga<{ itens: AberturaEcra[] }>;
   const itens = c.dados?.itens ?? [];
   const r = resumirAberturas(itens);
   const lista = ordenarAberturas(itens);

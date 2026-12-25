@@ -22,14 +22,14 @@ type ErroDeApi = Error & { erros?: Record<string, string> };
  * uma por semana, uma por vídeo) são do servidor; o ecrã mostra a mensagem que ele devolver.
  */
 export function PaginaCandidatura() {
-  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'VIDEO_DICA_OURO', ativa: 1, limite: 100 }), []) as Carga<Pagina<Campanha>>;
+  const campanhas = useCarregar(() => recursos.listar('campanhas_gamificacao', { tipo: 'VIDEO_DICA_OURO', ativa: 1, por_pagina: 100 }), []) as Carga<Pagina<Campanha>>;
   const [escolhida, setEscolhida] = useState('');
   const [aEnviar, setAEnviar] = useState('');
   const itens = campanhas.dados?.itens ?? [];
   const campanha = itens.find((c) => c.id === escolhida) ?? itens[0];
   const campanhaId = campanha?.id ?? '';
-  const posts = useCarregar(() => recursos.listar('posts_rede_social', { limite: 100 }), []) as Carga<Pagina<PostCandidato>>;
-  const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, limite: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoPost> | null>;
+  const posts = useCarregar(() => recursos.listar('posts_rede_social', { por_pagina: 100 }), []) as Carga<Pagina<PostCandidato>>;
+  const partes = useCarregar(() => (campanhaId ? recursos.listar('participacoes_campanha', { campanha_id: campanhaId, por_pagina: 100 }) : Promise.resolve(null)), [campanhaId]) as Carga<Pagina<ParticipacaoPost> | null>;
   const { usuario } = useSessao() as { usuario: { id?: string } | null };
   const candidatos = postsParaCandidatar(posts.dados?.itens ?? [], usuario?.id, campanha?.tag, partes.dados?.itens ?? []);
 

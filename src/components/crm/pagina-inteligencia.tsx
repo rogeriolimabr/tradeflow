@@ -19,7 +19,7 @@ type Lista<T> = { itens: T[] };
  * com preço, diferença face ao nosso produto, promoção, ruptura e ponto extra. O servidor decide quem vê cada observação.
  */
 export function PaginaInteligencia() {
-  const obs = useCarregar(() => recursos.listar('crm_inteligencia_concorrente', { limite: 200 }), []) as Carga<Lista<ObservacaoEcra>>;
+  const obs = useCarregar(() => recursos.listar('crm_inteligencia_concorrente', { por_pagina: 200 }), []) as Carga<Lista<ObservacaoEcra>>;
   const agora = new Date();
   const itens = obs.dados ? observacoesOrdenadas(obs.dados.itens, agora) : [];
   const r = obs.dados ? resumirInteligencia(obs.dados.itens, agora) : null;

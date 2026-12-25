@@ -26,9 +26,9 @@ type Lista<T> = { itens: T[] };
 export function PaginaMarketing() {
   const { usuario } = useSessao();
   const [aAprovar, setAAprovar] = useState<string | null>(null);
-  const camps = useCarregar(() => recursos.listar('crm_campanhas', { limite: 100 }), []) as Carga<Lista<CampanhaEcra>>;
-  const infs = useCarregar(() => recursos.listar('crm_influencers', { limite: 200 }), []) as Carga<Lista<InfluencerEcra>>;
-  const pubs = useCarregar(() => recursos.listar('crm_publicacoes', { limite: 200 }), []) as Carga<Lista<PublicacaoEcra>>;
+  const camps = useCarregar(() => recursos.listar('crm_campanhas', { por_pagina: 100 }), []) as Carga<Lista<CampanhaEcra>>;
+  const infs = useCarregar(() => recursos.listar('crm_influencers', { por_pagina: 200 }), []) as Carga<Lista<InfluencerEcra>>;
+  const pubs = useCarregar(() => recursos.listar('crm_publicacoes', { por_pagina: 200 }), []) as Carga<Lista<PublicacaoEcra>>;
   const erro = camps.erro ?? infs.erro ?? pubs.erro;
   const pronto = camps.dados && infs.dados && pubs.dados;
   const resumos = pronto ? resumirCampanhas(camps.dados!.itens, infs.dados!.itens, pubs.dados!.itens) : [];

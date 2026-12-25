@@ -18,9 +18,9 @@ type Lista<T> = { itens: T[] };
  * sem resultado e aprovações por decidir. O servidor decide quem vê cada tarefa; a decisão das aprovações é feita na ficha.
  */
 export function PaginaProspecao() {
-  const tarefas = useCarregar(() => recursos.listar('crm_tarefas_prospeccao', { limite: 200 }), []) as Carga<Lista<TarefaEcra>>;
-  const aprovacoes = useCarregar(() => recursos.listar('crm_aprovacoes_prospeccao', { limite: 200 }), []) as Carga<Lista<AprovacaoEcra>>;
-  const classificacoes = useCarregar(() => recursos.listar('crm_classificacoes_visita', { limite: 200 }), []) as Carga<Lista<ClassificacaoEcra>>;
+  const tarefas = useCarregar(() => recursos.listar('crm_tarefas_prospeccao', { por_pagina: 200 }), []) as Carga<Lista<TarefaEcra>>;
+  const aprovacoes = useCarregar(() => recursos.listar('crm_aprovacoes_prospeccao', { por_pagina: 200 }), []) as Carga<Lista<AprovacaoEcra>>;
+  const classificacoes = useCarregar(() => recursos.listar('crm_classificacoes_visita', { por_pagina: 200 }), []) as Carga<Lista<ClassificacaoEcra>>;
   const erro = tarefas.erro ?? aprovacoes.erro ?? classificacoes.erro;
   const pronto = tarefas.dados && aprovacoes.dados && classificacoes.dados;
   const r = pronto ? resumirProspecao(tarefas.dados!.itens, aprovacoes.dados!.itens, classificacoes.dados!.itens) : null;
