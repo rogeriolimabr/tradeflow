@@ -61,8 +61,11 @@ export const checkItens = definirRecurso({
         valores.ajuste_em = new Date().toISOString(); valores.ajuste_por = String(usuario.nome ?? usuario.id);
       } else if (!final.origem_ajuste) { valores.ajuste_em = null; valores.ajuste_por = null; }
       // Fora do sortido: calculado aqui (loja que usa sortido, sortido da loja > rede, produto do catálogo fora dele).
+      // Só ao criar ou ao trocar o produto; numa edição de outro campo mantém o valor gravado (o sortido de hoje não reescreve o do dia da visita).
       let fora = false;
-      try {
+      const manter = !!atual && (final.produto_id ?? null) === (atual.produto_id ?? null);
+      if (manter) fora = !!atual.fora_sortido;
+      else try {
         const loja = servicos.registros.obterNoEscopo(usuario, 'lojas', String(final.loja_id ?? ''));
         const itens = servicos.store.todos('sortido_rede').filter((r) => !r.arquivado && r.empresa_id === loja.empresa_id).map((r) => ({ rede: r.rede as string | null, loja_id: r.loja_id as string | null, produto_id: String(r.produto_id), ativo: r.ativo as boolean | number | null }));
         fora = foraDoSortido(itens, { id: String(loja.id), rede: loja.rede as string | null, usa_sortido: loja.usa_sortido as boolean | number | null }, final.produto_id as string | null);

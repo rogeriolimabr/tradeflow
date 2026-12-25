@@ -148,5 +148,10 @@ test('trava: fora_sortido só do servidor — loja com sortido ligado, loja > re
   const f = r.criar(promotor1, 'check_itens', { check_diario_id: ficha.id, produto_id: fora.id, produto: 'Leite fora 2', estoque_qtd: 5, frente: 1, fora_sortido: false });
   assert.equal(f.fora_sortido, true);
   // Produto livre (sem produto do catálogo) nunca é marcado.
-  assert.equal(r.criar(promotor1, 'check_itens', { check_diario_id: ficha.id, produto: 'Avulso', estoque_qtd: 5, frente: 1 }).fora_sortido, false);
+  assert.equal(r.criar(promotor1, 'check_itens', { check_diario_id: ficha.id, produto: 'Avulso', estoque_qtd: 5, frente: 1 }).fora_sortido, false);  // Issue #474: editar outro campo de um item antigo mantém a marca do dia da visita, mesmo com o sortido mudado.
+  r.atualizar(gestor1, 'lojas', c.loja.id, { usa_sortido: false });
+  assert.equal(r.atualizar(promotor1, 'check_itens', f.id, { estoque_qtd: 6 }).fora_sortido, true, 'edição mantém a marca gravada');
+  // Trocar o produto recalcula (com o sortido ligado outra vez, o produto de dentro desmarca; o de fora marca).
+  r.atualizar(gestor1, 'lojas', c.loja.id, { usa_sortido: true });
+  assert.equal(r.atualizar(promotor1, 'check_itens', f.id, { produto_id: dentro.id }).fora_sortido, false, 'trocar o produto recalcula');
 });
