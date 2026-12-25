@@ -29,7 +29,7 @@ export function PaginaVendasCampo() {
             {registos.map((v) => (
               <li key={v.id} className="bg-card rounded-xl border p-3">
                 <p className="text-sm font-medium">{nomeDoProduto(v)} · {ROTULO_ESTADO_VENDA[v.estado_validacao ?? ''] ?? v.estado_validacao ?? '—'}</p>
-                <p className="text-muted-foreground text-xs">{v.data ?? '—'} · {v.quantidade ?? 0} un · {v.valor_total_kz ?? 0} Kz{v.produto_id ? '' : ' · fora do catálogo'}</p>
+                <p className="text-muted-foreground text-xs">{v._ref?.loja_id?.titulo ? `${v._ref.loja_id.titulo} · ` : ''}{v.data ?? '—'} · {v.quantidade ?? 0} un · {v.valor_total_kz ?? 0} Kz{v.produto_id ? '' : ' · fora do catálogo'}</p>
               </li>
             ))}
           </ul>
