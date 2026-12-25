@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Planos de ação da pesquisa (réplica de PlanoAcaoPesquisa): só leitura; por concluir primeiro, prioridade alta à frente. */
 export function PaginaPlanosPesquisaCampo() {
-  const carga = useCarregar(() => recursos.listar('planos_acao_pesquisa', { limite: 200 }), []) as Carga<{ itens: PlanoPesquisaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('planos_acao_pesquisa', { por_pagina: 200 }), []) as Carga<{ itens: PlanoPesquisaEcra[] }>;
   const registos = ordenarPlanosPesquisa(carga.dados?.itens ?? []);
   const hoje = new Date().toISOString().slice(0, 10);
   const r = resumoDePlanosPesquisa(registos, hoje);

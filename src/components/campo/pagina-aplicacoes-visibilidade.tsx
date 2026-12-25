@@ -14,8 +14,8 @@ type Aplicacao = AplicacaoVisEcra & { loja_id?: string | null; marca?: string | 
 
 /** Aplicações de material nas visitas de visibilidade (réplica do app Campo): só leitura; mais recentes primeiro. */
 export function PaginaAplicacoesVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_aplicacoes', { limite: 200 }), []) as Carga<{ itens: Aplicacao[] }>;
-  const lojas = useCarregar(() => recursos.listar('lojas', { limite: 200 }), []) as Carga<{ itens: LojaNome[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_aplicacoes', { por_pagina: 200 }), []) as Carga<{ itens: Aplicacao[] }>;
+  const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const registos = ordenarAplicacoesVis(carga.dados?.itens ?? []);
   const r = resumoDeAplicacoesVis(registos);

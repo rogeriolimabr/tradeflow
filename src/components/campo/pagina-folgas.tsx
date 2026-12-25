@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Folgas da empresa (réplica de Empresa.folgas_semanais): só leitura; a escala das ações não usa estes dias. */
 export function PaginaFolgas() {
-  const carga = useCarregar(() => recursos.listar('folgas_empresa', { limite: 50 }), []) as Carga<{ itens: FolgaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('folgas_empresa', { por_pagina: 50 }), []) as Carga<{ itens: FolgaEcra[] }>;
   const registos = ordenarFolgas(carga.dados?.itens ?? []);
 
   return (

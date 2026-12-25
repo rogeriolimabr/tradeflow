@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Erros do campo (réplica do app Campo): só leitura; por resolver e do sistema primeiro. */
 export function PaginaErrosCampo() {
-  const carga = useCarregar(() => recursos.listar('erros_sistema_campo', { limite: 200 }), []) as Carga<{ itens: ErroCampoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('erros_sistema_campo', { por_pagina: 200 }), []) as Carga<{ itens: ErroCampoEcra[] }>;
   const registos = ordenarErrosCampo(carga.dados?.itens ?? []);
   const r = resumoDeErrosCampo(registos);
 

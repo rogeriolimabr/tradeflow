@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Eventos de performance (réplica do app Campo): só leitura; pontos por pessoa e os eventos mais recentes (os pontos são do servidor). */
 export function PaginaEventosPerformanceCampo() {
-  const carga = useCarregar(() => recursos.listar('eventos_performance_campo', { limite: 200 }), []) as Carga<{ itens: EventoPerformanceEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('eventos_performance_campo', { por_pagina: 200 }), []) as Carga<{ itens: EventoPerformanceEcra[] }>;
   const registos = ordenarEventosPerformance(carga.dados?.itens ?? []);
 
   return (

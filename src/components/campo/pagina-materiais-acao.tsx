@@ -13,8 +13,8 @@ type AcaoNome = { id: string; nome?: string | null };
 
 /** Materiais das ações (réplica do app Campo): só leitura; por tratar primeiro, custo total em Kz (o custo calcula-se no servidor). */
 export function PaginaMateriaisAcao() {
-  const carga = useCarregar(() => recursos.listar('materiais_acao', { limite: 200 }), []) as Carga<{ itens: MaterialAcaoEcra[] }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { limite: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
+  const carga = useCarregar(() => recursos.listar('materiais_acao', { por_pagina: 200 }), []) as Carga<{ itens: MaterialAcaoEcra[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = ordenarMateriais(carga.dados?.itens ?? []);
   const r = resumoDeMateriais(registos);

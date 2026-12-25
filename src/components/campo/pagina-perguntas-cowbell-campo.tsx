@@ -11,7 +11,7 @@ import { contarOpcoesCowbell, ordenarPerguntasCowbell, resumoDePerguntasCowbell,
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Perguntas do quiz Cowbell (réplica de PerguntaQuizCowbell): só leitura; a resposta correta nunca se mostra. */
 export function PaginaPerguntasCowbellCampo() {
-  const carga = useCarregar(() => recursos.listar('perguntas_quiz_cowbell', { limite: 300 }), []) as Carga<{ itens: PerguntaCowbellEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('perguntas_quiz_cowbell', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaCowbellEcra[] }>;
   const registos = ordenarPerguntasCowbell(carga.dados?.itens ?? []);
   const r = resumoDePerguntasCowbell(registos);
 

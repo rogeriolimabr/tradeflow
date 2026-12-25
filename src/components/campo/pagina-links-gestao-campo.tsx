@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Links de gestão da empresa (réplica de LinkGestaoEmpresaCampo): só leitura. O token, o hash e os e-mails nunca se mostram; só a contagem de e-mails. */
 export function PaginaLinksGestaoCampo() {
-  const carga = useCarregar(() => recursos.listar('links_gestao_empresa', { limite: 200 }), []) as Carga<{ itens: LinkGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('links_gestao_empresa', { por_pagina: 200 }), []) as Carga<{ itens: LinkGestaoEcra[] }>;
   const agora = Date.now();
   const registos = ordenarLinksGestao(carga.dados?.itens ?? [], agora);
   const r = resumoDeLinksGestao(registos, agora);

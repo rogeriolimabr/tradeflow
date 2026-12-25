@@ -15,8 +15,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Tarefas do dia e pedidos de material (réplica do app Campo): só leitura; o servidor decide o que cada pessoa vê. */
 export function PaginaTarefasCampo() {
-  const tarefasCarga = useCarregar(() => recursos.listar('tarefas_diarias_campo', { limite: 200 }), []) as Carga<{ itens: TarefaEcra[] }>;
-  const pedidosCarga = useCarregar(() => recursos.listar('solicitacoes_material', { limite: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[] }>;
+  const tarefasCarga = useCarregar(() => recursos.listar('tarefas_diarias_campo', { por_pagina: 200 }), []) as Carga<{ itens: TarefaEcra[] }>;
+  const pedidosCarga = useCarregar(() => recursos.listar('solicitacoes_material', { por_pagina: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[] }>;
   const tarefas = ordenarTarefas(tarefasCarga.dados?.itens ?? []);
   const pedidos = ordenarPedidos(pedidosCarga.dados?.itens ?? []);
   const rt = resumoDeTarefas(tarefas);

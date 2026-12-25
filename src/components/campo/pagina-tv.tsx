@@ -24,9 +24,9 @@ export function PaginaTv() {
   const { usuario } = useSessao();
   const userId = (usuario as { id?: string } | null)?.id ?? null;
   const veTodas = Boolean(usuario && pode(usuario, 'ver_equipa', 'campo'));
-  const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { limite: 100 }), []) as Carga<{ itens: AnuncioTvEcra[] }>;
-  const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { limite: 200 }), []) as Carga<{ itens: ConteudoTvEcra[] }>;
-  const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { limite: 500 }), []) as Carga<{ itens: CurtidaTvEcra[] }>;
+  const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 100 }), []) as Carga<{ itens: AnuncioTvEcra[] }>;
+  const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvEcra[] }>;
+  const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvEcra[] }>;
   const [aCurtir, setACurtir] = useState('');
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);

@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Conteúdos da TV para a gestão (réplica de ConteudoTVCowbell): só leitura; por aprovar primeiro. */
 export function PaginaConteudosTvCampo() {
-  const carga = useCarregar(() => recursos.listar('conteudos_tv', { limite: 200 }), []) as Carga<{ itens: ConteudoTvGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvGestaoEcra[] }>;
   const registos = ordenarConteudosTvGestao(carga.dados?.itens ?? []);
   const r = resumoDeConteudosTvGestao(registos);
 

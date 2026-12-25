@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de reposição da loja (réplica do app Campo): só leitura; abertos primeiro (atender e cancelar são do servidor). */
 export function PaginaReposicoesCampo() {
-  const carga = useCarregar(() => recursos.listar('pedidos_reposicao_loja', { limite: 200 }), []) as Carga<{ itens: ReposicaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_reposicao_loja', { por_pagina: 200 }), []) as Carga<{ itens: ReposicaoEcra[] }>;
   const registos = ordenarReposicoes(carga.dados?.itens ?? []);
   const r = resumoDeReposicoes(registos);
 

@@ -11,7 +11,7 @@ import { materialAtivo, ordenarMateriais, resumoDeMateriais, type MaterialCatalo
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Catálogo de materiais: só leitura. */
 export function PaginaCatalogoMateriaisVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_materiais', { limite: 300 }), []) as Carga<{ itens: MaterialCatalogoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_materiais', { por_pagina: 200 }), []) as Carga<{ itens: MaterialCatalogoEcra[] }>;
   const registos = ordenarMateriais(carga.dados?.itens ?? []);
   const r = resumoDeMateriais(registos);
 

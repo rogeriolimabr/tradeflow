@@ -11,7 +11,7 @@ import { ordenarExecucoes, resumoDeExecucoes, type ExecucaoRoteiroEcra } from '@
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Execuções do roteiro: só leitura. */
 export function PaginaExecucoesRoteiroCampo() {
-  const carga = useCarregar(() => recursos.listar('execucoes_roteiro_campo', { limite: 300 }), []) as Carga<{ itens: ExecucaoRoteiroEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('execucoes_roteiro_campo', { por_pagina: 200 }), []) as Carga<{ itens: ExecucaoRoteiroEcra[] }>;
   const registos = ordenarExecucoes(carga.dados?.itens ?? []);
   const r = resumoDeExecucoes(registos);
 

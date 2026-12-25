@@ -11,7 +11,7 @@ import { contarOpcoesQuiz, ordenarPerguntasQuiz, resumoDePerguntasQuiz, type Per
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Perguntas dos quizzes (réplica de PerguntaQuizCampo): só leitura; a resposta correta nunca se mostra. */
 export function PaginaPerguntasQuizCampo() {
-  const carga = useCarregar(() => recursos.listar('perguntas_quiz_campo', { limite: 300 }), []) as Carga<{ itens: PerguntaQuizEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('perguntas_quiz_campo', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaQuizEcra[] }>;
   const registos = ordenarPerguntasQuiz(carga.dados?.itens ?? []);
   const r = resumoDePerguntasQuiz(registos);
 

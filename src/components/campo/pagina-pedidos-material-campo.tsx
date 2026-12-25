@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de material das promotoras (réplica do app Campo): só leitura; pendentes primeiro (aprovar, rejeitar e atender são do servidor). */
 export function PaginaPedidosMaterialCampo() {
-  const carga = useCarregar(() => recursos.listar('solicitacoes_material', { limite: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('solicitacoes_material', { por_pagina: 200 }), []) as Carga<{ itens: PedidoMaterialEcra[] }>;
   const registos = ordenarPedidosMaterial(carga.dados?.itens ?? []);
   const r = resumoDePedidosMaterial(registos);
 

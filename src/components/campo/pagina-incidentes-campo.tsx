@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Incidentes operacionais (réplica do app Campo): só leitura; o servidor valida as transições e a trava de regressão. */
 export function PaginaIncidentesCampo() {
-  const carga = useCarregar(() => recursos.listar('incidentes_operacionais', { limite: 100 }), []) as Carga<{ itens: IncidenteEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('incidentes_operacionais', { por_pagina: 100 }), []) as Carga<{ itens: IncidenteEcra[] }>;
   const incidentes = ordenarIncidentes(carga.dados?.itens ?? []);
   const r = resumoDeIncidentes(incidentes);
 

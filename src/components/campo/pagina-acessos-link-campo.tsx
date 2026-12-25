@@ -12,7 +12,7 @@ import { ROTULO_TIPO_LINK } from '@/modulos/campo/links-ecra';
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Log de acessos aos links das ações (réplica de LogAcessoLink): só leitura; falhas primeiro; token, IP e navegador nunca se mostram. */
 export function PaginaAcessosLinkCampo() {
-  const carga = useCarregar(() => recursos.listar('log_acessos_link', { limite: 300 }), []) as Carga<{ itens: AcessoLinkEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('log_acessos_link', { por_pagina: 200 }), []) as Carga<{ itens: AcessoLinkEcra[] }>;
   const registos = ordenarAcessosLink(carga.dados?.itens ?? []);
   const r = resumoDeAcessosLink(registos);
 

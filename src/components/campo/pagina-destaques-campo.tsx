@@ -12,8 +12,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Destaques do dia e selos de conquista (réplica do app Campo): só leitura; quem destaca e quem decide os selos usa as ações do recurso. */
 export function PaginaDestaquesCampo() {
-  const dest = useCarregar(() => recursos.listar('destaques_diarios_campo', { limite: 100 }), []) as Carga<{ itens: DestaqueEcra[] }>;
-  const selosCarga = useCarregar(() => recursos.listar('selos_conquista_campo', { limite: 100 }), []) as Carga<{ itens: SeloEcra[] }>;
+  const dest = useCarregar(() => recursos.listar('destaques_diarios_campo', { por_pagina: 100 }), []) as Carga<{ itens: DestaqueEcra[] }>;
+  const selosCarga = useCarregar(() => recursos.listar('selos_conquista_campo', { por_pagina: 100 }), []) as Carga<{ itens: SeloEcra[] }>;
   const destaques = ordenarDestaques(dest.dados?.itens ?? []);
   const selos = ordenarSelos(selosCarga.dados?.itens ?? []);
   const rd = resumoDeDestaques(destaques);

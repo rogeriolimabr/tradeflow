@@ -13,8 +13,8 @@ type LojaNome = { id: string; nome?: string | null };
 
 /** Visitas de visibilidade PDV (réplica do app Campo): só leitura; dia mais recente primeiro, sem check-out à frente (hora e distância são do servidor). */
 export function PaginaVisitasVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_visitas', { limite: 200 }), []) as Carga<{ itens: VisitaVisEcra[] }>;
-  const lojas = useCarregar(() => recursos.listar('lojas', { limite: 200 }), []) as Carga<{ itens: LojaNome[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_visitas', { por_pagina: 200 }), []) as Carga<{ itens: VisitaVisEcra[] }>;
+  const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const registos = ordenarVisitasVis(carga.dados?.itens ?? []);
   const r = resumoDeVisitasVis(registos);

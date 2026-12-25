@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Preços da concorrência por loja (réplica do app Campo): só leitura; o histórico e o autor ficam no servidor. */
 export function PaginaPrecosConcorrente() {
-  const carga = useCarregar(() => recursos.listar('precos_concorrente_loja', { limite: 200 }), []) as Carga<{ itens: PrecoConcorrenteEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('precos_concorrente_loja', { por_pagina: 200 }), []) as Carga<{ itens: PrecoConcorrenteEcra[] }>;
   const registos = carga.dados?.itens ?? [];
   const grupos = agruparPrecosPorLoja(registos);
   const r = resumoDePrecos(registos);

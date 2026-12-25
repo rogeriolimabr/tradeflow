@@ -11,7 +11,7 @@ import { ordenarAtribuicoes, resumoDeAtribuicoes, type AtribuicaoEcra } from '@/
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Atribuições a confirmar: só leitura (a decisão faz-se no recurso, só a equipa). */
 export function PaginaAtribuicoesCampo() {
-  const carga = useCarregar(() => recursos.listar('atribuicoes_confirmar', { limite: 300 }), []) as Carga<{ itens: AtribuicaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('atribuicoes_confirmar', { por_pagina: 200 }), []) as Carga<{ itens: AtribuicaoEcra[] }>;
   const registos = ordenarAtribuicoes(carga.dados?.itens ?? []);
   const r = resumoDeAtribuicoes(registos);
 

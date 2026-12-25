@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Reabastecimentos e conquistas de espaço (réplica do app Campo): só leitura; o servidor carimba data e hora. */
 export function PaginaReabastecimentos() {
-  const carga = useCarregar(() => recursos.listar('reabastecimentos', { limite: 200 }), []) as Carga<{ itens: ReabastecimentoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('reabastecimentos', { por_pagina: 200 }), []) as Carga<{ itens: ReabastecimentoEcra[] }>;
   const registos = ordenarReabastecimentos(carga.dados?.itens ?? []);
   const r = resumoDeReabastecimentos(registos);
 

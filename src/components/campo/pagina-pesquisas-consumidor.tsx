@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pesquisas do consumidor (réplica do app Campo): só leitura; a validação e os dados fixos são do servidor. */
 export function PaginaPesquisasConsumidor() {
-  const carga = useCarregar(() => recursos.listar('pesquisas_consumidor', { limite: 200 }), []) as Carga<{ itens: PesquisaConsumidorEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pesquisas_consumidor', { por_pagina: 200 }), []) as Carga<{ itens: PesquisaConsumidorEcra[] }>;
   const registos = ordenarPesquisasConsumidor(carga.dados?.itens ?? []);
   const r = resumoDeConsumidor(registos);
 

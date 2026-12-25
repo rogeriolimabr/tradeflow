@@ -13,8 +13,8 @@ type AcaoNome = { id: string; nome?: string | null };
 
 /** Despesas das ações (réplica do app Campo): só leitura; planeado, realizado e diferença em Kz por ação (a ação soma no servidor). */
 export function PaginaDespesasAcao() {
-  const carga = useCarregar(() => recursos.listar('despesas_acao', { limite: 200 }), []) as Carga<{ itens: DespesaEcra[] }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { limite: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
+  const carga = useCarregar(() => recursos.listar('despesas_acao', { por_pagina: 200 }), []) as Carga<{ itens: DespesaEcra[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
   const grupos = despesasPorAcao(registos, (id) => nomes.get(id));

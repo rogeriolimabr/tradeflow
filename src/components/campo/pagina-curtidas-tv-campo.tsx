@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Curtidas dos conteúdos da TV (réplica de CurtidaTVCowbell): só leitura; recentes primeiro. O e-mail não se mostra. */
 export function PaginaCurtidasTvCampo() {
-  const carga = useCarregar(() => recursos.listar('curtidas_tv', { limite: 200 }), []) as Carga<{ itens: CurtidaTvGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvGestaoEcra[] }>;
   const registos = ordenarCurtidasTv(carga.dados?.itens ?? []);
   const porCategoria = curtidasPorCategoria(registos);
 

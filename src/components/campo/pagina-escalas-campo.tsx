@@ -13,8 +13,8 @@ type AcaoNome = { id: string; nome?: string | null };
 
 /** Escalas das ações (réplica do app Campo): só leitura; por dia, planeadas primeiro (a geração é do servidor). */
 export function PaginaEscalasCampo() {
-  const carga = useCarregar(() => recursos.listar('escalas_acao', { limite: 200 }), []) as Carga<{ itens: EscalaEcra[] }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { limite: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
+  const carga = useCarregar(() => recursos.listar('escalas_acao', { por_pagina: 200 }), []) as Carga<{ itens: EscalaEcra[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeEscalas(registos);

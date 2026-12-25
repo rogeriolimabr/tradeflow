@@ -15,7 +15,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Reconhecimentos entre colegas (réplica do app Campo): só leitura; o servidor fixa quem deu, o dia e a hora, e cada um só vê os seus. */
 export function PaginaReconhecimentos() {
   const { usuario } = useSessao();
-  const carga = useCarregar(() => recursos.listar('reconhecimentos_peer', { limite: 100 }), []) as Carga<{ itens: ReconhecimentoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('reconhecimentos_peer', { por_pagina: 100 }), []) as Carga<{ itens: ReconhecimentoEcra[] }>;
   const registos = ordenarReconhecimentos(carga.dados?.itens ?? []);
   const r = resumoDeReconhecimentos(registos, (usuario as { colaborador_id?: string } | null)?.colaborador_id, dataDeLuanda());
 

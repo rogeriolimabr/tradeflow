@@ -13,7 +13,7 @@ const TEXTO_ESTADO: Record<EstadoAnuncioTv, string> = { EM_EXIBICAO: 'em exibiç
 
 /** Anúncios da TV (réplica de AnuncioTVCowbell): só leitura; em exibição primeiro. */
 export function PaginaAnunciosTvCampo() {
-  const carga = useCarregar(() => recursos.listar('anuncios_tv', { limite: 200 }), []) as Carga<{ itens: AnuncioTvGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 200 }), []) as Carga<{ itens: AnuncioTvGestaoEcra[] }>;
   const hoje = new Date().toISOString().slice(0, 10);
   const registos = ordenarAnunciosTvGestao(carga.dados?.itens ?? [], hoje);
   const r = resumoDeAnunciosTvGestao(registos, hoje);

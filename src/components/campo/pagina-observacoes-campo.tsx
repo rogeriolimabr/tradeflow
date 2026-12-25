@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Observações do campo (réplica do app Campo): só leitura; mais recentes primeiro (o servidor decide o que cada perfil vê). */
 export function PaginaObservacoesCampo() {
-  const carga = useCarregar(() => recursos.listar('observacoes_campo', { limite: 200 }), []) as Carga<{ itens: ObservacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('observacoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: ObservacaoEcra[] }>;
   const registos = ordenarObservacoes(carga.dados?.itens ?? []);
   const r = resumoDeObservacoes(registos);
 

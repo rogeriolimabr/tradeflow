@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Banco de perguntas da pesquisa (réplica de BancoPerguntaPesquisa): só leitura; ativas primeiro, por função e bloco. */
 export function PaginaBancoPerguntasCampo() {
-  const carga = useCarregar(() => recursos.listar('banco_perguntas_pesquisa', { limite: 300 }), []) as Carga<{ itens: PerguntaBancoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('banco_perguntas_pesquisa', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaBancoEcra[] }>;
   const registos = ordenarBancoPerguntas(carga.dados?.itens ?? []);
   const r = resumoDoBancoPerguntas(registos);
 

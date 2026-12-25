@@ -11,7 +11,7 @@ import { ordenarAvisosAtencao, resumoDeAvisosAtencao, type AvisoAtencaoEcra } fr
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Avisos de atenção: só leitura (a edição faz-se no recurso, só a equipa). */
 export function PaginaAvisosAtencaoCampo() {
-  const carga = useCarregar(() => recursos.listar('avisos_atencao', { limite: 300 }), []) as Carga<{ itens: AvisoAtencaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('avisos_atencao', { por_pagina: 200 }), []) as Carga<{ itens: AvisoAtencaoEcra[] }>;
   const agora = new Date().toISOString();
   const registos = ordenarAvisosAtencao(carga.dados?.itens ?? [], agora);
   const r = resumoDeAvisosAtencao(registos, agora);

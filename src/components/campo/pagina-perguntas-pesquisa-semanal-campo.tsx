@@ -11,7 +11,7 @@ import { ordenarPerguntasSemanais, resumoDePerguntasSemanais, type PerguntaSeman
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Perguntas da pesquisa semanal (réplica de PerguntaPesquisaSemanal): só leitura; as da rotação primeiro. */
 export function PaginaPerguntasPesquisaSemanalCampo() {
-  const carga = useCarregar(() => recursos.listar('perguntas_pesquisa_semanal', { limite: 300 }), []) as Carga<{ itens: PerguntaSemanalEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('perguntas_pesquisa_semanal', { por_pagina: 200 }), []) as Carga<{ itens: PerguntaSemanalEcra[] }>;
   const registos = ordenarPerguntasSemanais(carga.dados?.itens ?? []);
   const r = resumoDePerguntasSemanais(registos);
 

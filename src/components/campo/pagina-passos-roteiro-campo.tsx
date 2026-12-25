@@ -12,8 +12,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 type AcaoNome = { id: string; nome?: string | null };
 /** Passos do roteiro das ações: só leitura, por ação e fase. */
 export function PaginaPassosRoteiroCampo() {
-  const carga = useCarregar(() => recursos.listar('itens_roteiro_acao', { limite: 300 }), []) as Carga<{ itens: PassoRoteiroEcra[] }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { limite: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
+  const carga = useCarregar(() => recursos.listar('itens_roteiro_acao', { por_pagina: 200 }), []) as Carga<{ itens: PassoRoteiroEcra[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
   const r = resumoDePassos(registos);

@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pessoas da gestão (réplica de PessoaGestao): só leitura; pendentes primeiro. */
 export function PaginaPessoasGestaoCampo() {
-  const carga = useCarregar(() => recursos.listar('pessoas_gestao', { limite: 200 }), []) as Carga<{ itens: PessoaGestaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pessoas_gestao', { por_pagina: 200 }), []) as Carga<{ itens: PessoaGestaoEcra[] }>;
   const registos = ordenarPessoasGestao(carga.dados?.itens ?? []);
   const r = resumoDePessoasGestao(registos);
 

@@ -11,7 +11,7 @@ import { estadoDaAtivacao, ordenarAtivacoes, resumoDeAtivacoes, type AtivacaoVis
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Ativação da Visibilidade PDV: só leitura. */
 export function PaginaAtivacaoVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_config_empresa', { limite: 300 }), []) as Carga<{ itens: AtivacaoVisEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_config_empresa', { por_pagina: 200 }), []) as Carga<{ itens: AtivacaoVisEcra[] }>;
   const registos = ordenarAtivacoes(carga.dados?.itens ?? []);
   const r = resumoDeAtivacoes(registos);
 

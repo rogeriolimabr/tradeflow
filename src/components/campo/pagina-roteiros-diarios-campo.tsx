@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 const ESTADO: Record<string, string> = { em_andamento: 'em andamento', pendente: 'pendente', concluido: 'concluído' };
 /** Roteiros diários: só leitura. */
 export function PaginaRoteirosDiariosCampo() {
-  const carga = useCarregar(() => recursos.listar('roteiros_diarios', { limite: 300 }), []) as Carga<{ itens: RoteiroDiarioEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('roteiros_diarios', { por_pagina: 200 }), []) as Carga<{ itens: RoteiroDiarioEcra[] }>;
   const registos = ordenarRoteirosDiarios(carga.dados?.itens ?? []);
   const r = resumoDeRoteirosDiarios(registos);
 

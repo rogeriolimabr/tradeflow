@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Sessões de visualização da TV (réplica de SessaoTVTradeFlow): só leitura; ativas primeiro. O e-mail e o identificador da sessão não se mostram. */
 export function PaginaSessoesTvCampo() {
-  const carga = useCarregar(() => recursos.listar('sessoes_tv', { limite: 200 }), []) as Carga<{ itens: SessaoTvEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('sessoes_tv', { por_pagina: 200 }), []) as Carga<{ itens: SessaoTvEcra[] }>;
   const registos = ordenarSessoesTv(carga.dados?.itens ?? []);
   const r = resumoDeSessoesTv(registos);
 

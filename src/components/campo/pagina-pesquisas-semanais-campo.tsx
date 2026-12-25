@@ -11,7 +11,7 @@ import { ordenarPesquisasSemanais, resumoDePesquisasSemanais, textoPeriodoPesqui
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Pesquisas semanais (réplica de PesquisaSemanalCampo): só leitura; ativas primeiro, a semana mais recente à frente. */
 export function PaginaPesquisasSemanaisCampo() {
-  const carga = useCarregar(() => recursos.listar('pesquisas_semanais_campo', { limite: 300 }), []) as Carga<{ itens: PesquisaSemanalEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pesquisas_semanais_campo', { por_pagina: 200 }), []) as Carga<{ itens: PesquisaSemanalEcra[] }>;
   const registos = ordenarPesquisasSemanais(carga.dados?.itens ?? []);
   const r = resumoDePesquisasSemanais(registos);
 

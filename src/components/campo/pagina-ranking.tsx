@@ -13,7 +13,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Ranking de pontos do campo (réplica de Ranking/RankingDiario): só leitura; quem não vê a equipa só vê os seus próprios pontos (filtro do servidor). */
 export function PaginaRanking() {
-  const lista = useCarregar(() => recursos.listar('eventos_performance_campo', { limite: 500, ordem: '-data_hora' }), []) as Carga<{ itens: EventoRanking[] }>;
+  const lista = useCarregar(() => recursos.listar('eventos_performance_campo', { por_pagina: 200, ordem: '-data_hora' }), []) as Carga<{ itens: EventoRanking[] }>;
   const [periodo, setPeriodo] = useState<PeriodoRanking>('dia');
   const [dia, setDia] = useState(() => hojeEmLuanda());
   const linhas = useMemo(() => quadroRanking(lista.dados?.itens ?? [], periodo, dia || hojeEmLuanda()), [lista.dados, periodo, dia]);

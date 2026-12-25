@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Diário do campo (réplica do app Campo): só leitura; o servidor decide quem vê cada dia, fecha-o e calcula os pontos. */
 export function PaginaDiarioCampo() {
-  const carga = useCarregar(() => recursos.listar('registos_diarios', { limite: 100 }), []) as Carga<{ itens: RegistoDiarioEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('registos_diarios', { por_pagina: 100 }), []) as Carga<{ itens: RegistoDiarioEcra[] }>;
   const registos = ordenarDiarios(carga.dados?.itens ?? []);
   const r = resumoDeDiarios(registos);
 

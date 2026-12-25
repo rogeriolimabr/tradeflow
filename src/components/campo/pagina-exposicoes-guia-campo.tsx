@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Exposições de guias e treinamentos (réplica de ExposicaoGuiaCampo): só leitura; o limite semanal é aplicado no servidor. */
 export function PaginaExposicoesGuiaCampo() {
-  const carga = useCarregar(() => recursos.listar('exposicoes_guia_campo', { limite: 200 }), []) as Carga<{ itens: ExposicaoGuiaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('exposicoes_guia_campo', { por_pagina: 200 }), []) as Carga<{ itens: ExposicaoGuiaEcra[] }>;
   const registos = ordenarExposicoesGuia(carga.dados?.itens ?? []);
   const totais = totalPorItemGuia(registos);
 

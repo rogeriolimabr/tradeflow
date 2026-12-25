@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Sortido da rede (réplica do app Campo): só leitura; o da loja tem prioridade sobre o da rede e só o administrador grava. */
 export function PaginaSortidoCampo() {
-  const carga = useCarregar(() => recursos.listar('sortido_rede', { limite: 200 }), []) as Carga<{ itens: SortidoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('sortido_rede', { por_pagina: 200 }), []) as Carga<{ itens: SortidoEcra[] }>;
   const registos = carga.dados?.itens ?? [];
   const grupos = agruparSortido(registos);
   const r = resumoDeSortido(registos);

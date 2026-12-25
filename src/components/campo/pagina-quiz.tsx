@@ -20,8 +20,8 @@ type ErroDeApi = Error & { erros?: Record<string, string> };
 
 /** Quiz de formação do campo (réplica de TentativaQuizCampo): as perguntas vêm sem a resposta certa; o servidor corrige e numera a tentativa. */
 export function PaginaQuiz() {
-  const treinos = useCarregar(() => recursos.listar('treinamentos', { limite: 100 }), []) as Carga<Pagina<Treinamento>>;
-  const tentativas = useCarregar(() => recursos.listar('tentativas_quiz_campo', { limite: 100 }), []) as Carga<Pagina<TentativaEcra>>;
+  const treinos = useCarregar(() => recursos.listar('treinamentos', { por_pagina: 100 }), []) as Carga<Pagina<Treinamento>>;
+  const tentativas = useCarregar(() => recursos.listar('tentativas_quiz_campo', { por_pagina: 100 }), []) as Carga<Pagina<TentativaEcra>>;
   const [escolhido, setEscolhido] = useState('');
   const [escolhas, setEscolhas] = useState<Record<string, number>>({});
   const [aEnviar, setAEnviar] = useState(false);

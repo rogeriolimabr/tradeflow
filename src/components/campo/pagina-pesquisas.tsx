@@ -15,8 +15,8 @@ type Colaborador = { id: string; nome?: string | null };
 
 /** Painel de pesquisas do repositor (réplica do painel de PesquisaRepositorPadrao): só leitura, para a gestão; filtros por datas e pessoa. */
 export function PaginaPesquisas() {
-  const lista = useCarregar(() => recursos.listar('pesquisas_repositor', { limite: 200, ordem: '-data' }), []) as Carga<{ itens: PesquisaBruta[] }>;
-  const equipa = useCarregar(() => recursos.listar('colaboradores', { limite: 500 }), []) as Carga<{ itens: Colaborador[] }>;
+  const lista = useCarregar(() => recursos.listar('pesquisas_repositor', { por_pagina: 200, ordem: '-data' }), []) as Carga<{ itens: PesquisaBruta[] }>;
+  const equipa = useCarregar(() => recursos.listar('colaboradores', { por_pagina: 200 }), []) as Carga<{ itens: Colaborador[] }>;
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
   const [pessoa, setPessoa] = useState('');

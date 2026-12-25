@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Canais da TV TradeFlow (réplica de CanalTVTradeFlow): só leitura; ativos primeiro. */
 export function PaginaCanaisTvCampo() {
-  const carga = useCarregar(() => recursos.listar('canais_tv', { limite: 200 }), []) as Carga<{ itens: CanalTvEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('canais_tv', { por_pagina: 200 }), []) as Carga<{ itens: CanalTvEcra[] }>;
   const registos = ordenarCanaisTv(carga.dados?.itens ?? []);
   const r = resumoDeCanaisTv(registos);
 

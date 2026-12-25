@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Stock contado nas lojas das ações (só leitura): última contagem por produto; as «a confirmar» ficam fora dos totais. */
 export function PaginaStockCampo() {
-  const lista = useCarregar(() => recursos.listar('contagens_stock_campo', { limite: 200 }), []) as Carga<{ itens: ContagemEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('contagens_stock_campo', { por_pagina: 200 }), []) as Carga<{ itens: ContagemEcra[] }>;
   const contagens = lista.dados?.itens ?? [];
   const resumo = resumoDeStock(contagens);
   const acoes = stockPorAcao(contagens);

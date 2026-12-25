@@ -12,9 +12,9 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Configuração do campo (réplica do app Campo): só leitura; definições por grupo e as últimas alterações do log. */
 export function PaginaConfiguracaoCampo() {
-  const defs = useCarregar(() => recursos.listar('configuracao_sistema_campo', { limite: 200 }), []) as Carga<{ itens: DefinicaoEcra[] }>;
-  const log = useCarregar(() => recursos.listar('log_configuracao_campo', { limite: 50 }), []) as Carga<{ itens: EntradaLogEcra[] }>;
-  const menu = useCarregar(() => recursos.listar('configuracao_navegacao_campo', { limite: 200 }), []) as Carga<{ itens: ItemMenuEcra[] }>;
+  const defs = useCarregar(() => recursos.listar('configuracao_sistema_campo', { por_pagina: 200 }), []) as Carga<{ itens: DefinicaoEcra[] }>;
+  const log = useCarregar(() => recursos.listar('log_configuracao_campo', { por_pagina: 50 }), []) as Carga<{ itens: EntradaLogEcra[] }>;
+  const menu = useCarregar(() => recursos.listar('configuracao_navegacao_campo', { por_pagina: 200 }), []) as Carga<{ itens: ItemMenuEcra[] }>;
   const itensMenu = ordenarMenuCampo(menu.dados?.itens ?? []);
   const grupos = agruparDefinicoes(defs.dados?.itens ?? []);
   const entradas = ordenarLogConfiguracao(log.dados?.itens ?? []);

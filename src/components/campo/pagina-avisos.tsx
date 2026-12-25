@@ -15,7 +15,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Avisos do campo (réplica de AvisoCampo): só leitura; o servidor decide quem cria. Ativos, no período e do público de quem lê. */
 export function PaginaAvisos() {
   const { usuario } = useSessao();
-  const lista = useCarregar(() => recursos.listar('avisos_campo', { limite: 100 }), []) as Carga<{ itens: AvisoEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('avisos_campo', { por_pagina: 100 }), []) as Carga<{ itens: AvisoEcra[] }>;
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = avisosParaMostrar(lista.dados?.itens ?? [], hoje, publicoDaFuncao((usuario as { papel?: string } | null)?.papel));
 

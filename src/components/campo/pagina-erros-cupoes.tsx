@@ -12,8 +12,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Erros e pendências dos cupões (réplica do app Campo): só leitura; por tratar primeiro (tratar é do servidor, só da supervisão). */
 export function PaginaErrosCupoes() {
-  const erros = useCarregar(() => recursos.listar('erros_cupao_detectado', { limite: 200 }), []) as Carga<{ itens: ErroCupaoEcra[] }>;
-  const pendencias = useCarregar(() => recursos.listar('pendencias_cupao', { limite: 200 }), []) as Carga<{ itens: PendenciaCupaoEcra[] }>;
+  const erros = useCarregar(() => recursos.listar('erros_cupao_detectado', { por_pagina: 200 }), []) as Carga<{ itens: ErroCupaoEcra[] }>;
+  const pendencias = useCarregar(() => recursos.listar('pendencias_cupao', { por_pagina: 200 }), []) as Carga<{ itens: PendenciaCupaoEcra[] }>;
   const listaErros = erros.dados?.itens ?? [];
   const listaPend = pendencias.dados?.itens ?? [];
   const r = resumoDeErrosCupao(listaErros, listaPend);

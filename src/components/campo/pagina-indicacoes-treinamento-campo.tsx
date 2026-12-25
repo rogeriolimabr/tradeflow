@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Indicações de treinamento (réplica de IndicacaoTreinamentoCampo): só leitura; por ver primeiro. */
 export function PaginaIndicacoesTreinamentoCampo() {
-  const carga = useCarregar(() => recursos.listar('indicacoes_treinamento_campo', { limite: 200 }), []) as Carga<{ itens: IndicacaoTreinamentoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('indicacoes_treinamento_campo', { por_pagina: 200 }), []) as Carga<{ itens: IndicacaoTreinamentoEcra[] }>;
   const registos = ordenarIndicacoes(carga.dados?.itens ?? []);
   const r = resumoDeIndicacoes(registos);
 

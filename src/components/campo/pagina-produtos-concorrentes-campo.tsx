@@ -14,7 +14,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Produtos da concorrência (réplica de ProdutoConcorrente): só leitura, com pesquisa; por marca e nome. */
 export function PaginaProdutosConcorrentesCampo() {
   const [termo, setTermo] = useState('');
-  const carga = useCarregar(() => recursos.listar('produtos_concorrentes', { limite: 500 }), []) as Carga<{ itens: ProdutoConcorrenteEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('produtos_concorrentes', { por_pagina: 200 }), []) as Carga<{ itens: ProdutoConcorrenteEcra[] }>;
   const todos = carga.dados?.itens ?? [];
   const registos = ordenarProdutosConcorrentes(filtrarProdutosConcorrentes(todos, termo));
   const r = resumoDeProdutosConcorrentes(todos);

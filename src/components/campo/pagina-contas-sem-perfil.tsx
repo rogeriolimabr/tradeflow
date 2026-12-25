@@ -11,7 +11,7 @@ import { ordenarContasSemPerfil, resumoDeContasSemPerfil, type ContaSemPerfilEcr
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Contas sem perfil: só leitura (a edição faz-se no recurso, só a equipa). */
 export function PaginaContasSemPerfil() {
-  const carga = useCarregar(() => recursos.listar('contas_sem_perfil_campo', { limite: 300 }), []) as Carga<{ itens: ContaSemPerfilEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('contas_sem_perfil_campo', { por_pagina: 200 }), []) as Carga<{ itens: ContaSemPerfilEcra[] }>;
   const registos = ordenarContasSemPerfil(carga.dados?.itens ?? []);
   const r = resumoDeContasSemPerfil(registos);
 

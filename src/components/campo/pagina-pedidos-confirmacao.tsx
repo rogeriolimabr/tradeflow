@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de confirmação do supervisor (réplica do app Campo): só leitura; aprovar e recusar continuam nas fichas e o servidor decide. */
 export function PaginaPedidosConfirmacao() {
-  const carga = useCarregar(() => recursos.listar('pedidos_confirmacao', { limite: 100 }), []) as Carga<{ itens: PedidoConfirmacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_confirmacao', { por_pagina: 100 }), []) as Carga<{ itens: PedidoConfirmacaoEcra[] }>;
   const pedidos = ordenarPedidos(carga.dados?.itens ?? []);
   const r = resumoDePedidos(pedidos);
 

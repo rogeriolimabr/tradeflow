@@ -11,7 +11,7 @@ import { ordenarTentativasCowbell, resumoDeTentativasCowbell, type TentativaCowb
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Tentativas do quiz Cowbell (réplica de TentativaQuizCowbell): só leitura; reprovadas primeiro. A correção e a nota vêm do servidor. */
 export function PaginaTentativasCowbellCampo() {
-  const carga = useCarregar(() => recursos.listar('tentativas_quiz_cowbell', { limite: 200 }), []) as Carga<{ itens: TentativaCowbellEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('tentativas_quiz_cowbell', { por_pagina: 200 }), []) as Carga<{ itens: TentativaCowbellEcra[] }>;
   const registos = ordenarTentativasCowbell(carga.dados?.itens ?? []);
   const r = resumoDeTentativasCowbell(registos);
 

@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Falhas de stock (réplica do app Campo): só leitura; o servidor fixa protocolo, hora e autor e só a equipa resolve. */
 export function PaginaFalhasStock() {
-  const carga = useCarregar(() => recursos.listar('falhas_stock', { limite: 100 }), []) as Carga<{ itens: FalhaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('falhas_stock', { por_pagina: 100 }), []) as Carga<{ itens: FalhaEcra[] }>;
   const falhas = ordenarFalhas(carga.dados?.itens ?? []);
   const r = resumoDeFalhas(falhas);
 

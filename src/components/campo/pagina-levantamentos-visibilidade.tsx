@@ -14,8 +14,8 @@ type Levantamento = LevantamentoVisEcra & { loja_id?: string | null; marca?: str
 
 /** Levantamentos de produto nas visitas de visibilidade (réplica do app Campo): só leitura; ruptura à frente. */
 export function PaginaLevantamentosVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_levantamentos', { limite: 200 }), []) as Carga<{ itens: Levantamento[] }>;
-  const lojas = useCarregar(() => recursos.listar('lojas', { limite: 200 }), []) as Carga<{ itens: LojaNome[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_levantamentos', { por_pagina: 200 }), []) as Carga<{ itens: Levantamento[] }>;
+  const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const registos = ordenarLevantamentosVis(carga.dados?.itens ?? []);
   const r = resumoDeLevantamentosVis(registos);

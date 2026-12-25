@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Autorizações de check-in (réplica do app Campo): só leitura; pendentes primeiro (aprovar ou recusar é do servidor, só da supervisão). */
 export function PaginaAutorizacoesCampo() {
-  const carga = useCarregar(() => recursos.listar('autorizacoes_checkin', { limite: 200 }), []) as Carga<{ itens: AutorizacaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('autorizacoes_checkin', { por_pagina: 200 }), []) as Carga<{ itens: AutorizacaoEcra[] }>;
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeAutorizacoes(registos);
 

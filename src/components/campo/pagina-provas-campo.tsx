@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Provas do campo (réplica do app Campo): só leitura; produtos provados, com total por produto (as regras são do servidor). */
 export function PaginaProvasCampo() {
-  const carga = useCarregar(() => recursos.listar('provas_campo', { limite: 200 }), []) as Carga<{ itens: ProvaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('provas_campo', { por_pagina: 200 }), []) as Carga<{ itens: ProvaEcra[] }>;
   const registos = ordenarProvas(carga.dados?.itens ?? []);
 
   return (

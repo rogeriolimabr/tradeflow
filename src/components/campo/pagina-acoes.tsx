@@ -15,7 +15,7 @@ const kz = (n: number) => `${n.toLocaleString('pt-PT')} Kz`;
 
 /** Ações do campo (réplica de Acao): só leitura; o servidor decide o que cada pessoa vê e calcula orçamento, custo e ROI. */
 export function PaginaAcoes() {
-  const lista = useCarregar(() => recursos.listar('acoes_campo', { limite: 200 }), []) as Carga<{ itens: AcaoEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoEcra[] }>;
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const acoes = lista.dados?.itens ?? [];
   const grupos = gruposDeAcoes(acoes);

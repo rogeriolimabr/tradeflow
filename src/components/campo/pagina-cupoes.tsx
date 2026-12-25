@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Cupões de troca (réplica do razão do app Campo): só leitura; o servidor decide o que cada pessoa vê e calcula os saldos. */
 export function PaginaCupoes() {
-  const lista = useCarregar(() => recursos.listar('movimentos_cupao', { limite: 200 }), []) as Carga<{ itens: MovimentoEcra[] }>;
+  const lista = useCarregar(() => recursos.listar('movimentos_cupao', { por_pagina: 200 }), []) as Carga<{ itens: MovimentoEcra[] }>;
   const movimentos = lista.dados?.itens ?? [];
   const resumo = resumoDeCupoes(movimentos);
   const saldos = saldosPorPessoa(movimentos);

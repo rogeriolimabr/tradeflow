@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Vencimentos (réplica do app Campo): só leitura; dias e estado vêm calculados do servidor e só a gestão marca «resolvido». */
 export function PaginaVencimentos() {
-  const carga = useCarregar(() => recursos.listar('vencimentos', { limite: 200 }), []) as Carga<{ itens: VencimentoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('vencimentos', { por_pagina: 200 }), []) as Carga<{ itens: VencimentoEcra[] }>;
   const registos = ordenarVencimentos(carga.dados?.itens ?? []);
   const r = resumoDeVencimentos(registos);
 

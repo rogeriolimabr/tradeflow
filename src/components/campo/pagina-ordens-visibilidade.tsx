@@ -13,8 +13,8 @@ type LojaNome = { id: string; nome?: string | null };
 
 /** Ordens de visibilidade PDV (réplica do app Campo): só leitura; pendentes primeiro, prazo mais próximo à frente. */
 export function PaginaOrdensVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_ordens', { limite: 200 }), []) as Carga<{ itens: OrdemVisEcra[] }>;
-  const lojas = useCarregar(() => recursos.listar('lojas', { limite: 200 }), []) as Carga<{ itens: LojaNome[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_ordens', { por_pagina: 200 }), []) as Carga<{ itens: OrdemVisEcra[] }>;
+  const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const hoje = new Date().toISOString().slice(0, 10);
   const registos = ordenarOrdensVis(carga.dados?.itens ?? []);

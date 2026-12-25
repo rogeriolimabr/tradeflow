@@ -12,9 +12,9 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 type Nome = { id: string; nome?: string | null };
 /** Equipa das ações: só leitura; o custo previsto vem do servidor. */
 export function PaginaEquipaAcoesCampo() {
-  const carga = useCarregar(() => recursos.listar('equipa_acao', { limite: 300 }), []) as Carga<{ itens: MembroAcaoEcra[] }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { limite: 200 }), []) as Carga<{ itens: Nome[] }>;
-  const pessoas = useCarregar(() => recursos.listar('colaboradores', { limite: 300 }), []) as Carga<{ itens: Nome[] }>;
+  const carga = useCarregar(() => recursos.listar('equipa_acao', { por_pagina: 200 }), []) as Carga<{ itens: MembroAcaoEcra[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: Nome[] }>;
+  const pessoas = useCarregar(() => recursos.listar('colaboradores', { por_pagina: 200 }), []) as Carga<{ itens: Nome[] }>;
   const nomesAcao = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const nomesPessoa = new Map((pessoas.dados?.itens ?? []).map((p) => [p.id, p.nome ?? '']));
   const registos = carga.dados?.itens ?? [];

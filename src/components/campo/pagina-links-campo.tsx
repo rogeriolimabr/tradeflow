@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Links das ações (réplica de LinkAcao): só leitura; ativos primeiro. O token e a revogação ficam no servidor e nunca se mostram aqui. */
 export function PaginaLinksCampo() {
-  const carga = useCarregar(() => recursos.listar('links_acao', { limite: 200 }), []) as Carga<{ itens: LinkAcaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('links_acao', { por_pagina: 200 }), []) as Carga<{ itens: LinkAcaoEcra[] }>;
   const registos = ordenarLinks(carga.dados?.itens ?? []);
   const r = resumoDeLinks(registos);
 

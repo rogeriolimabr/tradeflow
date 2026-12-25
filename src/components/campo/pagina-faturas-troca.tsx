@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Faturas de troca (réplica do app Campo): só leitura; conferir e anular continua na ficha, com as travas do servidor. */
 export function PaginaFaturasTroca() {
-  const carga = useCarregar(() => recursos.listar('faturas_troca', { limite: 100 }), []) as Carga<{ itens: FaturaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('faturas_troca', { por_pagina: 100 }), []) as Carga<{ itens: FaturaEcra[] }>;
   const faturas = ordenarFaturas(carga.dados?.itens ?? []);
   const r = resumoDeFaturas(faturas);
 

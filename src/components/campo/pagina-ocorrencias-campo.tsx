@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 const PRAZO: Record<string, string> = { NO_PRAZO: 'no prazo', PROXIMO_VENCIMENTO: 'perto de vencer', VENCIDO: 'vencida' };
 /** Ocorrências do campo: só leitura. */
 export function PaginaOcorrenciasCampo() {
-  const carga = useCarregar(() => recursos.listar('ocorrencias', { limite: 300 }), []) as Carga<{ itens: OcorrenciaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('ocorrencias', { por_pagina: 200 }), []) as Carga<{ itens: OcorrenciaEcra[] }>;
   const registos = ordenarOcorrencias(carga.dados?.itens ?? []);
   const r = resumoDeOcorrencias(registos);
 

@@ -14,7 +14,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 /** Mensagens entre supervisor e promotoras (réplica do app Campo): só leitura; o servidor só devolve as de quem envia ou recebe. */
 export function PaginaMensagensCampo() {
   const { usuario } = useSessao();
-  const carga = useCarregar(() => recursos.listar('mensagens_supervisor_campo', { limite: 100 }), []) as Carga<{ itens: MensagemEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('mensagens_supervisor_campo', { por_pagina: 100 }), []) as Carga<{ itens: MensagemEcra[] }>;
   const mensagens = ordenarMensagens(carga.dados?.itens ?? []);
   const r = resumoDeMensagens(mensagens, (usuario as { id?: string } | null)?.id);
 

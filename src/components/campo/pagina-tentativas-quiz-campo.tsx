@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Tentativas de quiz (réplica de TentativaQuizCampo): só leitura; reprovadas primeiro. A correção e a nota vêm do servidor. */
 export function PaginaTentativasQuizCampo() {
-  const carga = useCarregar(() => recursos.listar('tentativas_quiz_campo', { limite: 200 }), []) as Carga<{ itens: TentativaQuizEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('tentativas_quiz_campo', { por_pagina: 200 }), []) as Carga<{ itens: TentativaQuizEcra[] }>;
   const registos = ordenarTentativasQuiz(carga.dados?.itens ?? []);
   const r = resumoDeTentativasQuiz(registos);
 

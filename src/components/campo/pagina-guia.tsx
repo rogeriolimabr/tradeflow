@@ -15,8 +15,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Guia do campo (réplica de GuiaSemanaCampo/GuiaSlideCampo): só leitura; semana a semana, os passos e bloqueios de cada função. */
 export function PaginaGuia() {
-  const semanas = useCarregar(() => recursos.listar('guias_semana_campo', { limite: 100 }), []) as Carga<{ itens: Semana[] }>;
-  const slides = useCarregar(() => recursos.listar('guias_slide_campo', { limite: 200 }), []) as Carga<{ itens: SlideBruto[] }>;
+  const semanas = useCarregar(() => recursos.listar('guias_semana_campo', { por_pagina: 100 }), []) as Carga<{ itens: Semana[] }>;
+  const slides = useCarregar(() => recursos.listar('guias_slide_campo', { por_pagina: 200 }), []) as Carga<{ itens: SlideBruto[] }>;
   const [funcao, setFuncao] = useState('');
   const [escolhida, setEscolhida] = useState(0);
   const todos = slides.dados?.itens ?? [];

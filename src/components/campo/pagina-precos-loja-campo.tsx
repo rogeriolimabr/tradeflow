@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Preços por loja e produto (réplica de PrecoLojaCampo): só leitura; estimados e mais caros que o concorrente à frente (quem atualizou e quando são do servidor). */
 export function PaginaPrecosLojaCampo() {
-  const carga = useCarregar(() => recursos.listar('precos_loja_campo', { limite: 200 }), []) as Carga<{ itens: PrecoLojaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('precos_loja_campo', { por_pagina: 200 }), []) as Carga<{ itens: PrecoLojaEcra[] }>;
   const registos = ordenarPrecosLoja(carga.dados?.itens ?? []);
   const r = resumoDePrecosLoja(registos);
 

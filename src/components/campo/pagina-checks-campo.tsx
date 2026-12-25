@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 const ESTADO: Record<string, string> = { CONCLUIDO: 'concluído', PENDENTE: 'pendente', TRANSCRITO: 'transcrito por validar', LOJA_FECHADA: 'loja fechada' };
 /** Checks diários: só leitura. */
 export function PaginaChecksCampo() {
-  const carga = useCarregar(() => recursos.listar('checks_diarios', { limite: 300 }), []) as Carga<{ itens: CheckDiarioEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('checks_diarios', { por_pagina: 200 }), []) as Carga<{ itens: CheckDiarioEcra[] }>;
   const registos = ordenarChecksDiarios(carga.dados?.itens ?? []);
   const r = resumoDeChecksDiarios(registos);
 

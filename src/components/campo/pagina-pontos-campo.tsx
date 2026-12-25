@@ -12,8 +12,8 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pontos de ação (lojas e locais) e as suas ligações às ações (réplica do app Campo): só leitura; o servidor valida e escolhe o que se vê. */
 export function PaginaPontosCampo() {
-  const pontosCarga = useCarregar(() => recursos.listar('pontos_acao', { limite: 200 }), []) as Carga<{ itens: PontoEcra[] }>;
-  const ligacoesCarga = useCarregar(() => recursos.listar('acao_pontos', { limite: 200 }), []) as Carga<{ itens: LigacaoPontoEcra[] }>;
+  const pontosCarga = useCarregar(() => recursos.listar('pontos_acao', { por_pagina: 200 }), []) as Carga<{ itens: PontoEcra[] }>;
+  const ligacoesCarga = useCarregar(() => recursos.listar('acao_pontos', { por_pagina: 200 }), []) as Carga<{ itens: LigacaoPontoEcra[] }>;
   const pontos = ordenarPontos(pontosCarga.dados?.itens ?? []);
   const ligacoes = ordenarLigacoes(ligacoesCarga.dados?.itens ?? []);
   const r = resumoDePontos(pontos);

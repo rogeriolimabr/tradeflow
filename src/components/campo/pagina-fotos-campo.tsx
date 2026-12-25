@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Fotos da ação (réplica do app Campo): só leitura; as por classificar e as falhadas primeiro (as regras são do servidor). */
 export function PaginaFotosCampo() {
-  const carga = useCarregar(() => recursos.listar('fotos_acao', { limite: 200 }), []) as Carga<{ itens: FotoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('fotos_acao', { por_pagina: 200 }), []) as Carga<{ itens: FotoEcra[] }>;
   const registos = ordenarFotos(carga.dados?.itens ?? []);
   const r = resumoDeFotos(registos);
 

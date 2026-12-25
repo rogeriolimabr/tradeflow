@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Correções de cupão (réplica do app Campo): só leitura; pendentes primeiro (aprovar ou recusar é do servidor, só da supervisão). */
 export function PaginaCorrecoesCupao() {
-  const carga = useCarregar(() => recursos.listar('pedidos_correcao_cupao', { limite: 200 }), []) as Carga<{ itens: CorrecaoCupaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_correcao_cupao', { por_pagina: 200 }), []) as Carga<{ itens: CorrecaoCupaoEcra[] }>;
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeCorrecoesCupao(registos);
 

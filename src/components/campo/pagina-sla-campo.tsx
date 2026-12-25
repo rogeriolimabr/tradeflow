@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** SLA de prazos (réplica de SlaConfig): só leitura; ativas primeiro, regras por tipo antes das de prioridade. */
 export function PaginaSlaCampo() {
-  const carga = useCarregar(() => recursos.listar('sla_config', { limite: 200 }), []) as Carga<{ itens: (SlaEcra)[] }>;
+  const carga = useCarregar(() => recursos.listar('sla_config', { por_pagina: 200 }), []) as Carga<{ itens: (SlaEcra)[] }>;
   const registos = ordenarRegrasSla(carga.dados?.itens ?? []);
   const r = resumoDeRegrasSla(registos);
 

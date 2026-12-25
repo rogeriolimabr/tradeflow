@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Respostas da pesquisa semanal (réplica do app Campo): só leitura; o servidor corrige e calcula aproveitamento e pontos. */
 export function PaginaRespostasSemanais() {
-  const carga = useCarregar(() => recursos.listar('respostas_pesquisa_semanal', { limite: 100 }), []) as Carga<{ itens: RespostaSemanalEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('respostas_pesquisa_semanal', { por_pagina: 100 }), []) as Carga<{ itens: RespostaSemanalEcra[] }>;
   const respostas = ordenarRespostasSemanais(carga.dados?.itens ?? []);
   const r = resumoDeRespostasSemanais(respostas);
 

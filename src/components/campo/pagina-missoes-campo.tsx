@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Missões diárias do campo (réplica do app Campo): só leitura; o servidor decide quem vê cada missão e valida a evidência. */
 export function PaginaMissoesCampo() {
-  const carga = useCarregar(() => recursos.listar('missoes_diarias', { limite: 100 }), []) as Carga<{ itens: MissaoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('missoes_diarias', { por_pagina: 100 }), []) as Carga<{ itens: MissaoEcra[] }>;
   const missoes = ordenarMissoes(carga.dados?.itens ?? []);
   const r = resumoDeMissoes(missoes);
 

@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Selos de conquista (réplica do app Campo): só leitura; nome, pontos e estado vêm do servidor e só a supervisão decide. */
 export function PaginaSelos() {
-  const carga = useCarregar(() => recursos.listar('selos_conquista_campo', { limite: 200 }), []) as Carga<{ itens: SeloEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('selos_conquista_campo', { por_pagina: 200 }), []) as Carga<{ itens: SeloEcra[] }>;
   const registos = ordenarSelos(carga.dados?.itens ?? []);
   const r = resumoDeSelos(registos);
 

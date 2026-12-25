@@ -13,8 +13,8 @@ type PessoaNome = { id: string; nome?: string | null };
 
 /** Membros do módulo de visibilidade (réplica do app Campo): só leitura; ativos primeiro (conceder e revogar é do servidor). */
 export function PaginaMembrosVisibilidade() {
-  const carga = useCarregar(() => recursos.listar('vis_membros', { limite: 200 }), []) as Carga<{ itens: MembroVisEcra[] }>;
-  const pessoas = useCarregar(() => recursos.listar('usuarios', { limite: 200 }), []) as Carga<{ itens: PessoaNome[] }>;
+  const carga = useCarregar(() => recursos.listar('vis_membros', { por_pagina: 200 }), []) as Carga<{ itens: MembroVisEcra[] }>;
+  const pessoas = useCarregar(() => recursos.listar('usuarios', { por_pagina: 200 }), []) as Carga<{ itens: PessoaNome[] }>;
   const nomes = new Map((pessoas.dados?.itens ?? []).map((p) => [p.id, p.nome ?? '']));
   const registos = ordenarMembrosVis(carga.dados?.itens ?? []);
   const r = resumoDeMembrosVis(registos);

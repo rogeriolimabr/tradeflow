@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Mecânicas de vouchers (réplica de MecanicaVoucher): só leitura; ativas primeiro, com embalagens e limites. */
 export function PaginaMecanicasVoucherCampo() {
-  const carga = useCarregar(() => recursos.listar('mecanicas_voucher', { limite: 200 }), []) as Carga<{ itens: MecanicaVoucherEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('mecanicas_voucher', { por_pagina: 200 }), []) as Carga<{ itens: MecanicaVoucherEcra[] }>;
   const registos = ordenarMecanicasVoucher(carga.dados?.itens ?? []);
   const r = resumoDeMecanicasVoucher(registos);
 

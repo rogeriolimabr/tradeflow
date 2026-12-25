@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Presenças nas ações (réplica do app Campo): só leitura; o servidor decide o que cada pessoa vê e as decisões ficam nas ações do recurso. */
 export function PaginaPresencasCampo() {
-  const carga = useCarregar(() => recursos.listar('presencas_acao', { limite: 200 }), []) as Carga<{ itens: PresencaEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('presencas_acao', { por_pagina: 200 }), []) as Carga<{ itens: PresencaEcra[] }>;
   const presencas = ordenarPresencas(carga.dados?.itens ?? []);
   const r = resumoDePresencas(presencas);
 

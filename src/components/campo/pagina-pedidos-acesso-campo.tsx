@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Pedidos de acesso do campo (réplica do app Campo): só leitura; pendentes primeiro (aprovar e rejeitar são do servidor). */
 export function PaginaPedidosAcessoCampo() {
-  const carga = useCarregar(() => recursos.listar('pedidos_acesso_campo', { limite: 200 }), []) as Carga<{ itens: PedidoAcessoEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('pedidos_acesso_campo', { por_pagina: 200 }), []) as Carga<{ itens: PedidoAcessoEcra[] }>;
   const registos = ordenarPedidosAcesso(carga.dados?.itens ?? []);
   const r = resumoDePedidosAcesso(registos);
 

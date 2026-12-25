@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Playbooks de execução (réplica do app Campo): só leitura; um por ação, com as contagens de cada lista. */
 export function PaginaPlaybooksCampo() {
-  const carga = useCarregar(() => recursos.listar('playbooks_execucao_campo', { limite: 200 }), []) as Carga<{ itens: PlaybookEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('playbooks_execucao_campo', { por_pagina: 200 }), []) as Carga<{ itens: PlaybookEcra[] }>;
   const registos = ordenarPlaybooks(carga.dados?.itens ?? []);
 
   return (

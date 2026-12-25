@@ -12,7 +12,7 @@ type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; reca
 
 /** Participantes de voucher (réplica do app Campo): só leitura; em revisão primeiro (confirmar e anular é do servidor, só da supervisão). */
 export function PaginaVouchers() {
-  const carga = useCarregar(() => recursos.listar('participantes_voucher', { limite: 200 }), []) as Carga<{ itens: ParticipanteVoucherEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('participantes_voucher', { por_pagina: 200 }), []) as Carga<{ itens: ParticipanteVoucherEcra[] }>;
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeParticipantes(registos);
 

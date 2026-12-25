@@ -11,7 +11,7 @@ import { ordenarItensCheck, resumoDeItensCheck, type ItemCheckEcra } from '@/mod
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 /** Itens do check: só leitura (a edição faz-se no recurso, só a equipa). */
 export function PaginaItensCheckCampo() {
-  const carga = useCarregar(() => recursos.listar('check_itens', { limite: 300 }), []) as Carga<{ itens: ItemCheckEcra[] }>;
+  const carga = useCarregar(() => recursos.listar('check_itens', { por_pagina: 200 }), []) as Carga<{ itens: ItemCheckEcra[] }>;
   const registos = ordenarItensCheck(carga.dados?.itens ?? []);
   const r = resumoDeItensCheck(registos);
 
