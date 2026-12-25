@@ -35,6 +35,7 @@ export function PaginaRanking() {
     <div>
       <CabecalhoPagina titulo="Ranking das campanhas" descricao="Pontos do Mais ativo: visitas, check-ins, fotos, vendas e assiduidade, calculados no servidor." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       <AvisoListaParcial total={campanhas.dados?.total} carregados={campanhas.dados?.itens?.length} />
+      <AvisoListaParcial total={nomes.dados?.total} carregados={nomes.dados?.itens?.length} />
       {campanhas.erro && <ErroCarga erro={campanhas.erro} aoTentar={campanhas.recarregar} />}
       {campanhas.carregando && !campanhas.dados && <Carregando />}
       {campanhas.dados && !itens.length && <EstadoVazio titulo="Sem campanhas Mais ativo" texto="Crie uma campanha do tipo Mais ativo em Campanhas para ver o ranking." acao={null} />}

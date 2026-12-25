@@ -46,6 +46,7 @@ export function PaginaRedeSocial() {
       <AvisoListaParcial total={stories.dados?.total} carregados={stories.dados?.itens?.length} />
       <AvisoListaParcial total={comentarios.dados?.total} carregados={comentarios.dados?.itens?.length} />
       <AvisoListaParcial total={amizades.dados?.total} carregados={amizades.dados?.itens?.length} />
+      <AvisoListaParcial total={pessoas.dados?.total} carregados={pessoas.dados?.itens?.length} />
       {erro && <ErroCarga erro={erro} aoTentar={() => { posts.recarregar(); stories.recarregar(); comentarios.recarregar(); }} />}
       {!pronto && !erro && <Carregando />}
       {amizades.dados && (resumo.recebidos.length > 0 || resumo.amigos.length > 0 || sugeridas.length > 0 || (pessoas.dados?.itens.length ?? 0) > 0) && (
