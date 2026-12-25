@@ -29,6 +29,7 @@ export const lojas = definirRecurso({
     { nome: 'latitude', rotulo: 'Latitude', tipo: 'coordenada', min: -90, max: 90, secao: 'Localização' },
     { nome: 'longitude', rotulo: 'Longitude', tipo: 'coordenada', min: -180, max: 180, secao: 'Localização' },
     { nome: 'geofence_metros', rotulo: 'Raio do check-in (m)', tipo: 'inteiro', min: 20, max: 5000, padrao: 200, secao: 'Localização', ajuda: 'Distância máxima para aceitar o check-in.' },
+    { nome: 'usa_sortido', rotulo: 'Usa sortido', tipo: 'booleano', padrao: false, filtro: true, ajuda: 'Com o sortido ligado, os produtos do check fora do sortido da loja/rede ficam marcados.' },
     { nome: 'observacoes', rotulo: 'Observações', tipo: 'textoLongo' },
   ],
   unicos: [['codigo'], ['nome']],

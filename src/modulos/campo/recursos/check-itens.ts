@@ -1,6 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { escopoDoColaborador, fixarColaborador, dataDeLuanda } from '../regras.js';
+import { foraDoSortido } from '../sortido-rede.ts';
 import { statusDoItem, validarCheckItem, hashBlocoItem } from '../checkitens.ts';
 
 /**
@@ -27,7 +28,7 @@ export const checkItens = definirRecurso({
     { nome: 'frente', rotulo: 'Frentes (gôndola)', tipo: 'inteiro', min: 0, lista: true },
     { nome: 'validade', rotulo: 'Validade', tipo: 'data' },
     { nome: 'status', rotulo: 'Estado', tipo: 'enum', opcoes: [op('ABASTECIDO', 'Abastecido', 'verde'), op('BAIXO', 'Baixo', 'amarelo'), op('RUPTURA_TOTAL', 'Ruptura total', 'vermelho'), op('PROXIMO_VENCIMENTO', 'Próximo do vencimento', 'amarelo'), op('VENCIDO', 'Vencido', 'vermelho'), op('OFF', 'Fora de sortido', 'cinza')], somenteLeitura: true, padrao: 'ABASTECIDO', lista: true, filtro: true },
-    { nome: 'fora_sortido', rotulo: 'Fora do sortido da rede', tipo: 'booleano' },
+    { nome: 'fora_sortido', rotulo: 'Fora do sortido da rede', tipo: 'booleano', somenteLeitura: true, padrao: false },
     { nome: 'descricao', rotulo: 'Descrição', tipo: 'texto', max: 1000 },
     { nome: 'origem_ajuste', rotulo: 'Origem do ajuste de stock', tipo: 'enum', opcoes: [op('FRENTE', 'Stock copiado da frente', 'cinza'), op('MIGRACAO', 'Migração', 'cinza'), op('CONTAGEM', 'Contagem do repositor', 'azul')], ajuda: 'Vazio em registos normais.' },
     { nome: 'ajuste_em', rotulo: 'Data do ajuste', tipo: 'texto', max: 40, somenteLeitura: true },
@@ -59,6 +60,14 @@ export const checkItens = definirRecurso({
       if (final.origem_ajuste && final.origem_ajuste !== atual?.origem_ajuste) {
         valores.ajuste_em = new Date().toISOString(); valores.ajuste_por = String(usuario.nome ?? usuario.id);
       } else if (!final.origem_ajuste) { valores.ajuste_em = null; valores.ajuste_por = null; }
+      // Fora do sortido: calculado aqui (loja que usa sortido, sortido da loja > rede, produto do catálogo fora dele).
+      let fora = false;
+      try {
+        const loja = servicos.registros.obterNoEscopo(usuario, 'lojas', String(final.loja_id ?? ''));
+        const itens = servicos.store.todos('sortido_rede').filter((r) => !r.arquivado && r.empresa_id === loja.empresa_id).map((r) => ({ rede: r.rede as string | null, loja_id: r.loja_id as string | null, produto_id: String(r.produto_id), ativo: r.ativo as boolean | number | null }));
+        fora = foraDoSortido(itens, { id: String(loja.id), rede: loja.rede as string | null, usa_sortido: loja.usa_sortido as boolean | number | null }, final.produto_id as string | null);
+      } catch { fora = false; }
+      valores.fora_sortido = fora; final.fora_sortido = fora;
       valores.hash_bloco = hashBlocoItem(final); final.hash_bloco = valores.hash_bloco;
     },
     // Os itens mudam o score e as rupturas da ficha: recalcula-a (a ficha refaz as contas ao gravar).

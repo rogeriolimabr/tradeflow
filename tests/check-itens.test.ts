@@ -131,3 +131,22 @@ test('trava: o mesmo bloco reenviado (outro client_write_id) é recusado, mesmo 
     assert.ok(t.r.criar(t.promotor1, 'check_itens', { ...t.base, produto: 'Outro', preco: 900, client_write_id: 'w-d' }).hash_bloco !== i.hash_bloco, 'bloco diferente passa');
   } finally { t.fechar(); }
 });
+
+test('trava: fora_sortido só do servidor — loja com sortido ligado, loja > rede, produto do catálogo', () => {
+  const c = cenario();
+  const { r, gestor1, promotor1, ficha } = c;
+  const dentro = r.criar(gestor1, 'produtos', { nome: 'Leite dentro', sku: 'LD1', preco_kz: 100 });
+  const fora = r.criar(gestor1, 'produtos', { nome: 'Leite fora', sku: 'LF1', preco_kz: 100 });
+  const item = (p: { id: string }, extra = {}) => r.criar(promotor1, 'check_itens', { check_diario_id: ficha.id, produto_id: p.id, produto: 'Leite ' + p.id.slice(0, 6), estoque_qtd: 10, frente: 1, ...extra });
+  // Loja sem usa_sortido: nunca marca, mesmo com sortido definido e mesmo se o cliente enviar true.
+  r.criar(c.admin, 'sortido_rede', { empresa_id: c.emp1.id, loja_id: c.loja.id, produto_id: dentro.id });
+  assert.equal(item(fora, { fora_sortido: true }).fora_sortido, false);
+  // Com usa_sortido: o produto fora do sortido da loja é marcado; o que está dentro não.
+  r.atualizar(gestor1, 'lojas', c.loja.id, { usa_sortido: true });
+  const o = item(dentro);
+  assert.equal(o.fora_sortido, false);
+  const f = r.criar(promotor1, 'check_itens', { check_diario_id: ficha.id, produto_id: fora.id, produto: 'Leite fora 2', estoque_qtd: 5, frente: 1, fora_sortido: false });
+  assert.equal(f.fora_sortido, true);
+  // Produto livre (sem produto do catálogo) nunca é marcado.
+  assert.equal(r.criar(promotor1, 'check_itens', { check_diario_id: ficha.id, produto: 'Avulso', estoque_qtd: 5, frente: 1 }).fora_sortido, false);
+});

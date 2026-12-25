@@ -26,3 +26,15 @@ export function sortidoDaLoja<T extends { rede?: string | null; loja_id?: string
   const rede = normalizarRede(loja.rede);
   return rede ? ativos.filter((i) => !i.loja_id && normalizarRede(i.rede) === rede) : [];
 }
+
+/**
+ * Produto fora do sortido da loja (réplica de addProduto do CheckDiario do Base44): só conta se a loja usa sortido, tem
+ * sortido ativo (o da loja, senão o da rede) e o produto não está nele. Sem sortido ou sem produto do catálogo = dentro.
+ */
+export function foraDoSortido<T extends { rede?: string | null; loja_id?: string | null; produto_id: string; ativo?: boolean | number | null }>(
+  itens: T[], loja: { id: string; rede?: string | null; usa_sortido?: boolean | number | null }, produtoId: string | null | undefined,
+): boolean {
+  if (!(loja.usa_sortido === true || loja.usa_sortido === 1) || !(produtoId ?? '').trim()) return false;
+  const doSortido = sortidoDaLoja(itens, loja);
+  return doSortido.length > 0 && !doSortido.some((i) => i.produto_id === produtoId);
+}
