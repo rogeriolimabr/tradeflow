@@ -63,12 +63,17 @@ export const estoqueLojaItens = definirRecurso({
       fixar('acao_nome', String(acao.nome ?? ''));
       fixar('ponto', String(final.ponto).trim());
       fixar('produto_nome', String(final.produto_nome).trim());
+      // Na edição só se recalcula quando vem algo do stock ou a própria rutura; o resto (ex.: observações) não mexe no calculado.
+      const mexeStock = ['estoque_qtd', 'frente_unidades', 'armazem_unidades', 'stock_unidades', 'vendas_unidades', 'rutura'].some((k) => k in valores);
+      if (atual && !mexeStock) return;
       const n = (k: string) => (vazio(final[k]) ? 0 : Number(final[k]));
+      // Rutura marcada à mão: a enviada agora; se não vem, a guardada só conta quando havia stock (rutura com stock > 0 só pode ter sido marcada).
+      const marcada = 'rutura' in valores ? valores.rutura === true : !!atual && atual.rutura === true && Number(atual.stock_unidades) > 0;
       const item = calcularItemEstoque({
         estoqueQtd: vazio(final.estoque_qtd) ? null : Number(final.estoque_qtd),
-        frente: n('frente_unidades'), armazem: n('armazem_unidades'), stockInformado: n('stock_unidades'),
-        // só a marca enviada agora conta: a rutura calculada antes não se herda
-        rutura: valores.rutura === true, vendas: n('vendas_unidades'),
+        frente: n('frente_unidades'), armazem: n('armazem_unidades'),
+        stockInformado: 'stock_unidades' in valores ? n('stock_unidades') : 0, // só vale o stock enviado agora, nunca o calculado antes
+        rutura: marcada, vendas: n('vendas_unidades'),
       });
       fixar('stock_unidades', item.stock); fixar('rutura', item.rutura); fixar('dias_cobertura', item.cobertura);
     },

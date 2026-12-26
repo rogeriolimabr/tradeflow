@@ -54,3 +54,40 @@ test('trava: dia e promotora do servidor, rutura recalculada ao corrigir', () =>
     }
   } finally { t.fechar(); }
 });
+
+test('trava: rutura marcada à mão e stock corrigido a zero', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const m = t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Cowbell', estoque_qtd: 5, rutura: true });
+    assert.equal(t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(m.id), { observacoes: 'ok' }).rutura, true);
+    const i = t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Leite', frente_unidades: 3, armazem_unidades: 4 });
+    assert.equal(i.stock_unidades, 7);
+    const z = t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { frente_unidades: 0, armazem_unidades: 0 });
+    assert.equal(z.stock_unidades, 0);
+    assert.equal(z.rutura, true);
+  } finally { t.fechar(); }
+});
+
+test('trava: a promotora é fixada pelo servidor, só vê os seus e só corrige no próprio dia', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const rui = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Rui', funcao: 'PROMOTOR' });
+    const pAna = { ...t.promotor1, colaborador_id: ana.id };
+    const pRui = { ...t.promotor1, id: 'u-p2', colaborador_id: rui.id };
+    const semFicha = erroDe(() => t.registros.criar(t.promotor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'X', estoque_qtd: 1 }));
+    assert.ok(semFicha.status >= 400);
+    const i = t.registros.criar(pAna, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Cowbell', estoque_qtd: 4, colaborador_id: rui.id });
+    assert.equal(i.colaborador_id, ana.id);
+    assert.equal(t.registros.atualizar(pAna, 'estoque_loja_itens', String(i.id), { estoque_qtd: 6 }).stock_unidades, 6);
+    assert.ok(erroDe(() => t.registros.atualizar(pRui, 'estoque_loja_itens', String(i.id), { estoque_qtd: 1 })).status >= 400);
+    const antigo = t.store.obter('estoque_loja_itens', String(i.id));
+    assert.ok(antigo);
+    t.store.substituir('estoque_loja_itens', { ...antigo, data: '2020-01-01' });
+    assert.ok(erroDe(() => t.registros.atualizar(pAna, 'estoque_loja_itens', String(i.id), { estoque_qtd: 9 })).status >= 400);
+    assert.equal(t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { estoque_qtd: 9 }).stock_unidades, 9);
+  } finally { t.fechar(); }
+});
+
