@@ -92,7 +92,7 @@ export const visitasLoja = definirRecurso({
           rutura: i.rutura === true, validade: i.validade ? String(i.validade) : null, vendas_unidades: num(i.vendas_unidades),
           pvp_praticado: num(i.pvp_praticado), pvp_referencia: num(i.pvp_referencia), frente_facas: num(i.frente_facas),
         }));
-      const rel = validarRelatorioVisita({ itens, temFoto: String(final.foto_uri ?? '').trim().length > 0, justificacao: String(final.justificacao_sem_sortido ?? ''), exigeValidade: false });
+      const rel = validarRelatorioVisita({ itens, temFoto: String(final.foto_uri ?? '').trim().length > 0, justificacao: String(final.justificacao_sem_sortido ?? ''), exigeValidade: acao.exige_validade_lacteos === true || acao.exige_validade_lacteos === 1 });
       if (final.status !== 'ENVIADO' && !rel.ok) { erros.status = rel.faltam[0]?.mensagem ?? 'Relatório incompleto.'; return; }
       const anterior = servicos.registros
         .filtrar(usuario, 'visitas_loja', { acao_id: String(final.acao_id), ponto: String(final.ponto) })

@@ -59,3 +59,21 @@ test('trava: só a supervisão valida; visita validada e visita de outro dia só
     assert.equal(t.registros.atualizar(t.gestor1, 'visitas_loja', String(w.id), { observacoes: 'ok' }).observacoes, 'ok');
   } finally { t.fechar(); }
 });
+
+test('trava: com exige_validade_lacteos a visita só fecha com a validade dos lácteos; sem a flag não bloqueia', () => {
+  const t = ambiente();
+  try {
+    const comFlag = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Com validade', exige_validade_lacteos: true });
+    const semFlag = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Sem validade' });
+    // tipo-unknown: campos extra livres de um item de teste
+    const itens = (acaoId: string, extra: Record<string, unknown> = {}) => {
+      for (let n = 1; n <= 5; n += 1) t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acaoId, ponto: 'Kero', produto_nome: n === 1 ? 'Iogurte natural' : `P${n}`, estoque_qtd: 10, frente_unidades: 2, ...(n === 1 ? extra : {}) });
+    };
+    itens(String(comFlag.id));
+    const e = erroDe(() => t.registros.criar(t.gestor1, 'visitas_loja', { acao_id: comFlag.id, ponto: 'Kero', foto_uri: 'x.jpg', status: 'CONCLUIDO' }));
+    assert.ok(e.status >= 400);
+    assert.match(e.detalhes?.erros?.status ?? '', /validade/i);
+    itens(String(semFlag.id));
+    assert.equal(t.registros.criar(t.gestor1, 'visitas_loja', { acao_id: semFlag.id, ponto: 'Kero', foto_uri: 'x.jpg', status: 'CONCLUIDO' }).status, 'CONCLUIDO');
+  } finally { t.fechar(); }
+});
