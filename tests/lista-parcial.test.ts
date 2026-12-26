@@ -57,3 +57,25 @@ test('textoListaParcial: lista auxiliar de nomes tem texto próprio', () => {
   assert.equal(textoListaParcial(250, 200, 'lojas'), 'Só foram carregados 200 de 250 lojas: nalguns registos o nome pode faltar.');
   assert.equal(textoListaParcial(200, 200, 'lojas'), null);
 });
+
+// Issue #487: o seletor «Ver como» (fora de pagina-*.tsx) também avisa quando há mais funções do que as carregadas.
+test('textoListaParcial: frase final configurável e ver-como.tsx avisa', () => {
+  assert.equal(textoListaParcial(250, 200, 'funções', 'nem todas aparecem na lista.'), 'Só foram carregados 200 de 250 funções: nem todas aparecem na lista.');
+  const t = readFileSync(new URL('../src/components/app/ver-como.tsx', import.meta.url), 'utf8');
+  assert.match(t, /textoListaParcial\(dados\?\.total/);
+  assert.match(t, /por_pagina: 200/);
+});
+
+test('ficheiros fora de pagina-*.tsx que listam recursos também tratam o total (issue #487)', () => {
+  const raiz = new URL('../src/components/', import.meta.url);
+  const sem: string[] = [];
+  for (const d of ['organizacao', 'kubuka', 'quero', 'crm', 'app', 'campo']) {
+    const pasta = new URL(`${d}/`, raiz);
+    for (const f of readdirSync(pasta).filter((n) => /\.(tsx|jsx)$/.test(n) && !/^pagina-/.test(n))) {
+      const t = readFileSync(new URL(f, pasta), 'utf8');
+      if (!t.includes('recursos.listar')) continue;
+      if (!t.includes('AvisoListaParcial') && !t.includes('textoListaParcial') && !/dados\?\.total/.test(t)) sem.push(`${d}/${f}`);
+    }
+  }
+  assert.deepEqual(sem, []);
+});

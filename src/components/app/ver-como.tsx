@@ -10,6 +10,7 @@ import { SeletorEmpresa } from '@/components/app/seletor-empresa';
 import { useSessao } from '@/components/app/sessao';
 import { useCarregar } from '@/hooks/use-carregar';
 import { api, recursos } from '@/lib/api';
+import { textoListaParcial } from '@/lib/lista-parcial';
 import { matrizSugerida, rotuloPapel } from '@/nucleo/registro';
 import { pode } from '@/nucleo/permissoes';
 import type { Registro } from '@/nucleo/tipos';
@@ -59,15 +60,16 @@ export function BotaoVerComo({ className }: { className?: string }) {
   const [enviando, setEnviando] = useState(false);
   const empresa = admin ? empresaId : usuario?.empresa_id ?? '';
   const { dados } = useCarregar(
-    () => (aberto && empresa ? recursos.listar('funcoes_acesso', { empresa_id: empresa, por_pagina: 100 }) : Promise.resolve({ itens: [] })),
+    () => (aberto && empresa ? recursos.listar('funcoes_acesso', { empresa_id: empresa, por_pagina: 200 }) : Promise.resolve({ itens: [] })),
     [aberto, empresa],
-  ) as { dados: { itens: Registro[] } | null };
+  ) as { dados: { itens: Registro[]; total?: number } | null };
   if (verComo || !usuario || !pode(usuario, ACAO_VER_COMO, CAPACIDADE_VER_COMO)) return null;
 
   const lidas: FuncaoLida[] = (dados?.itens ?? []).map((f) => ({ chave: String(f['chave']), nome: String(f['nome'] ?? f['chave']), ativo: f['ativo'] !== false }));
   // Empresa ainda sem funções configuradas: vale a sugestão dos módulos (igual ao servidor).
   const funcoes = lidas.length > 0 ? lidas : Object.keys(matrizSugerida()).map((chave) => ({ chave, nome: rotuloPapel(chave) }));
   const opcoes = opcoesDeFuncao(funcoes);
+  const avisoParcial = textoListaParcial(dados?.total, dados?.itens.length, 'funções', 'nem todas aparecem na lista.');
 
   async function comecar() {
     setEnviando(true);
@@ -95,6 +97,7 @@ export function BotaoVerComo({ className }: { className?: string }) {
           {admin && <SeletorEmpresa id="ver-como-empresa" valor={empresaId || empresaAtiva} aoMudar={(v: string) => { setEmpresaId(v); setFuncao(''); }} rotuloVazio="Escolher empresa…" invalido={false} className="w-full" />}
           <SeletorSimples id="ver-como-funcao" valor={funcao} aoMudar={setFuncao} opcoes={opcoes} rotuloVazio="Escolher função…" placeholder="Escolher função…" invalido={false} desativado={!empresa} className="w-full" />
         </div>
+        {avisoParcial && <p role="status" className="bg-muted text-muted-foreground rounded-lg px-3 py-2 text-xs">{avisoParcial}</p>}
         <DialogFooter className="">
           <Button variant="default" size="default" className="" disabled={enviando || !podeComecarVerComo(empresa, funcao)} onClick={comecar}>Começar</Button>
         </DialogFooter>
