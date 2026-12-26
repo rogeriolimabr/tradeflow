@@ -16,7 +16,7 @@ type Levantamento = LevantamentoVisEcra & { loja_id?: string | null; marca?: str
 /** Levantamentos de produto nas visitas de visibilidade (réplica do app Campo): só leitura; ruptura à frente. */
 export function PaginaLevantamentosVisibilidade() {
   const carga = useCarregar(() => recursos.listar('vis_levantamentos', { por_pagina: 200 }), []) as Carga<{ itens: Levantamento[]; total?: number }>;
-  const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[] }>;
+  const lojas = useCarregar(() => recursos.listar('lojas', { por_pagina: 200 }), []) as Carga<{ itens: LojaNome[]; total?: number }>;
   const nomes = new Map((lojas.dados?.itens ?? []).map((l) => [l.id, l.nome ?? '']));
   const registos = ordenarLevantamentosVis(carga.dados?.itens ?? []);
   const r = resumoDeLevantamentosVis(registos);
@@ -26,6 +26,7 @@ export function PaginaLevantamentosVisibilidade() {
       <CabecalhoPagina titulo="Levantamentos de visibilidade" descricao="Produtos vistos na prateleira em cada visita." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
       <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
+      <AvisoListaParcial total={lojas.dados?.total} carregados={lojas.dados?.itens?.length} nomes="lojas" />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem levantamentos" texto="Os levantamentos feitos nas visitas aparecem aqui." acao={null} />}
       {registos.length > 0 && (

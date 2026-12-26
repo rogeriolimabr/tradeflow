@@ -15,7 +15,7 @@ type AcaoNome = { id: string; nome?: string | null };
 /** Escalas das ações (réplica do app Campo): só leitura; por dia, planeadas primeiro (a geração é do servidor). */
 export function PaginaEscalasCampo() {
   const carga = useCarregar(() => recursos.listar('escalas_acao', { por_pagina: 200 }), []) as Carga<{ itens: EscalaEcra[]; total?: number }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[]; total?: number }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
   const r = resumoDeEscalas(registos);
@@ -25,6 +25,7 @@ export function PaginaEscalasCampo() {
       <CabecalhoPagina titulo="Escalas das ações" descricao="Quem trabalha em cada dia e onde." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
       <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
+      <AvisoListaParcial total={acoes.dados?.total} carregados={acoes.dados?.itens?.length} nomes="ações" />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem escalas" texto="As escalas geradas para as ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (

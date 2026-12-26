@@ -15,7 +15,7 @@ type AcaoNome = { id: string; nome?: string | null };
 /** Despesas das ações (réplica do app Campo): só leitura; planeado, realizado e diferença em Kz por ação (a ação soma no servidor). */
 export function PaginaDespesasAcao() {
   const carga = useCarregar(() => recursos.listar('despesas_acao', { por_pagina: 200 }), []) as Carga<{ itens: DespesaEcra[]; total?: number }>;
-  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[] }>;
+  const acoes = useCarregar(() => recursos.listar('acoes_campo', { por_pagina: 200 }), []) as Carga<{ itens: AcaoNome[]; total?: number }>;
   const nomes = new Map((acoes.dados?.itens ?? []).map((a) => [a.id, a.nome ?? '']));
   const registos = carga.dados?.itens ?? [];
   const grupos = despesasPorAcao(registos, (id) => nomes.get(id));
@@ -26,6 +26,7 @@ export function PaginaDespesasAcao() {
       <CabecalhoPagina titulo="Despesas das ações" descricao="Quanto se previu e quanto se gastou em cada ação, em Kz." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
       {carga.erro && <ErroCarga erro={carga.erro} aoTentar={carga.recarregar} />}
       <AvisoListaParcial total={carga.dados?.total} carregados={carga.dados?.itens?.length} />
+      <AvisoListaParcial total={acoes.dados?.total} carregados={acoes.dados?.itens?.length} nomes="ações" />
       {carga.carregando && !carga.dados && <Carregando />}
       {carga.dados && !registos.length && <EstadoVazio titulo="Sem despesas" texto="As despesas registadas nas ações aparecem aqui." acao={null} />}
       {registos.length > 0 && (
