@@ -69,6 +69,20 @@ test('trava: rutura marcada à mão e stock corrigido a zero', () => {
   } finally { t.fechar(); }
 });
 
+test('trava: editar sem campos de stock mantém o stock informado', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const i = t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Leite', stock_unidades: 9 });
+    const v = t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { vendas_unidades: 3 });
+    assert.equal(v.stock_unidades, 9);
+    assert.equal(v.rutura, false);
+    const r = t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { rutura: true });
+    assert.equal(r.stock_unidades, 9);
+    assert.equal(r.rutura, true);
+  } finally { t.fechar(); }
+});
+
 test('trava: a promotora é fixada pelo servidor, só vê os seus e só corrige no próprio dia', () => {
   const t = ambiente();
   try {

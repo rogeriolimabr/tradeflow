@@ -69,10 +69,13 @@ export const estoqueLojaItens = definirRecurso({
       const n = (k: string) => (vazio(final[k]) ? 0 : Number(final[k]));
       // Rutura marcada à mão: a enviada agora; se não vem, a guardada só conta quando havia stock (rutura com stock > 0 só pode ter sido marcada).
       const marcada = 'rutura' in valores ? valores.rutura === true : !!atual && atual.rutura === true && Number(atual.stock_unidades) > 0;
+      // Sem nenhum campo de stock no pedido (ex.: só vendas ou só rutura), mantém-se o stock guardado em vez de o zerar.
+      const trazStock = ['estoque_qtd', 'frente_unidades', 'armazem_unidades', 'stock_unidades'].some((k) => k in valores);
+      const stockBase = 'stock_unidades' in valores ? n('stock_unidades') : atual && !trazStock ? Number(atual.stock_unidades ?? 0) : 0;
       const item = calcularItemEstoque({
         estoqueQtd: vazio(final.estoque_qtd) ? null : Number(final.estoque_qtd),
         frente: n('frente_unidades'), armazem: n('armazem_unidades'),
-        stockInformado: 'stock_unidades' in valores ? n('stock_unidades') : 0, // só vale o stock enviado agora, nunca o calculado antes
+        stockInformado: stockBase, // só vale o stock enviado agora; sem campos de stock no pedido, o guardado
         rutura: marcada, vendas: n('vendas_unidades'),
       });
       fixar('stock_unidades', item.stock); fixar('rutura', item.rutura); fixar('dias_cobertura', item.cobertura);
