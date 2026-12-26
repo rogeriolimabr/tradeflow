@@ -39,17 +39,29 @@ test('ecrãs fora do campo com listar mostram AvisoListaParcial (issue #478)', (
   assert.deepEqual(sem, []);
 });
 
-// Issue #487: cada lista de um ecrã de campo (também as auxiliares, que só dão nomes) tem o seu aviso.
-test('cada recursos.listar de um ecrã de campo tem aviso próprio', () => {
-  const pasta = new URL('../src/components/campo/', import.meta.url);
+// Issues #487 e #490: cada lista de um ecrã (também as auxiliares, que só dão nomes) tem o seu aviso, em todas as pastas.
+test('cada recursos.listar de um ecrã tem aviso próprio', () => {
+  // Listas que usam o total do servidor à mão (justificado): contagem pura (por_pagina: 1) ou frase própria «X de Y».
+  const tratadasAMao = new Set(['campo/pagina-vendas-campo.tsx:carga', 'quero/pagina-painel-vendedor.tsx:clientes']);
+  const raiz = new URL('../src/components/', import.meta.url);
   const sem: string[] = [];
-  for (const f of readdirSync(pasta).filter((n) => /^pagina-.*\.tsx$/.test(n))) {
-    const t = readFileSync(new URL(f, pasta), 'utf8');
-    for (const m of t.matchAll(/const (\w+) = useCarregar\(\(\) => recursos\.listar\(/g)) {
-      const v = m[1];
-      if (!new RegExp(`<AvisoListaParcial total=\\{${v}\\.dados\\?\\.total\\}`).test(t) && !new RegExp(`${v}\\.dados\\?\\.total`).test(t)) sem.push(`${f}:${v}`);
+  let listas = 0;
+  for (const d of ['campo', 'organizacao', 'kubuka', 'quero', 'crm', 'app']) {
+    const pasta = new URL(`${d}/`, raiz);
+    for (const f of readdirSync(pasta).filter((n) => /^pagina-.*\.tsx$/.test(n))) {
+      const t = readFileSync(new URL(f, pasta), 'utf8');
+      for (const linha of t.split('\n')) {
+        if (!linha.includes('recursos.listar(')) continue;
+        listas += 1;
+        const nome = /const (\w+) = useCarregar\(/.exec(linha);
+        const desest = /const \{[^}]*\bdados\b[^}]*\} = useCarregar\(/.test(linha);
+        const prefixo = nome ? `${nome[1]}\\.dados` : desest ? 'dados' : null;
+        if (!prefixo) sem.push(`${d}/${f}: lista sem variável reconhecível: ${linha.trim().slice(0, 70)}`);
+        else if (!new RegExp(`(AvisoListaParcial[^>]*|textoListaParcial\\()\\b${prefixo}\\?\\.total`).test(t)) { const chave = `${d}/${f}:${nome ? nome[1] : 'dados'}`; if (!tratadasAMao.has(chave)) sem.push(chave); }
+      }
     }
   }
+  assert.ok(listas > 0);
   assert.deepEqual(sem, []);
 });
 
