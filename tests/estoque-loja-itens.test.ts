@@ -1,0 +1,39 @@
+// Item de stock da visita (EstoqueLojaItem do Base44): uma trava, um teste.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import { calcularItemEstoque } from '../src/modulos/campo/estoque-loja.ts';
+
+type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
+// tipo-unknown: qualquer função de teste pode ser executada
+const erroDe = (fn: () => unknown) => erroBruto(fn) as ErroApi;
+const base = { estoqueQtd: null, frente: 0, armazem: 0, stockInformado: 0, rutura: false, vendas: 0 };
+
+test('regras puras: stock = quantidade digitada, senão frente + armazém, senão o informado; rutura e cobertura', () => {
+  assert.deepEqual(calcularItemEstoque({ ...base, estoqueQtd: 12, frente: 3, armazem: 4, vendas: 4 }), { stock: 12, rutura: false, cobertura: 3 });
+  assert.deepEqual(calcularItemEstoque({ ...base, frente: 3, armazem: 4, vendas: 2 }), { stock: 7, rutura: false, cobertura: 3.5 });
+  assert.deepEqual(calcularItemEstoque({ ...base, stockInformado: 9 }), { stock: 9, rutura: false, cobertura: 0 });
+  assert.equal(calcularItemEstoque({ ...base, estoqueQtd: 0 }).rutura, true);
+  assert.equal(calcularItemEstoque({ ...base, stockInformado: 5, rutura: true }).rutura, true);
+});
+
+test('trava: stock, rutura, cobertura, ação e dia vêm do servidor; não se mexe no que fixa; não se arquiva', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const i = t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: ' Kero ', produto_nome: 'Cowbell', frente_unidades: 3, armazem_unidades: 4, vendas_unidades: 2, stock_unidades: 99, dias_cobertura: 50, acao_nome: 'X' });
+    assert.equal(i.ponto, 'Kero');
+    assert.equal(i.stock_unidades, 7);
+    assert.equal(i.dias_cobertura, 3.5);
+    assert.equal(i.rutura, false);
+    assert.equal(i.acao_nome, 'Natal Kero');
+    assert.ok(i.data);
+    const z = t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Outro', estoque_qtd: 0 });
+    assert.equal(z.rutura, true);
+    assert.equal(t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { estoque_qtd: 10 }).stock_unidades, 10);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { ponto: 'Outra' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Neg', estoque_qtd: -1 })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: 'nao-existe', ponto: 'Kero', produto_nome: 'X' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'estoque_loja_itens', String(i.id))).status >= 400);
+  } finally { t.fechar(); }
+});

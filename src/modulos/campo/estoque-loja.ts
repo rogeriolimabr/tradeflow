@@ -110,3 +110,12 @@ export function buildEstoqueAcao(contagens: ContagemConsolidar[]): { lojas: Loja
   const lojas = [...porLoja.values()];
   return { lojas, totalUnidades: lojas.reduce((s, l) => s + l.totalUnidades, 0), aConfirmar: lojas.reduce((s, l) => s + l.aConfirmar, 0) };
 }
+
+/**
+ * Item de stock de uma visita (réplica do registo de `estoqueLoja`/registar do Base44): o stock é a quantidade digitada na prateleira
+ * quando existe; senão frente + armazém; senão o stock informado. Rutura = marcada ou stock 0. Cobertura = stock ÷ vendas (0 sem vendas).
+ */
+export function calcularItemEstoque(p: { estoqueQtd: number | null; frente: number; armazem: number; stockInformado: number; rutura: boolean; vendas: number }): { stock: number; rutura: boolean; cobertura: number } {
+  const stock = p.estoqueQtd !== null ? p.estoqueQtd : (p.frente || p.armazem ? p.frente + p.armazem : p.stockInformado);
+  return { stock, rutura: p.rutura || stock === 0, cobertura: coberturaDias(stock, p.vendas) };
+}
