@@ -36,3 +36,26 @@ test('trava: relatório obrigatório para fechar; totais, saúde, alertas e pont
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'visitas_loja', String(env.id))).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava: só a supervisão valida; visita validada e visita de outro dia só a supervisão altera', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'PROMOTOR' });
+    const pAna = { ...t.promotor1, colaborador_id: ana.id };
+    for (let n = 1; n <= 5; n += 1) t.registros.criar(pAna, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: `P${n}`, estoque_qtd: 10, frente_unidades: 2 });
+    const v = t.registros.criar(pAna, 'visitas_loja', { acao_id: acao.id, ponto: 'Kero', foto_uri: 'x.jpg' });
+    assert.equal(v.colaborador_id, ana.id);
+    assert.ok(erroDe(() => t.registros.atualizar(pAna, 'visitas_loja', String(v.id), { status: 'VALIDADO' })).status >= 400);
+    assert.ok(erroDe(() => t.registros.criar(pAna, 'visitas_loja', { acao_id: acao.id, ponto: 'Outra', foto_uri: 'x.jpg', status: 'VALIDADO' })).status >= 400);
+    assert.equal(t.registros.atualizar(pAna, 'visitas_loja', String(v.id), { status: 'CONCLUIDO' }).status, 'CONCLUIDO');
+    assert.equal(t.registros.atualizar(t.gestor1, 'visitas_loja', String(v.id), { status: 'VALIDADO' }).status, 'VALIDADO');
+    assert.ok(erroDe(() => t.registros.atualizar(pAna, 'visitas_loja', String(v.id), { observacoes: 'depois' })).status >= 400);
+    const w = t.registros.criar(pAna, 'visitas_loja', { acao_id: acao.id, ponto: 'Kero', foto_uri: 'x.jpg' });
+    const antigo = t.store.obter('visitas_loja', String(w.id));
+    assert.ok(antigo);
+    t.store.substituir('visitas_loja', { ...antigo, data: '2020-01-01' });
+    assert.ok(erroDe(() => t.registros.atualizar(pAna, 'visitas_loja', String(w.id), { observacoes: 'tarde' })).status >= 400);
+    assert.equal(t.registros.atualizar(t.gestor1, 'visitas_loja', String(w.id), { observacoes: 'ok' }).observacoes, 'ok');
+  } finally { t.fechar(); }
+});

@@ -1,7 +1,7 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { alertasDaVisita, motivoIncompleto, pontosDaVisita, resumirVisita, saudeLoja, validarRelatorioVisita, VERSAO_RELATORIO, type LinhaVisita } from '../estoque-loja.ts';
+import { alertasDaVisita, erroCorrigirContagem, motivoIncompleto, pontosDaVisita, resumirVisita, saudeLoja, validarRelatorioVisita, VERSAO_RELATORIO, type LinhaVisita } from '../estoque-loja.ts';
 
 const TIPOS = [op('ROTINA', 'Rotina', 'azul'), op('REPOSICAO', 'Reposição', 'amarelo'), op('AUDITORIA', 'Auditoria', 'roxo')];
 const ESTADOS = [op('ENVIADO', 'Enviada', 'cinza'), op('CONCLUIDO', 'Concluída', 'verde'), op('VALIDADO', 'Validada', 'azul')];
@@ -66,6 +66,8 @@ export const visitasLoja = definirRecurso({
       const fixar = (k: string, v: string | number | boolean | null) => { valores[k] = v; final[k] = v; };
       if (atual) {
         for (const k of ['acao_id', 'colaborador_id', 'ponto']) if (k in valores && valores[k] !== atual[k]) { erros[k] = 'Não se altera depois de criado.'; return; }
+        const fora = erroCorrigirContagem({ veEquipa: veEquipa(pode), dataContagem: String(atual.data ?? ''), hoje: dataDeLuanda() });
+        if (fora) { erros.data = fora; return; }
         if (!veEquipa(pode) && atual.status === 'VALIDADO') { erros.status = 'Visita validada: só a supervisão altera.'; return; }
       } else {
         const e = fixarColaborador(ctx);
