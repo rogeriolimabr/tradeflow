@@ -3,7 +3,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
-import { erroDecidirCorrecao, errosPedidoCorrecao, lojaAtribuida } from '../correcao-cupao.ts';
+import { aplicarPedidoNaTroca, erroDecidirCorrecao, errosPedidoCorrecao, lojaAtribuida } from '../correcao-cupao.ts';
 
 const MOTIVOS = [op('NUMERO_ILEGIVEL', 'Número ilegível', 'amarelo'), op('CUPOM_DANIFICADO', 'Cupão danificado', 'vermelho'), op('ENGANO_COPIAR', 'Engano ao copiar', 'azul'), op('OUTRO', 'Outro', 'cinza')];
 const ESTADOS = [op('PENDENTE', 'Pendente', 'amarelo'), op('APROVADO', 'Aprovado', 'verde'), op('RECUSADO', 'Recusado', 'vermelho')];
@@ -12,8 +12,9 @@ const SO_SERVIDOR = ['status', 'decidido_por_id', 'decidido_por_nome', 'decidido
 /**
  * Pedido de correção do número de um cupão (réplica de PedidoCorrecaoCupao / pedir_revisao_numero e decidir_pedido_correcao do Base44):
  * a promotora pede (número anterior com 5 dígitos, novo vazio ou com 5, motivo; «Outro» exige detalhe) para uma loja que lhe está atribuída
- * na ação; nasce PENDENTE; o mesmo pedido pendente no mesmo dia não se duplica; só a supervisão decide, uma só vez. A aplicação da correção
- * à troca (ParticipanteVoucher/FaturaTroca) espera a réplica dessas entidades.
+ * na ação; nasce PENDENTE; o mesmo pedido pendente no mesmo dia não se duplica; só a supervisão decide, uma só vez. Com `participante_id` (a troca),
+ * aprovar troca o número anterior pelo novo na troca (histórico de→para; 409 se já corrigido ou repetido) e recusar uma troca ainda
+ * EM_REVISAO anula-a, como o Base44; a fatura não se mexe (a supervisão trata-a no seu ecrã).
  */
 export const pedidosCorrecaoCupao = definirRecurso({
   nome: 'pedidos_correcao_cupao',
@@ -26,6 +27,7 @@ export const pedidosCorrecaoCupao = definirRecurso({
   campos: [
     { nome: 'acao_id', rotulo: 'Ação', tipo: 'ref', ref: 'acoes_campo', obrigatorio: true, lista: true, filtro: true },
     { nome: 'acao_nome', rotulo: 'Nome da ação', tipo: 'texto', max: 200, somenteLeitura: true },
+    { nome: 'participante_id', rotulo: 'Troca', tipo: 'ref', ref: 'participantes_voucher', ajuda: 'A troca onde está o número a corrigir; sem ela o pedido só fica registado.' },
     { nome: 'loja_nome', rotulo: 'Loja', tipo: 'texto', max: 200, obrigatorio: true, lista: true },
     { nome: 'colaborador_id', rotulo: 'Promotora', tipo: 'ref', ref: 'colaboradores', lista: true, filtro: true },
     { nome: 'colaborador_nome', rotulo: 'Nome da promotora', tipo: 'texto', max: 200, somenteLeitura: true },
@@ -73,6 +75,14 @@ export const pedidosCorrecaoCupao = definirRecurso({
           && r.pessoa_id === final.colaborador_id && r.status === 'ATIVA' && !r.substituido_por_alocacao_id).map((r) => (vazio(r.ponto_principal) ? null : String(r.ponto_principal)));
         if (!lojaAtribuida(String(final.loja_nome), pontos)) { erros.loja_nome = 'Esta loja não está atribuída à sua conta nesta ação.'; return; }
       }
+      if (!vazio(final.participante_id)) {
+        let troca;
+        try { troca = servicos.registros.obterNoEscopo(usuario, 'participantes_voucher', String(final.participante_id)); } catch { erros.participante_id = 'Troca inexistente.'; return; }
+        if (troca.acao_id !== final.acao_id) { erros.participante_id = 'A troca é de outra ação.'; return; }
+        if (troca.estado_troca === 'ANULADA') { erros.participante_id = 'A troca está anulada.'; return; }
+        if (!veEquipa(pode) && troca.colaborador_id !== final.colaborador_id) { erros.participante_id = 'Esta troca foi lançada por outra pessoa.'; return; }
+        if (!String(troca.voucher_numero ?? '').split(',').includes(String(final.numero_anterior).trim())) { erros.numero_anterior = 'Este número não está na troca.'; return; }
+      }
       const repetido = servicos.store.todos('pedidos_correcao_cupao').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.status === 'PENDENTE' && r.data === dataDeLuanda()
         && r.acao_id === final.acao_id && r.colaborador_id === final.colaborador_id && r.numero_anterior === String(final.numero_anterior).trim() && String(r.numero_novo ?? '') === String(final.numero_novo ?? '').trim()
         && String(r.loja_nome).trim().toLowerCase() === String(final.loja_nome).trim().toLowerCase());
@@ -91,6 +101,21 @@ export const pedidosCorrecaoCupao = definirRecurso({
         const e = erroDecidirCorrecao({ veEquipa: veEquipa(pode), estado: String(registro.status ?? '') });
         if (e) falhar(e.status, e.erro);
         const nota = vazio(registro.motivo_decisao) ? null : String(registro.motivo_decisao).trim().slice(0, 500);
+        if (!vazio(registro.participante_id)) {
+          const troca = servicos.registros.obterNoEscopo(usuario, 'participantes_voucher', String(registro.participante_id));
+          const em = new Date().toISOString();
+          if (dec === 'APROVADO') {
+            const outros = servicos.store.todos('participantes_voucher').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === troca.acao_id && r.id !== troca.id && r.estado_troca !== 'ANULADA');
+            const res = aplicarPedidoNaTroca({ estadoTroca: String(troca.estado_troca ?? ''), numerosAtuais: vazio(troca.voucher_numero) ? null : String(troca.voucher_numero), numeroAnterior: String(registro.numero_anterior),
+              numeroNovo: vazio(registro.numero_novo) ? null : String(registro.numero_novo), usadosPorOutros: outros.flatMap((r) => String(r.voucher_numero ?? '').split(',').filter(Boolean)),
+              motivo: `${String(registro.motivo)}${nota ? `: ${nota}` : ''}`, por: usuario.nome ?? '', em });
+            if ('erro' in res) { falhar(res.status, res.erro); return; }
+            const antes = (() => { try { const j: unknown = JSON.parse(String(troca.correcoes_historico ?? '[]')); return Array.isArray(j) ? j : []; } catch { return []; } })(); // tipo-unknown: JSON guardado pelo próprio servidor
+            servicos.registros.atualizar(usuario, 'participantes_voucher', String(troca.id), {}, { porServico: true, definir: { voucher_numero: res.numeros, editado_supervisor: true, correcoes_historico: JSON.stringify([...antes, res.historico]) } });
+          } else if (troca.estado_troca === 'EM_REVISAO') { // pré-confirmação: recusar a correção anula a troca
+            servicos.registros.atualizar(usuario, 'participantes_voucher', String(troca.id), {}, { porServico: true, definir: { estado_troca: 'ANULADA', anulado_por_id: usuario.id, anulado_por_nome: usuario.nome, anulado_em: em, motivo_anulacao: `Revisão recusada: ${nota ?? 'recusada pelo supervisor'}`.slice(0, 500) } });
+          }
+        }
         return servicos.registros.atualizar(usuario, 'pedidos_correcao_cupao', String(registro.id), {}, { porServico: true, definir: {
           status: dec, decidido_por_id: usuario.id, decidido_por_nome: usuario.nome, decidido_em: new Date().toISOString(), motivo_decisao: nota ?? (dec === 'APROVADO' ? 'Aprovado' : null),
         } });

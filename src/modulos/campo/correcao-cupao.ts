@@ -35,3 +35,22 @@ export function erroDecidirCorrecao(o: { veEquipa: boolean; estado: string | nul
   if (o.estado !== 'PENDENTE') return { status: 409, erro: 'Pedido já decidido.' };
   return null;
 }
+
+/**
+ * Aprovar um pedido ligado a uma troca (decidir_pedido_correcao do Base44): o número anterior tem de ainda estar na troca (senão já foi corrigido → 409),
+ * o novo tem de existir (5 dígitos), não repetir outro número da troca nem de outra troca não anulada da ação (409). Troca anulada não se corrige.
+ * Devolve os números novos (mesma posição) e a entrada de histórico de→para; nada se apaga.
+ */
+export function aplicarPedidoNaTroca(o: { estadoTroca: string; numerosAtuais: string | null | undefined; numeroAnterior: string; numeroNovo: string | null | undefined;
+  usadosPorOutros: Iterable<string>; motivo: string; por: string; em: string }):
+  { status: number; erro: string } | { numeros: string; historico: { campo: 'voucher_numero'; de: string; para: string; motivo: string; por: string; em: string } } {
+  if (o.estadoTroca === 'ANULADA') return { status: 409, erro: 'Troca anulada, não pode ser corrigida.' };
+  const atuais = (o.numerosAtuais ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+  const idx = atuais.indexOf(o.numeroAnterior);
+  if (idx === -1) return { status: 409, erro: 'Número anterior não encontrado na troca. Já pode ter sido corrigido.' };
+  const novo = (o.numeroNovo ?? '').trim();
+  if (!/^\d{5}$/.test(novo)) return { status: 422, erro: 'O pedido não traz o número novo (5 dígitos): recuse-o ou peça outro.' };
+  if (atuais.includes(novo) || new Set(o.usadosPorOutros).has(novo)) return { status: 409, erro: `Número ${novo} já usado numa troca da ação.` };
+  const numeros = atuais.map((n, i) => (i === idx ? novo : n)).join(',');
+  return { numeros, historico: { campo: 'voucher_numero', de: atuais.join(','), para: numeros, motivo: o.motivo.slice(0, 500), por: o.por, em: o.em } };
+}
