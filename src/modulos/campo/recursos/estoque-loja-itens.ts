@@ -56,7 +56,7 @@ export const estoqueLojaItens = definirRecurso({
       } else {
         const e = fixarColaborador(ctx);
         if (e) { erros.colaborador_id = e; return; }
-        if (vazio(final.data)) fixar('data', dataDeLuanda());
+        fixar('data', dataDeLuanda());
       }
       let acao;
       try { acao = servicos.registros.obterNoEscopo(usuario, 'acoes_campo', String(final.acao_id)); } catch { erros.acao_id = 'Ação inexistente.'; return; }
@@ -67,7 +67,8 @@ export const estoqueLojaItens = definirRecurso({
       const item = calcularItemEstoque({
         estoqueQtd: vazio(final.estoque_qtd) ? null : Number(final.estoque_qtd),
         frente: n('frente_unidades'), armazem: n('armazem_unidades'), stockInformado: n('stock_unidades'),
-        rutura: final.rutura === true, vendas: n('vendas_unidades'),
+        // só a marca enviada agora conta: a rutura calculada antes não se herda
+        rutura: valores.rutura === true, vendas: n('vendas_unidades'),
       });
       fixar('stock_unidades', item.stock); fixar('rutura', item.rutura); fixar('dias_cobertura', item.cobertura);
     },

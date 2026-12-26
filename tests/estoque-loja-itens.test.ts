@@ -37,3 +37,20 @@ test('trava: stock, rutura, cobertura, ação e dia vêm do servidor; não se me
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'estoque_loja_itens', String(i.id))).status >= 400);
   } finally { t.fechar(); }
 });
+
+test('trava: dia e promotora do servidor, rutura recalculada ao corrigir', () => {
+  const t = ambiente();
+  try {
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Natal Kero' });
+    const i = t.registros.criar(t.gestor1, 'estoque_loja_itens', { acao_id: acao.id, ponto: 'Kero', produto_nome: 'Cowbell', estoque_qtd: 0, data: '2020-01-01' });
+    assert.notEqual(i.data, '2020-01-01');
+    assert.equal(i.rutura, true);
+    const c = t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { estoque_qtd: 10 });
+    assert.equal(c.stock_unidades, 10);
+    assert.equal(c.rutura, false);
+    assert.equal(t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { rutura: true }).rutura, true);
+    for (const campo of ['acao_id', 'data', 'colaborador_id']) {
+      assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'estoque_loja_itens', String(i.id), { [campo]: campo === 'data' ? '2020-01-01' : 'outro' })).status >= 400, campo);
+    }
+  } finally { t.fechar(); }
+});
