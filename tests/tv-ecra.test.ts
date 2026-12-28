@@ -58,3 +58,9 @@ test('eventos do mês: continua a pedir páginas até o último evento ser de an
   assert.equal(eventosJaCobremOMes([ev('2026-12-20T10:00:00Z'), ev('2026-11-30T10:00:00Z')], 500, '2026-12-28'), true);
   assert.equal(eventosJaCobremOMes([ev('2026-12-20T10:00:00Z')], 1, '2026-12-28'), true);
 });
+
+test('melhor do mês: sem todos os eventos do mês carregados não há pódio (evita vencedor errado)', () => {
+  const ev = [{ colaborador_id: 'a', pessoa_nome: 'Ana', tipo: 'CHECKOUT', pontos: 10, data_hora: '2026-12-02T10:00:00Z' }];
+  assert.equal(melhorDoMes(ev, '2026-12-28', true, new Set(), true).length, 1);
+  assert.deepEqual(melhorDoMes(ev, '2026-12-28', true, new Set(), false), []);
+});

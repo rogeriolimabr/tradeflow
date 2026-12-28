@@ -42,13 +42,13 @@ export function PaginaTv() {
     }
     return { itens, total };
   }, [veTodas]) as Carga<{ itens: EventoRanking[]; total?: number } | null>;
-  const inativos = useCarregar(() => (veTodas ? recursos.listar('colaboradores', { status: 'INATIVO', por_pagina: 200 }) : Promise.resolve(null)), [veTodas]) as Carga<{ itens: { id: string }[]; total?: number } | null>;
+  const inativos = useCarregar(() => (veTodas ? recursos.listar('colaboradores', { status: 'INATIVO', arquivados: 'todos', por_pagina: 200 }) : Promise.resolve(null)), [veTodas]) as Carga<{ itens: { id: string }[]; total?: number } | null>;
   const [aCurtir, setACurtir] = useState('');
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);
   const canais = agruparPorCanal(conteudos.dados?.itens ?? []);
   const podioPronto = Boolean(eventos.dados && inativos.dados);
-  const podio = podioPronto ? melhorDoMes(eventos.dados?.itens ?? [], hojeEmLuanda(), veTodas, new Set((inativos.dados?.itens ?? []).map((c) => c.id))) : [];
+  const podio = podioPronto ? melhorDoMes(eventos.dados?.itens ?? [], hojeEmLuanda(), veTodas, new Set((inativos.dados?.itens ?? []).map((c) => c.id)), eventosJaCobremOMes(eventos.dados?.itens ?? [], eventos.dados?.total, hojeEmLuanda())) : [];
 
   async function curtir(id: string) {
     setACurtir(id);

@@ -63,8 +63,8 @@ const normNome = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, '
  * somam-se numa só linha (trava da T51k). O servidor só lista à promotora os eventos dela, por isso o pódio só é real para quem vê a
  * equipa (`veTodas`); para os outros é vazio. `hoje` = AAAA-MM-DD em Luanda.
  */
-export function melhorDoMes(eventos: readonly EventoRanking[], hoje: string, veTodas: boolean, inativos: ReadonlySet<string> = new Set()): LinhaMelhorDoMes[] {
-  if (!veTodas) return [];
+export function melhorDoMes(eventos: readonly EventoRanking[], hoje: string, veTodas: boolean, inativos: ReadonlySet<string> = new Set(), cobreOMes = true): LinhaMelhorDoMes[] {
+  if (!veTodas || !cobreOMes) return []; // sem todos os eventos do mês o pódio podia sair errado: melhor não mostrar
   const por = new Map<string, { nome: string; pontos: number }>();
   for (const l of quadroRanking(eventos, 'mes', hoje)) {
     if (inativos.has(l.colaboradorId) || l.total <= 0 || normNome(l.nome) === '' || l.nome === '—') continue;
