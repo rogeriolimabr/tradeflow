@@ -19,9 +19,9 @@ test('conteúdos: pendente de aprovação e inativo nunca passam', () => {
   assert.deepEqual(r.map((x) => x.id), ['d', 'b', 'a']);
 });
 
-test('canais: nomes iguais sem maiúsculas/acentos juntam-se; sem canal vai para Institucional', () => {
+test('canais: nomes iguais sem maiúsculas/acentos juntam-se; sem canal vai para Institucional (que passa primeiro)', () => {
   const g = agruparPorCanal([c('1', { canal: 'Promoção' }), c('2', { canal: 'promocao' }), c('3', { canal: null, categoria: 'INSTITUCIONAL' }), c('4', { canal: '  ' })]);
-  assert.deepEqual(g.map((x) => [x.canal, x.itens.map((i) => i.id)]), [['Promoção', ['1', '2']], ['Institucional', ['3', '4']]]);
+  assert.deepEqual(g.map((x) => [x.canal, x.itens.map((i) => i.id)]), [['Institucional', ['3', '4']], ['Promoção', ['1', '2']]]);
 });
 
 test('curtidas: conta por conteúdo e sabe se a pessoa já curtiu', () => {

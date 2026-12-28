@@ -12,7 +12,7 @@ test('ordem: melhor do mês, institucional, abertura, destaque, categoria, ordem
   ];
   const r = ordenarConteudosTv(l);
   assert.deepEqual(r.map((x) => x.id), ['mel', 'ins', 'abe', 'des', 'epi1', 'epi2', 'doc', 'mot', 'xx']);
-  assert.equal(l[0].id, 'doc', 'não altera a lista original');
+  assert.equal(l[0]?.id, 'doc', 'não altera a lista original');
 });
 
 test('o ecrã da TV segue a sequência do feed e continua a esconder pendentes e inativos', () => {
