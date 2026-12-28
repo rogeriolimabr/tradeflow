@@ -181,7 +181,19 @@ test('entrega ao consumidor contra troca registada: cupões = vouchers da troca,
   assert.ok(erroDe(() => entregar({ troca_id: 'nao-existe', cupao_numero: nums(50001) })).detalhes?.erros?.troca_id); // troca inexistente
   assert.ok(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: `${nums(50001)} 50009` })).detalhes?.erros?.cupao_numero); // quantidade diferente dos vouchers
   const outra = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bia', funcao: 'PROMOTOR' });
-  assert.ok(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: nums(50001) }, { ...t.promotor1, colaborador_id: String(outra.id) })).detalhes?.erros); // troca de outra pessoa
+  assert.match(String(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: nums(50001) }, { ...t.promotor1, colaborador_id: String(outra.id) })).detalhes?.erros?.troca_id), /outra pessoa/);
+  // troca com números já atribuídos: a entrega tem de usar os mesmos
+  const fat2 = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '200', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  const comNumeros = t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: fat2.id, nome_completo: 'Rui Dias', telefone: '924 111 222',
+    embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-2', voucher_numero: nums(50006) });
+  assert.match(String(erroDe(() => entregar({ troca_id: comNumeros.id, cupao_numero: nums(50001) })).detalhes?.erros?.cupao_numero), /da troca/);
+  // troca anulada
+  const fat3 = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '300', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  const anulada = t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: fat3.id, nome_completo: 'Eva Cruz', telefone: '925 333 444',
+    embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-3' });
+  t.registros.atualizar(t.gestor1, 'participantes_voucher', String(anulada.id), { motivo_anulacao: 'duplicada' });
+  t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(anulada.id), 'anular');
+  assert.match(String(erroDe(() => entregar({ troca_id: anulada.id, cupao_numero: nums(50001) })).detalhes?.erros?.troca_id), /anulada/);
   const ok = entregar({ troca_id: troca.id, cupao_numero: nums(50001), loja_nome: 'Outra Loja' });
   assert.equal(ok.saldo_delta, -n); assert.equal(ok.quantidade, n); assert.equal(ok.loja_nome, 'Kero Kilamba'); assert.equal(ok.venda_id, null);
   assert.match(String(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: nums(50005) })).detalhes?.erros?.troca_id), /já tem/); // uma entrega por troca
