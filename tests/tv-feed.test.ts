@@ -1,7 +1,7 @@
 // T51j — regras puras do feed da TV (tvTradeFlowFeed).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alertasPresencaTv, insightsLetreiroTv, ordenarConteudosTv, rankingCupoesDiario } from '../src/modulos/campo/tv-feed.ts';
+import { alertasPresencaTv, insightsLetreiroTv, ordenarConteudosTv, podioMelhorDoMes, rankingCupoesDiario } from '../src/modulos/campo/tv-feed.ts';
 import { conteudosVisiveis } from '../src/modulos/campo/tv-ecra.ts';
 
 test('ordem: melhor do mês, institucional, abertura, destaque, categoria, ordem', () => {
@@ -47,4 +47,23 @@ test('letreiro: só frases com dados, singular/plural, nomes cortados a 3 e avis
   assert.deepEqual(insightsLetreiroTv(vazio), ['Sem dados de campo hoje — aguardando visitas']);
   const r = insightsLetreiroTv({ ...vazio, cuponsTotal: 7, lojasRuptura: 1, lojasConcorrencia: 2, vendasUnidades: 4, semCheckin: ['A', 'B', 'C', 'D'], semCheckout: ['E'] });
   assert.deepEqual(r, ['7 cupões entregues no total hoje', '1 loja com ruptura', 'Concorrência em 2 lojas', '4 vendas hoje', '⚠ 4 promotoras sem check-in: A, B, C…', '⏳ 1 promotora sem check-out: E']);
+});
+
+test('podioMelhorDoMes: soma por pessoa no mês, ignora revertidos e inativos, junta nomes iguais, top 3', () => {
+  const reg = [
+    { colaborador_id: 'a', colaborador_nome: 'Ana  Silva', ponto: 'Loja 1', data: '2026-11-02', pontos_ganhos: 10 },
+    { colaborador_id: 'a2', colaborador_nome: 'ana silva', ponto: 'Loja 2', data: '2026-11-03', pontos_ganhos: 15 },
+    { colaborador_id: 'a', colaborador_nome: 'Ana Silva', ponto: 'Loja 2', data: '2026-11-04', pontos_ganhos: 5 },
+    { colaborador_id: 'b', colaborador_nome: 'Bia', ponto: 'Loja 3', data: '2026-11-05', pontos_ganhos: 20 },
+    { colaborador_id: 'b', colaborador_nome: 'Bia', data: '2026-11-06', pontos_ganhos: 99, checkout_revertido: true },
+    { colaborador_id: 'c', colaborador_nome: 'Carlos', data: '2026-11-07', pontos_ganhos: 50 },
+    { colaborador_id: 'd', colaborador_nome: 'Dina', data: '2026-10-30', pontos_ganhos: 70 },
+    { colaborador_id: 'e', colaborador_nome: 'Eva', data: '2026-11-08', pontos_ganhos: 1 },
+    { colaborador_id: 'f', colaborador_nome: 'Fim', data: '2026-11-09', pontos_ganhos: 2 },
+    { colaborador_id: 'g', colaborador_nome: '', data: '2026-11-09', pontos_ganhos: 500 },
+  ];
+  const r = podioMelhorDoMes(reg, '2026-11', new Set(['c']));
+  assert.deepEqual(r.podio.map((p) => [p.nome, p.pontos, p.dias, p.loja]), [['Ana Silva', 30, 3, 'Loja 2'], ['Bia', 20, 1, 'Loja 3'], ['Fim', 2, 1, '']]);
+  assert.equal(r.sem_dados, false);
+  assert.deepEqual(podioMelhorDoMes([], '2026-11'), { podio: [], sem_dados: true });
 });

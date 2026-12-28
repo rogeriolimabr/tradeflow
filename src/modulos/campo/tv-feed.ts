@@ -68,3 +68,31 @@ export function insightsLetreiroTv(d: DadosLetreiroTv): string[] {
   if (d.semCheckout.length) l.push(`⏳ ${d.semCheckout.length} ${plural(d.semCheckout.length, 'promotora sem check-out', 'promotoras sem check-out')}: ${nomes(d.semCheckout)}`);
   return l.length ? l : ['Sem dados de campo hoje — aguardando visitas'];
 }
+
+export type RegistoPodioTv = { colaborador_id?: string | null; colaborador_nome?: string | null; ponto?: string | null; data?: string | null; pontos_ganhos?: number | null; checkout_revertido?: boolean | null };
+export type LinhaPodioTv = { nome: string; pontos: number; loja: string; dias: number };
+
+const normNome = (s: string | null | undefined): string => (s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * Card «Melhor do mês» (réplica do pódio de tvTradeFlowFeed): soma os pontos do mês (AAAA-MM) por pessoa, ignora check-outs
+ * revertidos e pessoas inativas, junta cadastros com o mesmo nome (conta uma vez), loja = a mais frequente, top 3 por pontos.
+ */
+export function podioMelhorDoMes(registos: readonly RegistoPodioTv[], mes: string, inativos: ReadonlySet<string> = new Set()): { podio: LinhaPodioTv[]; sem_dados: boolean } {
+  const por = new Map<string, { nome: string; pontos: number; dias: number; lojas: Map<string, number> }>();
+  for (const r of registos) {
+    if (r.checkout_revertido || !String(r.data ?? '').startsWith(`${mes}-`)) continue;
+    if (r.colaborador_id && inativos.has(r.colaborador_id)) continue;
+    const chave = normNome(r.colaborador_nome);
+    if (!chave) continue;
+    const e = por.get(chave) ?? { nome: String(r.colaborador_nome).trim().replace(/\s+/g, ' '), pontos: 0, dias: 0, lojas: new Map<string, number>() };
+    e.pontos += Number(r.pontos_ganhos) || 0;
+    e.dias += 1;
+    const loja = String(r.ponto ?? '').trim();
+    if (loja) e.lojas.set(loja, (e.lojas.get(loja) ?? 0) + 1);
+    por.set(chave, e);
+  }
+  const podio = [...por.values()].map((e) => ({ nome: e.nome, pontos: e.pontos, dias: e.dias, loja: [...e.lojas.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '' }))
+    .sort((a, b) => b.pontos - a.pontos).slice(0, 3);
+  return { podio, sem_dados: podio.length === 0 };
+}
