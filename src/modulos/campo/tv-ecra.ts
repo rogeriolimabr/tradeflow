@@ -56,15 +56,41 @@ export type DiarioPodioTv = { colaborador_id?: string | null; colaborador_nome?:
 /** Chave pessoa+dia que liga um diário à presença cujo check-out foi revertido (os pontos desse dia são estornados). */
 export const chaveDiaDaPessoa = (colaboradorId: string | null | undefined, data: string | null | undefined): string => `${colaboradorId ?? ''}|${data ?? ''}`;
 
+export type PresencaRevertidaTv = { colaborador_id?: string | null; data?: string | null; checkout_revertido?: boolean | null; checkout_em?: string | null };
+
+/** Dias com check-out revertido e ainda sem novo check-out (um check-out refeito depois da reversão volta a contar). */
+export function diasRevertidos(presencas: readonly PresencaRevertidaTv[]): Set<string> {
+  return new Set(presencas.filter((p) => p.checkout_revertido && !String(p.checkout_em ?? '').trim()).map((p) => chaveDiaDaPessoa(p.colaborador_id, p.data)));
+}
+
+/** O pódio só é fiável com as listas completas: com mais registos no servidor do que os carregados, o card não se mostra (em vez de um vencedor errado). */
+export const listaCompleta = (total: number | null | undefined, carregados: number): boolean => total == null || total <= carregados;
+
+/**
+ * Carrega os diários (já filtrados por FINALIZADO e ordenados do mais recente) página a página até sair do mês `mes` (AAAA-MM).
+ * Se o limite de páginas for atingido, `total` é o do servidor (lista incompleta); senão é o que foi carregado.
+ */
+export async function paginarDiariosDoMes(mes: string, listarPagina: (pagina: number) => Promise<{ itens: DiarioPodioTv[]; total?: number }>, porPagina = 200, maxPaginas = 10): Promise<{ itens: DiarioPodioTv[]; total: number }> {
+  const itens: DiarioPodioTv[] = [];
+  let totalServidor = 0;
+  for (let pagina = 1; pagina <= maxPaginas; pagina += 1) {
+    const r = await listarPagina(pagina);
+    if (pagina === 1) totalServidor = r.total ?? r.itens.length;
+    itens.push(...r.itens);
+    if (r.itens.length < porPagina || (r.itens[r.itens.length - 1]?.data ?? '') < `${mes}-01`) return { itens, total: itens.length };
+  }
+  return { itens, total: totalServidor };
+}
+
 /**
  * Card «Melhor do mês» do ecrã `/tv`: só os diários FINALIZADOS entram (os pontos do dia só existem aí), com a ação como «loja».
- * Mantém as travas do pódio (T51k): `inativos` (ids) não contam e os dias com check-out revertido (`revertidos`, chaves de `chaveDiaDaPessoa`) são descontados.
+ * Só contam colaboradores ATIVOS (`ativos` = ids; inativos e arquivados ficam de fora) e os dias com check-out revertido (`revertidos`, chaves de `chaveDiaDaPessoa`) são descontados.
  * O servidor só lista à promotora os diários dela, por isso o card só é real para quem vê a equipa (`veTodas`); para os outros é `null`.
  */
-export function melhorDoMesParaTv(diarios: readonly DiarioPodioTv[], hoje: string, veTodas: boolean, inativos: ReadonlySet<string> = new Set(), revertidos: ReadonlySet<string> = new Set()): { podio: LinhaPodioTv[]; sem_dados: boolean } | null {
+export function melhorDoMesParaTv(diarios: readonly DiarioPodioTv[], hoje: string, veTodas: boolean, ativos: ReadonlySet<string>, revertidos: ReadonlySet<string> = new Set()): { podio: LinhaPodioTv[]; sem_dados: boolean } | null {
   if (!veTodas) return null;
   const registos: RegistoPodioTv[] = diarios
-    .filter((d) => d.status === 'FINALIZADO')
+    .filter((d) => d.status === 'FINALIZADO' && d.colaborador_id && ativos.has(d.colaborador_id))
     .map((d) => ({ colaborador_id: d.colaborador_id, colaborador_nome: d.colaborador_nome, ponto: d.acao_nome, data: d.data, pontos_ganhos: d.pontos_ganhos, checkout_revertido: revertidos.has(chaveDiaDaPessoa(d.colaborador_id, d.data)) }));
-  return podioMelhorDoMes(registos, hoje.slice(0, 7), inativos);
+  return podioMelhorDoMes(registos, hoje.slice(0, 7));
 }
