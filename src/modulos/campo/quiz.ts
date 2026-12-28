@@ -118,3 +118,27 @@ export function corrigirCowbell(respostasCorretas: number[], respostas: number[]
   const aprovado = score >= NOTA_MINIMA_COWBELL;
   return { resultado: { acertos, total, score, aprovado, pontos: aprovado && !jaAprovado ? Math.round(pontosMax * (score / 100)) : 0 } };
 }
+
+// ---- Quiz Café Angola (réplica de PerguntaQuizCafeAngola/TentativaQuizCafeAngola; função treinamentoCafeAngola do Base44) ----
+export const NOTA_MINIMA_CAFE = 70;
+export const PONTOS_MAX_CAFE = 20;
+export const PERGUNTAS_POR_LOTE_CAFE = 10;
+
+/** Lê a lista de 10 respostas (inteiros 0 a 3, por ordem das perguntas); outra forma ⇒ null. */
+// tipo-unknown: JSON vindo do cliente, validado dentro da função
+export function lerRespostasCafe(bruto: unknown): number[] | null {
+  let v: unknown; // tipo-unknown: JSON do cliente, validado a seguir
+  try { v = JSON.parse(String(bruto)); } catch { return null; }
+  if (!Array.isArray(v) || v.length !== PERGUNTAS_POR_LOTE_CAFE) return null;
+  return v.every((x) => Number.isInteger(x) && x >= 0 && x < OPCOES_COWBELL) ? (v as number[]) : null;
+}
+
+/** Corrige um lote de 10: nota = acertos × 10 (aprovado ≥ 70 %); pontos = 20 × nota/100 só na primeira aprovação da pessoa. */
+export function corrigirCafe(respostasCorretas: number[], respostas: number[], jaAprovado: boolean): { resultado: ResultadoCowbell } | { erro: string } {
+  if (respostasCorretas.length !== PERGUNTAS_POR_LOTE_CAFE) return { erro: `O lote tem de ter ${PERGUNTAS_POR_LOTE_CAFE} perguntas ativas.` };
+  if (respostas.length !== respostasCorretas.length) return { erro: `O quiz precisa de ${PERGUNTAS_POR_LOTE_CAFE} respostas.` };
+  const acertos = respostas.filter((r, i) => r === respostasCorretas[i]).length;
+  const score = Math.round(acertos * 10);
+  const aprovado = score >= NOTA_MINIMA_CAFE;
+  return { resultado: { acertos, total: PERGUNTAS_POR_LOTE_CAFE, score, aprovado, pontos: aprovado && !jaAprovado ? Math.round(PONTOS_MAX_CAFE * (score / 100)) : 0 } };
+}

@@ -160,3 +160,48 @@ test('quiz de treinamento: pontuação desligada na ação dá 0; pontos_quiz_ma
     assert.equal(ev.length, 1); assert.equal(ev[0]?.pontos, 10);
   } finally { t.fechar(); }
 });
+
+test('Café Angola: regras puras (10 respostas, nota = acertos × 10, aprovado ≥ 70 %, pontos só na 1.ª aprovação)', async () => {
+  const q = await import('../src/modulos/campo/quiz.ts');
+  const certas = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1];
+  assert.deepEqual(q.lerRespostasCafe(JSON.stringify(certas)), certas);
+  assert.equal(q.lerRespostasCafe('[0,1,2,3,0]'), null);
+  assert.equal(q.lerRespostasCafe(JSON.stringify([...certas.slice(0, 9), 4])), null);
+  assert.deepEqual(q.corrigirCafe(certas, certas, false), { resultado: { acertos: 10, total: 10, score: 100, aprovado: true, pontos: 20 } });
+  const erra = (n: number) => certas.map((x, i) => (i < n ? x : (x + 1) % 4));
+  const sete = erra(7);
+  const r7 = q.corrigirCafe(certas, sete, false) as { resultado: { score: number; aprovado: boolean; pontos: number } };
+  assert.equal(r7.resultado.score, 70); assert.equal(r7.resultado.aprovado, true); assert.equal(r7.resultado.pontos, 14);
+  const r6 = q.corrigirCafe(certas, erra(6), false) as { resultado: { aprovado: boolean; pontos: number } };
+  assert.equal(r6.resultado.aprovado, false); assert.equal(r6.resultado.pontos, 0);
+  assert.equal((q.corrigirCafe(certas, certas, true) as { resultado: { pontos: number } }).resultado.pontos, 0);
+  assert.ok('erro' in q.corrigirCafe(certas.slice(0, 5), certas.slice(0, 5), false));
+});
+
+test('trava Café Angola: lote de 10 só da gestão, tentativa corrigida pelo servidor, pontos e ranking só na 1.ª aprovação, imutável', () => {
+  const t = ambiente();
+  try {
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana' });
+    const certas = [0, 1, 2, 3, 0, 1, 2, 3, 0, 1];
+    const nova = (u: typeof t.gestor1, lote: string, ordem: number, opcoes = '["a","b","c","d"]') => t.registros.criar(u, 'perguntas_quiz_cafe_angola', { lote_id: lote, ordem, enunciado: `P${ordem}`, opcoes_json: opcoes, resposta_correta: certas[ordem - 1] ?? 0 });
+    certas.forEach((_, i) => nova(t.gestor1, 'C1', i + 1));
+    assert.ok(erroDe(() => nova(t.promotor1, 'C2', 1)).status >= 400);
+    assert.ok(erroDe(() => nova(t.gestor1, 'C1', 1)).detalhes?.erros?.ordem);
+    assert.ok(erroDe(() => nova(t.gestor1, 'C2', 1, '["a","b"]')).detalhes?.erros?.opcoes);
+    const erra = (n: number) => certas.map((x, i) => (i < n ? x : (x + 1) % 4));
+    const errada = erra(6);
+    const a = t.registros.criar(t.gestor1, 'tentativas_quiz_cafe_angola', { lote_id: 'C1', colaborador_id: ana.id, respostas_json: JSON.stringify(errada), score: 100, pontos_ganhos: 99 });
+    assert.equal(a.score, 60); assert.equal(a.aprovado, 'NAO'); assert.equal(a.pontos_ganhos, 0); assert.equal(a.tentativa, 1); assert.equal(a.pessoa_nome, 'Ana');
+    assert.equal(t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id && e.tipo === 'TREINAMENTO_APROVADO').length, 0);
+    const b = t.registros.criar(t.gestor1, 'tentativas_quiz_cafe_angola', { lote_id: 'C1', colaborador_id: ana.id, respostas_json: JSON.stringify(erra(8)) });
+    assert.equal(b.score, 80); assert.equal(b.aprovado, 'SIM'); assert.equal(b.pontos_ganhos, 16); assert.equal(b.tentativa, 2);
+    const c = t.registros.criar(t.gestor1, 'tentativas_quiz_cafe_angola', { lote_id: 'C1', colaborador_id: ana.id, respostas_json: JSON.stringify(certas) });
+    assert.equal(c.pontos_ganhos, 0); assert.equal(c.tentativa, 3);
+    const ev = t.store.todos('eventos_performance_campo').filter((e) => e.colaborador_id === ana.id && e.tipo === 'TREINAMENTO_APROVADO');
+    assert.equal(ev.length, 1); assert.equal(ev[0]?.pontos, 16); assert.equal(ev[0]?.origem_id, b.id);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_cafe_angola', { lote_id: 'C1', colaborador_id: ana.id, respostas_json: '[0,1]' })).detalhes?.erros?.respostas_json);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'tentativas_quiz_cafe_angola', { lote_id: 'Nada', colaborador_id: ana.id, respostas_json: JSON.stringify(certas) })).detalhes?.erros?.lote_id);
+    assert.ok(erroDe(() => t.registros.atualizar(t.gestor1, 'tentativas_quiz_cafe_angola', a.id, { score: 0 })).status >= 400);
+    assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'tentativas_quiz_cafe_angola', a.id)).status >= 400);
+  } finally { t.fechar(); }
+});
