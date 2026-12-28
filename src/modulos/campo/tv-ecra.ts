@@ -1,5 +1,6 @@
 /** Regras puras do ecrã da TV TradeFlow (o servidor guarda e valida; isto só decide o que se mostra e em que ordem). */
 import { mesmoNomeCanal } from './tv.ts';
+import { ordenarConteudosTv } from './tv-feed.ts';
 
 export type ConteudoTvEcra = {
   id: string; titulo: string; categoria: string; canal?: string | null; descricao?: string | null;
@@ -24,9 +25,9 @@ export function anunciosParaMostrar(anuncios: readonly AnuncioTvEcra[], hoje: st
     .sort(porDestaqueEOrdem);
 }
 
-/** Conteúdos que passam na TV: ativos e já aprovados (pendente de aprovação nunca aparece). */
+/** Conteúdos que passam na TV: ativos e já aprovados (pendente nunca aparece), na sequência do feed (institucional, abertura, destaques, categorias, ordem). */
 export function conteudosVisiveis(conteudos: readonly ConteudoTvEcra[]): ConteudoTvEcra[] {
-  return conteudos.filter((c) => c.ativo !== false && !c.pendente_aprovacao).sort(porDestaqueEOrdem);
+  return ordenarConteudosTv(conteudos.filter((c) => c.ativo !== false && !c.pendente_aprovacao));
 }
 
 /** Agrupa por canal (nomes iguais sem distinguir maiúsculas nem acentos); sem canal (só Institucional) fica em «Institucional». */
