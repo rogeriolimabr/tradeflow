@@ -2,6 +2,7 @@
 import { mesmoNomeCanal } from './tv.ts';
 import { ordenarConteudosTv } from './tv-feed.ts';
 import { quadroRanking, type EventoRanking } from './ranking-ecra.ts';
+import { diaDoEvento } from './selos.ts';
 
 export type ConteudoTvEcra = {
   id: string; titulo: string; categoria: string; canal?: string | null; descricao?: string | null;
@@ -54,12 +55,31 @@ export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: s
 
 export type LinhaMelhorDoMes = { posicao: number; nome: string; pontos: number };
 
+const normNome = (s: string): string => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
 /**
- * Card «Melhor do mês» da TV: top 3 do ranking do mês (os mesmos pontos do ranking de campo, já com estornos), só quem tem pontos > 0.
- * O servidor só lista à promotora os eventos dela, por isso o pódio só é real para quem vê a equipa (`veTodas`); para os outros é vazio
- * (não se mostra um pódio errado). `hoje` = AAAA-MM-DD em Luanda.
+ * Card «Melhor do mês» da TV: top 3 do ranking do mês (os mesmos pontos do ranking de campo, já com estornos, por isso check-outs
+ * revertidos já não contam), só quem tem pontos > 0. Pessoas inativas (`inativos`, ids) ficam de fora e cadastros com o mesmo nome
+ * somam-se numa só linha (trava da T51k). O servidor só lista à promotora os eventos dela, por isso o pódio só é real para quem vê a
+ * equipa (`veTodas`); para os outros é vazio. `hoje` = AAAA-MM-DD em Luanda.
  */
-export function melhorDoMes(eventos: readonly EventoRanking[], hoje: string, veTodas: boolean): LinhaMelhorDoMes[] {
+export function melhorDoMes(eventos: readonly EventoRanking[], hoje: string, veTodas: boolean, inativos: ReadonlySet<string> = new Set()): LinhaMelhorDoMes[] {
   if (!veTodas) return [];
-  return quadroRanking(eventos, 'mes', hoje).filter((l) => l.total > 0).slice(0, 3).map((l) => ({ posicao: l.posicao, nome: l.nome, pontos: l.total }));
+  const por = new Map<string, { nome: string; pontos: number }>();
+  for (const l of quadroRanking(eventos, 'mes', hoje)) {
+    if (inativos.has(l.colaboradorId) || l.total <= 0 || normNome(l.nome) === '' || l.nome === '—') continue;
+    const k = normNome(l.nome);
+    const e = por.get(k) ?? { nome: l.nome.trim().replace(/\s+/g, ' '), pontos: 0 };
+    e.pontos += l.total;
+    por.set(k, e);
+  }
+  return [...por.values()].sort((a, b) => b.pontos - a.pontos).slice(0, 3).map((e, i) => ({ posicao: i + 1, nome: e.nome, pontos: e.pontos }));
+}
+
+/** Os eventos vêm do mais recente para o mais antigo: já basta quando o último carregado é de antes do mês de `hoje` (ou não há mais). */
+export function eventosJaCobremOMes(itens: readonly EventoRanking[], total: number | undefined, hoje: string): boolean {
+  if (typeof total === 'number' && itens.length >= total) return true;
+  const ultimo = itens[itens.length - 1];
+  const d = ultimo ? diaDoEvento(ultimo.data_hora) : '';
+  return d !== '' && d.slice(0, 7) < hoje.slice(0, 7);
 }

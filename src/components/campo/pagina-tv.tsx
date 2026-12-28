@@ -15,7 +15,7 @@ import { recursos } from '@/lib/api';
 import { pode } from '@/nucleo/permissoes';
 import { corDoAviso } from '@/modulos/campo/avisos-ecra';
 import { hojeEmLuanda, type EventoRanking } from '@/modulos/campo/ranking-ecra';
-import { agruparPorCanal, anunciosParaMostrar, melhorDoMes, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
+import { agruparPorCanal, anunciosParaMostrar, eventosJaCobremOMes, melhorDoMes, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
@@ -29,12 +29,26 @@ export function PaginaTv() {
   const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 100 }), []) as Carga<{ itens: AnuncioTvEcra[]; total?: number }>;
   const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvEcra[]; total?: number }>;
   const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvEcra[]; total?: number }>;
-  const eventos = useCarregar(() => (veTodas ? recursos.listar('eventos_performance_campo', { por_pagina: 200, ordem: '-data_hora' }) : Promise.resolve(null)), [veTodas]) as Carga<{ itens: EventoRanking[]; total?: number } | null>;
+  const listarPagina = recursos.listar; // várias páginas seguidas; o aviso de lista parcial usa o total acumulado abaixo
+  // Pódio: eventos do mais recente para o mais antigo, página a página até cobrir o mês (máx. 10 páginas); inativos à parte.
+  const eventos = useCarregar(async () => {
+    if (!veTodas) return null;
+    const itens: EventoRanking[] = [];
+    let total: number | undefined;
+    for (let pagina = 1; pagina <= 10; pagina++) {
+      const r = (await listarPagina('eventos_performance_campo', { por_pagina: 200, pagina, ordem: '-data_hora' })) as { itens: EventoRanking[]; total?: number };
+      itens.push(...r.itens); total = r.total;
+      if (!r.itens.length || eventosJaCobremOMes(itens, total, hojeEmLuanda())) break;
+    }
+    return { itens, total };
+  }, [veTodas]) as Carga<{ itens: EventoRanking[]; total?: number } | null>;
+  const inativos = useCarregar(() => (veTodas ? recursos.listar('colaboradores', { status: 'INATIVO', por_pagina: 200 }) : Promise.resolve(null)), [veTodas]) as Carga<{ itens: { id: string }[]; total?: number } | null>;
   const [aCurtir, setACurtir] = useState('');
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);
   const canais = agruparPorCanal(conteudos.dados?.itens ?? []);
-  const podio = melhorDoMes(eventos.dados?.itens ?? [], hojeEmLuanda(), veTodas);
+  const podioPronto = Boolean(eventos.dados && inativos.dados);
+  const podio = podioPronto ? melhorDoMes(eventos.dados?.itens ?? [], hojeEmLuanda(), veTodas, new Set((inativos.dados?.itens ?? []).map((c) => c.id))) : [];
 
   async function curtir(id: string) {
     setACurtir(id);
@@ -49,11 +63,12 @@ export function PaginaTv() {
   return (
     <div>
       <CabecalhoPagina titulo="TV TradeFlow" descricao="Anúncios e conteúdos por canal." voltarPara={null} acoes={null}>{null}</CabecalhoPagina>
-      {(conteudos.erro || anuncios.erro) && <ErroCarga erro={(conteudos.erro ?? anuncios.erro) as Error} aoTentar={() => { conteudos.recarregar(); anuncios.recarregar(); }} />}
+      {(conteudos.erro || anuncios.erro || eventos.erro || inativos.erro) && <ErroCarga erro={(conteudos.erro ?? anuncios.erro ?? eventos.erro ?? inativos.erro) as Error} aoTentar={() => { conteudos.recarregar(); anuncios.recarregar(); eventos.recarregar(); inativos.recarregar(); }} />}
       <AvisoListaParcial total={anuncios.dados?.total} carregados={anuncios.dados?.itens?.length} />
       <AvisoListaParcial total={conteudos.dados?.total} carregados={conteudos.dados?.itens?.length} />
       <AvisoListaParcial total={curtidas.dados?.total} carregados={curtidas.dados?.itens?.length} />
       {veTodas && <AvisoListaParcial total={eventos.dados?.total} carregados={eventos.dados?.itens?.length} />}
+      {veTodas && <AvisoListaParcial total={inativos.dados?.total} carregados={inativos.dados?.itens?.length} />}
       {conteudos.carregando && !conteudos.dados && <Carregando />}
       {podio.length > 0 && (
         <section className="bg-card mb-4 rounded-xl border p-3">

@@ -1,7 +1,7 @@
 // T51 — regras puras do ecrã da TV.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, melhorDoMes, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
+import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, eventosJaCobremOMes, melhorDoMes, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
 
 const c = (id: string, o: Partial<ConteudoTvEcra> = {}): ConteudoTvEcra => ({ id, titulo: id, categoria: 'EPISODIO', canal: 'Cowbell', ...o });
 
@@ -43,4 +43,18 @@ test('melhor do mês: top 3 do mês com pontos > 0; quem não vê a equipa não 
   assert.deepEqual(r.map((x) => [x.posicao, x.nome, x.pontos]), [[1, 'Bia', 50], [2, 'Ana', 30], [3, 'Carla', 10]]);
   assert.deepEqual(melhorDoMes(ev, '2026-12-28', false), []);
   assert.deepEqual(melhorDoMes([], '2026-12-28', true), []);
+});
+
+test('melhor do mês: inativos ficam de fora e cadastros com o mesmo nome somam-se', () => {
+  const e = (id: string, nome: string, pontos: number, data_hora: string) => ({ colaborador_id: id, pessoa_nome: nome, tipo: 'CHECKOUT', pontos, data_hora });
+  const ev = [e('a', 'Ana  Silva', 10, '2026-12-02T10:00:00Z'), e('a2', 'ana silva', 25, '2026-12-03T10:00:00Z'), e('b', 'Bia', 30, '2026-12-03T10:00:00Z'), e('i', 'Inativa', 90, '2026-12-03T10:00:00Z')];
+  const r = melhorDoMes(ev, '2026-12-28', true, new Set(['i']));
+  assert.deepEqual(r.map((x) => [x.posicao, x.nome, x.pontos]), [[1, 'ana silva', 35], [2, 'Bia', 30]]);
+});
+
+test('eventos do mês: continua a pedir páginas até o último evento ser de antes do mês ou não haver mais', () => {
+  const ev = (d: string) => ({ colaborador_id: 'a', data_hora: d });
+  assert.equal(eventosJaCobremOMes([ev('2026-12-20T10:00:00Z')], 500, '2026-12-28'), false);
+  assert.equal(eventosJaCobremOMes([ev('2026-12-20T10:00:00Z'), ev('2026-11-30T10:00:00Z')], 500, '2026-12-28'), true);
+  assert.equal(eventosJaCobremOMes([ev('2026-12-20T10:00:00Z')], 1, '2026-12-28'), true);
 });
