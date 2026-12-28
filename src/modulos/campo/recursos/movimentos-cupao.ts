@@ -44,6 +44,7 @@ export const movimentosCupao = definirRecurso({
     { nome: 'serie_final', rotulo: 'Série final', tipo: 'texto', max: 20 },
     { nome: 'cupao_numero', rotulo: 'Número(s) do cupão', tipo: 'texto', max: 500 },
     { nome: 'venda_id', rotulo: 'Venda', tipo: 'ref', ref: 'vendas' },
+    { nome: 'troca_id', rotulo: 'Troca registada', tipo: 'ref', ref: 'participantes_voucher', ajuda: 'Alternativa à venda: a entrega corresponde a esta troca de embalagens (cupões = vouchers da troca).' },
     { nome: 'autor_id', rotulo: 'Autor (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'entregue_por_id', rotulo: 'Entregue por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
@@ -106,7 +107,7 @@ export const movimentosCupao = definirRecurso({
       try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.promotora_id)); } catch { erros.promotora_id = 'Pessoa inexistente.'; return; }
       const pid = String(final.promotora_id);
       const saldoAntes = saldoPromotora(lidos, [pid]);
-      const loja = norm(final.loja_nome);
+      let loja = norm(final.loja_nome);
       let quantidade = Math.floor(Number(final.quantidade) || 0);
       let delta = 0;
 
@@ -117,9 +118,23 @@ export const movimentosCupao = definirRecurso({
         fixar('entregue_por_id', usuario.id); fixar('entregue_por_nome', usuario.nome);
       } else if (tipo === 'ENTREGA_CONSUMIDOR') {
         if (vazio(final.cupao_numero)) { erros.cupao_numero = 'Número do cupão é obrigatório.'; return; }
-        const venda = vazio(final.venda_id) ? null : servicos.store.todos('vendas').find((v) => v.id === final.venda_id && v.empresa_id === usuario.empresa_id && !v.arquivado);
-        if (!venda || venda.acao_id !== final.acao_id) { erros.venda_id = 'CUPOM_SEM_VENDA: a venda registada não foi encontrada nesta ação.'; return; }
-        const lista = validarListaCupoes(final.cupao_numero, Math.max(1, quantidade || 1));
+        // Contra troca registada (entregar_cupao do Base44): os cupões são os vouchers da troca, na loja da troca, uma só entrega por troca.
+        let cupoesDaTroca = 0;
+        if (!vazio(final.troca_id)) {
+          const troca = servicos.store.todos('participantes_voucher').find((r) => r.id === final.troca_id && r.empresa_id === usuario.empresa_id && !r.arquivado);
+          if (!troca || troca.acao_id !== final.acao_id) { erros.troca_id = 'CUPOM_SEM_TROCA: a troca registada não foi encontrada nesta ação.'; return; }
+          if (troca.estado_troca === 'ANULADA') { erros.troca_id = 'CUPOM_SEM_TROCA: esta troca está anulada.'; return; }
+          if (!equipa && troca.colaborador_id !== pid) { erros.troca_id = 'Esta troca foi registada por outra pessoa.'; return; }
+          const jaEntregue = todos.some((r) => r.tipo === 'ENTREGA_CONSUMIDOR' && r.troca_id === final.troca_id && !lidos.some((a) => a.tipo === 'ANULACAO' && a.anula_movimento_id === r.id));
+          if (jaEntregue) { erros.troca_id = 'Esta troca já tem os cupões entregues.'; return; }
+          cupoesDaTroca = Math.floor(Number(troca.qtd_vouchers) || 0);
+          if (cupoesDaTroca <= 0) { erros.troca_id = 'A troca não gera cupões.'; return; }
+          fixar('venda_id', null); fixar('loja_nome', String(troca.loja_nome ?? '')); loja = norm(troca.loja_nome);
+        } else {
+          const venda = vazio(final.venda_id) ? null : servicos.store.todos('vendas').find((v) => v.id === final.venda_id && v.empresa_id === usuario.empresa_id && !v.arquivado);
+          if (!venda || venda.acao_id !== final.acao_id) { erros.venda_id = 'CUPOM_SEM_VENDA: a venda registada não foi encontrada nesta ação.'; return; }
+        }
+        const lista = validarListaCupoes(final.cupao_numero, cupoesDaTroca || Math.max(1, quantidade || 1));
         if ('erro' in lista) { erros.cupao_numero = lista.erro; return; }
         quantidade = lista.numeros.length;
         const daLoja = lidos.filter((m) => m.loja === '' || m.loja === loja);
