@@ -1,7 +1,7 @@
 // T51 — regras puras do ecrã da TV.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
+import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, melhorDoMes, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
 
 const c = (id: string, o: Partial<ConteudoTvEcra> = {}): ConteudoTvEcra => ({ id, titulo: id, categoria: 'EPISODIO', canal: 'Cowbell', ...o });
 
@@ -34,4 +34,13 @@ test('curtidas: conta por conteúdo e sabe se a pessoa já curtiu', () => {
 test('curtidas: quem não vê a equipa não recebe um total (o servidor só lista as suas) — #353', () => {
   const l = [{ conteudo_id: 'a', user_id: 'u1' }];
   assert.deepEqual(resumoCurtidas(l, 'a', 'u1'), { total: null, curtiu: true });
+});
+
+test('melhor do mês: top 3 do mês com pontos > 0; quem não vê a equipa não tem pódio', () => {
+  const e = (id: string, nome: string, pontos: number, data_hora: string) => ({ colaborador_id: id, pessoa_nome: nome, tipo: 'CHECKOUT', pontos, data_hora });
+  const ev = [e('a', 'Ana', 30, '2026-12-02T10:00:00Z'), e('b', 'Bia', 50, '2026-12-03T10:00:00Z'), e('c', 'Carla', 10, '2026-12-04T10:00:00Z'), e('d', 'Dina', 5, '2026-12-05T10:00:00Z'), e('z', 'Zé', 0, '2026-12-05T10:00:00Z'), e('o', 'Outubro', 99, '2026-10-05T10:00:00Z')];
+  const r = melhorDoMes(ev, '2026-12-28', true);
+  assert.deepEqual(r.map((x) => [x.posicao, x.nome, x.pontos]), [[1, 'Bia', 50], [2, 'Ana', 30], [3, 'Carla', 10]]);
+  assert.deepEqual(melhorDoMes(ev, '2026-12-28', false), []);
+  assert.deepEqual(melhorDoMes([], '2026-12-28', true), []);
 });

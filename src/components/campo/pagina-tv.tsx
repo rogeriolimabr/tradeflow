@@ -14,7 +14,8 @@ import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { pode } from '@/nucleo/permissoes';
 import { corDoAviso } from '@/modulos/campo/avisos-ecra';
-import { agruparPorCanal, anunciosParaMostrar, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
+import { hojeEmLuanda, type EventoRanking } from '@/modulos/campo/ranking-ecra';
+import { agruparPorCanal, anunciosParaMostrar, melhorDoMes, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
@@ -28,10 +29,12 @@ export function PaginaTv() {
   const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 100 }), []) as Carga<{ itens: AnuncioTvEcra[]; total?: number }>;
   const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvEcra[]; total?: number }>;
   const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvEcra[]; total?: number }>;
+  const eventos = useCarregar(() => (veTodas ? recursos.listar('eventos_performance_campo', { por_pagina: 200, ordem: '-data_hora' }) : Promise.resolve(null)), [veTodas]) as Carga<{ itens: EventoRanking[]; total?: number } | null>;
   const [aCurtir, setACurtir] = useState('');
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);
   const canais = agruparPorCanal(conteudos.dados?.itens ?? []);
+  const podio = melhorDoMes(eventos.dados?.itens ?? [], hojeEmLuanda(), veTodas);
 
   async function curtir(id: string) {
     setACurtir(id);
@@ -50,7 +53,21 @@ export function PaginaTv() {
       <AvisoListaParcial total={anuncios.dados?.total} carregados={anuncios.dados?.itens?.length} />
       <AvisoListaParcial total={conteudos.dados?.total} carregados={conteudos.dados?.itens?.length} />
       <AvisoListaParcial total={curtidas.dados?.total} carregados={curtidas.dados?.itens?.length} />
+      {veTodas && <AvisoListaParcial total={eventos.dados?.total} carregados={eventos.dados?.itens?.length} />}
       {conteudos.carregando && !conteudos.dados && <Carregando />}
+      {podio.length > 0 && (
+        <section className="bg-card mb-4 rounded-xl border p-3">
+          <h2 className="mb-2 text-sm font-semibold">🏆 Melhor do mês</h2>
+          <ol className="grid gap-1">
+            {podio.map((l) => (
+              <li key={l.posicao + l.nome} className="flex items-center justify-between gap-2 text-sm">
+                <span className="truncate">{l.posicao}.º {l.nome}</span>
+                <span className="tabular-nums">{l.pontos} pts</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {avisos.length > 0 && (
         <ul className="mb-4 grid gap-2">
           {avisos.map((a) => (

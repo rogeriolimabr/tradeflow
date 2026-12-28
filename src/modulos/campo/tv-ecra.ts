@@ -1,6 +1,7 @@
 /** Regras puras do ecrã da TV TradeFlow (o servidor guarda e valida; isto só decide o que se mostra e em que ordem). */
 import { mesmoNomeCanal } from './tv.ts';
 import { ordenarConteudosTv } from './tv-feed.ts';
+import { quadroRanking, type EventoRanking } from './ranking-ecra.ts';
 
 export type ConteudoTvEcra = {
   id: string; titulo: string; categoria: string; canal?: string | null; descricao?: string | null;
@@ -49,4 +50,16 @@ export function agruparPorCanal(conteudos: readonly ConteudoTvEcra[]): { canal: 
 export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: string, userId: string | null | undefined, veTodas = false) {
   const deste = curtidas.filter((x) => x.conteudo_id === conteudoId);
   return { total: veTodas ? deste.length : null, curtiu: Boolean(userId) && deste.some((x) => x.user_id === userId) };
+}
+
+export type LinhaMelhorDoMes = { posicao: number; nome: string; pontos: number };
+
+/**
+ * Card «Melhor do mês» da TV: top 3 do ranking do mês (os mesmos pontos do ranking de campo, já com estornos), só quem tem pontos > 0.
+ * O servidor só lista à promotora os eventos dela, por isso o pódio só é real para quem vê a equipa (`veTodas`); para os outros é vazio
+ * (não se mostra um pódio errado). `hoje` = AAAA-MM-DD em Luanda.
+ */
+export function melhorDoMes(eventos: readonly EventoRanking[], hoje: string, veTodas: boolean): LinhaMelhorDoMes[] {
+  if (!veTodas) return [];
+  return quadroRanking(eventos, 'mes', hoje).filter((l) => l.total > 0).slice(0, 3).map((l) => ({ posicao: l.posicao, nome: l.nome, pontos: l.total }));
 }
