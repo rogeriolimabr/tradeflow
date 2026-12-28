@@ -14,7 +14,7 @@ const SO_SERVIDOR = ['status', 'decidido_por_id', 'decidido_por_nome', 'decidido
  * a promotora pede (número anterior com 5 dígitos, novo vazio ou com 5, motivo; «Outro» exige detalhe) para uma loja que lhe está atribuída
  * na ação; nasce PENDENTE; o mesmo pedido pendente no mesmo dia não se duplica; só a supervisão decide, uma só vez. Com `participante_id` (a troca),
  * aprovar troca o número anterior pelo novo na troca (histórico de→para; 409 se já corrigido ou repetido) e recusar uma troca ainda
- * EM_REVISAO anula-a, como o Base44; aprovar liberta a troca em revisão (VALIDA) se a fatura já está conferida, e recusar anula também a fatura ainda por conferir; a emissão do movimento de cupões fica para a entrega.
+ * EM_REVISAO anula-a, como o Base44; aprovar liberta a troca em revisão (VALIDA) se a fatura já está conferida, e recusar anula também a fatura ainda por conferir, se não houver outra troca ativa nela; a emissão do movimento de cupões fica para a entrega.
  */
 export const pedidosCorrecaoCupao = definirRecurso({
   nome: 'pedidos_correcao_cupao',
@@ -119,7 +119,8 @@ export const pedidosCorrecaoCupao = definirRecurso({
             servicos.registros.atualizar(usuario, 'participantes_voucher', String(troca.id), {}, { porServico: true, definir: { estado_troca: 'ANULADA', anulado_por_id: usuario.id, anulado_por_nome: usuario.nome, anulado_em: em, motivo_anulacao: `Revisão recusada: ${nota ?? 'recusada pelo supervisor'}`.slice(0, 500) } });
             let fatura = null; // a fatura ainda por conferir cai com a troca; uma já conferida não se mexe
             try { fatura = servicos.registros.obterNoEscopo(usuario, 'faturas_troca', String(troca.troca_id)); } catch { fatura = null; }
-            if (fatura?.estado === 'EM_REVISAO') servicos.registros.atualizar(usuario, 'faturas_troca', String(fatura.id), {}, { porServico: true, definir: { estado: 'ANULADA', conferido_por_id: usuario.id, conferido_por_nome: usuario.nome, conferido_em: em, motivo_revisao: `Correção de cupão recusada: ${nota ?? 'recusada pelo supervisor'}`.slice(0, 500) } });
+            const outraTrocaAtiva = servicos.store.todos('participantes_voucher').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.troca_id === troca.troca_id && r.id !== troca.id && r.estado_troca !== 'ANULADA'); // a fatura pode ter várias trocas: só cai com a última
+            if (fatura?.estado === 'EM_REVISAO' && !outraTrocaAtiva) servicos.registros.atualizar(usuario, 'faturas_troca', String(fatura.id), {}, { porServico: true, definir: { estado: 'ANULADA', conferido_por_id: usuario.id, conferido_por_nome: usuario.nome, conferido_em: em, motivo_revisao: `Correção de cupão recusada: ${nota ?? 'recusada pelo supervisor'}`.slice(0, 500) } });
           }
         }
         return servicos.registros.atualizar(usuario, 'pedidos_correcao_cupao', String(registro.id), {}, { porServico: true, definir: {

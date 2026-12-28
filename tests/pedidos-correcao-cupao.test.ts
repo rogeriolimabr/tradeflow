@@ -115,3 +115,21 @@ test('trava: pedido ligado a uma troca — aprovar troca o número com históric
     assert.equal(t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(d.id)).estado_troca, 'EM_REVISAO');
   } finally { t.fechar(); }
 });
+
+test('issue 501: recusar a correção só anula a fatura por conferir se não houver outra troca ativa nela', () => {
+  const { t, acao, promotor } = cenario();
+  try {
+    const f = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '9', loja_nome: 'Kero Talatona', data_fatura: '2026-12-10', valor_kz: 9000 });
+    const troca = (tel: string, nums: string, rid: string) => t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: f.id, nome_completo: 'João Silva', telefone: tel,
+      embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 1 }]), request_id: rid, voucher_numero: nums, origem_cupom: 'CAMARA_SISTEMA', foto_cupom_uri: 'uri://f' });
+    const a = troca('921000001', '60001,60002', 'r-a');
+    const b = troca('921000002', '70001,70002', 'r-b');
+    const p = t.registros.criar(promotor, 'pedidos_correcao_cupao', { ...base, acao_id: acao.id, participante_id: a.id, numero_anterior: '60001', numero_novo: '60009' });
+    t.registros.executarAcao(t.gestor1, 'pedidos_correcao_cupao', String(p.id), 'recusar');
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(a.id)).estado_troca, 'ANULADA');
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'faturas_troca', String(f.id)).estado, 'EM_REVISAO'); // a outra troca ainda precisa dela
+    t.registros.executarAcao(t.gestor1, 'faturas_troca', String(f.id), 'conferir'); // a outra troca pode ser confirmada
+    t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(b.id), 'confirmar');
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(b.id)).estado_troca, 'VALIDA');
+  } finally { t.fechar(); }
+});
