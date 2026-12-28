@@ -101,5 +101,17 @@ test('trava: pedido ligado a uma troca — aprovar troca o número com históric
     const depB = t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(b.id));
     assert.equal(depB.estado_troca, antes === 'EM_REVISAO' ? 'ANULADA' : antes);
     assert.equal(depB.voucher_numero, '20001,20002'); // recusar nunca troca o número
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'faturas_troca', String(b.troca_id)).estado, 'ANULADA'); // a fatura por conferir cai com a troca
+    // aprovar uma correção numa troca em revisão com a fatura conferida liberta a troca
+    const c = troca('3', '30001,30002');
+    t.registros.executarAcao(t.gestor1, 'faturas_troca', String(c.troca_id), 'conferir');
+    const r = t.registros.criar(promotor, 'pedidos_correcao_cupao', { ...base, acao_id: acao.id, participante_id: c.id, numero_anterior: '30001', numero_novo: '30009' });
+    t.registros.executarAcao(t.gestor1, 'pedidos_correcao_cupao', String(r.id), 'aprovar');
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(c.id)).estado_troca, 'VALIDA');
+    // com a fatura ainda por conferir, aprovar corrige o número mas a troca espera
+    const d = troca('4', '40001,40002');
+    const r2 = t.registros.criar(promotor, 'pedidos_correcao_cupao', { ...base, acao_id: acao.id, participante_id: d.id, numero_anterior: '40001', numero_novo: '40009' });
+    t.registros.executarAcao(t.gestor1, 'pedidos_correcao_cupao', String(r2.id), 'aprovar');
+    assert.equal(t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(d.id)).estado_troca, 'EM_REVISAO');
   } finally { t.fechar(); }
 });
