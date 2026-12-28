@@ -176,6 +176,7 @@ test('entrega ao consumidor contra troca registada: cupões = vouchers da troca,
   const n = Number(troca.qtd_vouchers);
   assert.ok(n >= 1);
   const nums = (ini: number) => Array.from({ length: n }, (_, i) => String(ini + i)).join(' ');
+  // tipo-unknown: campos livres do pedido de teste
   const entregar = (extra: Record<string, unknown>, quem = promotor) => t.registros.criar(quem, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', ...extra } as never);
   assert.ok(erroDe(() => entregar({ troca_id: 'nao-existe', cupao_numero: nums(50001) })).detalhes?.erros?.troca_id); // troca inexistente
   assert.ok(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: `${nums(50001)} 50009` })).detalhes?.erros?.cupao_numero); // quantidade diferente dos vouchers
