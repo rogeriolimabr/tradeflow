@@ -119,7 +119,7 @@ export const movimentosCupao = definirRecurso({
       } else if (tipo === 'ENTREGA_CONSUMIDOR') {
         if (vazio(final.cupao_numero)) { erros.cupao_numero = 'Número do cupão é obrigatório.'; return; }
         // Contra troca registada (entregar_cupao do Base44): os cupões são os vouchers da troca, na loja da troca, uma só entrega por troca.
-        let cupoesDaTroca = 0; let numerosDaTroca: string[] = [];
+        let cupoesDaTroca = 0; let numerosDaTroca: string[] = []; let deOutrasTrocas: string[] = [];
         if (!vazio(final.troca_id)) {
           const troca = servicos.store.todos('participantes_voucher').find((r) => r.id === final.troca_id && r.empresa_id === usuario.empresa_id && !r.arquivado);
           if (!troca || troca.acao_id !== final.acao_id) { erros.troca_id = 'CUPOM_SEM_TROCA: a troca registada não foi encontrada nesta ação.'; return; }
@@ -129,6 +129,8 @@ export const movimentosCupao = definirRecurso({
           if (jaEntregue) { erros.troca_id = 'Esta troca já tem os cupões entregues.'; return; }
           cupoesDaTroca = Math.floor(Number(troca.qtd_vouchers) || 0);
           numerosDaTroca = String(troca.voucher_numero ?? '').split(',').map((n) => n.trim()).filter(Boolean);
+          deOutrasTrocas = servicos.store.todos('participantes_voucher').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id && r.id !== troca.id && r.estado_troca !== 'ANULADA')
+            .flatMap((r) => String(r.voucher_numero ?? '').split(',').map((n) => n.trim()).filter(Boolean));
           if (cupoesDaTroca <= 0) { erros.troca_id = 'A troca não gera cupões.'; return; }
           fixar('venda_id', null); fixar('loja_nome', String(troca.loja_nome ?? '')); loja = norm(troca.loja_nome);
         } else {
@@ -140,7 +142,7 @@ export const movimentosCupao = definirRecurso({
         quantidade = lista.numeros.length;
         if (numerosDaTroca.length && [...numerosDaTroca].sort().join(',') !== [...lista.numeros].sort().join(',')) { erros.cupao_numero = `Os cupões entregues têm de ser os da troca (${numerosDaTroca.join(', ')}).`; return; }
         const daLoja = lidos.filter((m) => m.loja === '' || m.loja === loja);
-        const usados = numerosUsados(daLoja);
+        const usados = numerosUsados(daLoja, deOutrasTrocas);
         const blocos = blocosDaLoja(daLoja, usados);
         const veredito = verificarCupoesTroca(blocos, usados, lista.numeros);
         const fora = veredito.find((v) => v.fora_bloco);

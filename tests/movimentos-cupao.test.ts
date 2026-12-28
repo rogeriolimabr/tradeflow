@@ -169,7 +169,7 @@ test('transferência: só supervisão, origem≠destino, saldo; cria o par (−q
 
 test('entrega ao consumidor contra troca registada: cupões = vouchers da troca, loja da troca, uma entrega por troca, anular liberta', () => {
   const { t, acao, promotor, entrega } = cenario();
-  entrega(10, '50001', '50010');
+  entrega(20, '50001', '50020');
   const fatura = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '100', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
   const troca = t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: fatura.id, nome_completo: 'João Silva', telefone: '923 456 789',
     embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-1' });
@@ -198,6 +198,10 @@ test('entrega ao consumidor contra troca registada: cupões = vouchers da troca,
   assert.equal(ok.saldo_delta, -n); assert.equal(ok.quantidade, n); assert.equal(ok.loja_nome, 'Kero Kilamba'); assert.equal(ok.venda_id, null);
   assert.match(String(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: nums(50005) })).detalhes?.erros?.troca_id), /já tem/); // uma entrega por troca
   t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ANULACAO', anula_movimento_id: ok.id, motivo: 'engano' });
-  const de_novo = entregar({ troca_id: troca.id, cupao_numero: nums(50005) });
+  // números atribuídos a outra troca não se entregam a esta; a outra troca entrega os seus
+  assert.match(String(erroDe(() => entregar({ troca_id: troca.id, cupao_numero: nums(50006) })).detalhes?.erros?.cupao_numero), /usado/);
+  const de_novo = entregar({ troca_id: troca.id, cupao_numero: nums(50011) }); // os números do movimento anulado continuam queimados
   assert.equal(de_novo.saldo_delta, -n);
+  const propria = entregar({ troca_id: comNumeros.id, cupao_numero: nums(50006) });
+  assert.equal(propria.saldo_delta, -n);
 });
