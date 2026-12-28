@@ -1,6 +1,6 @@
 /** Regras puras do ecrã da TV TradeFlow (o servidor guarda e valida; isto só decide o que se mostra e em que ordem). */
 import { mesmoNomeCanal } from './tv.ts';
-import { ordenarConteudosTv } from './tv-feed.ts';
+import { ordenarConteudosTv, podioMelhorDoMes, type LinhaPodioTv, type RegistoPodioTv } from './tv-feed.ts';
 
 export type ConteudoTvEcra = {
   id: string; titulo: string; categoria: string; canal?: string | null; descricao?: string | null;
@@ -49,4 +49,18 @@ export function agruparPorCanal(conteudos: readonly ConteudoTvEcra[]): { canal: 
 export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: string, userId: string | null | undefined, veTodas = false) {
   const deste = curtidas.filter((x) => x.conteudo_id === conteudoId);
   return { total: veTodas ? deste.length : null, curtiu: Boolean(userId) && deste.some((x) => x.user_id === userId) };
+}
+
+export type DiarioPodioTv = { colaborador_id?: string | null; colaborador_nome?: string | null; acao_nome?: string | null; data?: string | null; status?: string | null; pontos_ganhos?: number | null };
+
+/**
+ * Card «Melhor do mês» do ecrã `/tv`: só os diários FINALIZADOS entram (os pontos do dia só existem aí), com a ação como «loja».
+ * O servidor só lista à promotora os diários dela, por isso o card só é real para quem vê a equipa (`veTodas`); para os outros é `null`.
+ */
+export function melhorDoMesParaTv(diarios: readonly DiarioPodioTv[], hoje: string, veTodas: boolean): { podio: LinhaPodioTv[]; sem_dados: boolean } | null {
+  if (!veTodas) return null;
+  const registos: RegistoPodioTv[] = diarios
+    .filter((d) => d.status === 'FINALIZADO')
+    .map((d) => ({ colaborador_id: d.colaborador_id, colaborador_nome: d.colaborador_nome, ponto: d.acao_nome, data: d.data, pontos_ganhos: d.pontos_ganhos }));
+  return podioMelhorDoMes(registos, hoje.slice(0, 7));
 }

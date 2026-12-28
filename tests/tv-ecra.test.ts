@@ -1,7 +1,7 @@
 // T51 — regras puras do ecrã da TV.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
+import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, melhorDoMesParaTv, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
 
 const c = (id: string, o: Partial<ConteudoTvEcra> = {}): ConteudoTvEcra => ({ id, titulo: id, categoria: 'EPISODIO', canal: 'Cowbell', ...o });
 
@@ -34,4 +34,18 @@ test('curtidas: conta por conteúdo e sabe se a pessoa já curtiu', () => {
 test('curtidas: quem não vê a equipa não recebe um total (o servidor só lista as suas) — #353', () => {
   const l = [{ conteudo_id: 'a', user_id: 'u1' }];
   assert.deepEqual(resumoCurtidas(l, 'a', 'u1'), { total: null, curtiu: true });
+});
+
+test('melhor do mês: só diários FINALIZADOS do mês, ação como loja; quem não vê a equipa não recebe o card', () => {
+  const d = [
+    { colaborador_id: 'p1', colaborador_nome: 'Ana', acao_nome: 'Loja A', data: '2026-12-02', status: 'FINALIZADO', pontos_ganhos: 10 },
+    { colaborador_id: 'p1', colaborador_nome: 'Ana', acao_nome: 'Loja A', data: '2026-12-03', status: 'FINALIZADO', pontos_ganhos: 5 },
+    { colaborador_id: 'p2', colaborador_nome: 'Rui', acao_nome: 'Loja B', data: '2026-12-02', status: 'FINALIZADO', pontos_ganhos: 12 },
+    { colaborador_id: 'p2', colaborador_nome: 'Rui', acao_nome: 'Loja B', data: '2026-12-04', status: 'RASCUNHO', pontos_ganhos: 99 },
+    { colaborador_id: 'p2', colaborador_nome: 'Rui', acao_nome: 'Loja B', data: '2026-11-30', status: 'FINALIZADO', pontos_ganhos: 99 },
+  ];
+  const r = melhorDoMesParaTv(d, '2026-12-28', true);
+  assert.deepEqual(r?.podio.map((x) => [x.nome, x.pontos, x.dias, x.loja]), [['Ana', 15, 2, 'Loja A'], ['Rui', 12, 1, 'Loja B']]);
+  assert.equal(melhorDoMesParaTv([], '2026-12-28', true)?.sem_dados, true);
+  assert.equal(melhorDoMesParaTv(d, '2026-12-28', false), null);
 });

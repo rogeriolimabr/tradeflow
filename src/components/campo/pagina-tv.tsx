@@ -14,7 +14,7 @@ import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
 import { pode } from '@/nucleo/permissoes';
 import { corDoAviso } from '@/modulos/campo/avisos-ecra';
-import { agruparPorCanal, anunciosParaMostrar, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
+import { agruparPorCanal, anunciosParaMostrar, melhorDoMesParaTv, type DiarioPodioTv, resumoCurtidas, type AnuncioTvEcra, type ConteudoTvEcra, type CurtidaTvEcra } from '@/modulos/campo/tv-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 type ErroDeApi = Error & { erros?: Record<string, string> };
@@ -28,10 +28,12 @@ export function PaginaTv() {
   const anuncios = useCarregar(() => recursos.listar('anuncios_tv', { por_pagina: 100 }), []) as Carga<{ itens: AnuncioTvEcra[]; total?: number }>;
   const conteudos = useCarregar(() => recursos.listar('conteudos_tv', { por_pagina: 200 }), []) as Carga<{ itens: ConteudoTvEcra[]; total?: number }>;
   const curtidas = useCarregar(() => recursos.listar('curtidas_tv', { por_pagina: 200 }), []) as Carga<{ itens: CurtidaTvEcra[]; total?: number }>;
+  const diarios = useCarregar(() => (veTodas ? recursos.listar('registos_diarios', { por_pagina: 200 }) : Promise.resolve({ itens: [] as DiarioPodioTv[], total: 0 })), [veTodas]) as Carga<{ itens: DiarioPodioTv[]; total?: number }>;
   const [aCurtir, setACurtir] = useState('');
   const hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Luanda' });
   const avisos = anunciosParaMostrar(anuncios.dados?.itens ?? [], hoje);
   const canais = agruparPorCanal(conteudos.dados?.itens ?? []);
+  const melhor = melhorDoMesParaTv(diarios.dados?.itens ?? [], hoje, veTodas);
 
   async function curtir(id: string) {
     setACurtir(id);
@@ -49,8 +51,24 @@ export function PaginaTv() {
       {(conteudos.erro || anuncios.erro) && <ErroCarga erro={(conteudos.erro ?? anuncios.erro) as Error} aoTentar={() => { conteudos.recarregar(); anuncios.recarregar(); }} />}
       <AvisoListaParcial total={anuncios.dados?.total} carregados={anuncios.dados?.itens?.length} />
       <AvisoListaParcial total={conteudos.dados?.total} carregados={conteudos.dados?.itens?.length} />
+      <AvisoListaParcial total={diarios.dados?.total} carregados={diarios.dados?.itens?.length} />
       <AvisoListaParcial total={curtidas.dados?.total} carregados={curtidas.dados?.itens?.length} />
       {conteudos.carregando && !conteudos.dados && <Carregando />}
+      {melhor && (
+        <section className="bg-card mb-4 rounded-xl border p-3">
+          <h2 className="mb-2 text-sm font-semibold">Melhor do mês</h2>
+          {melhor.sem_dados ? <p className="text-muted-foreground text-sm">Sem diários finalizados este mês.</p> : (
+            <ol className="grid gap-1 text-sm">
+              {melhor.podio.map((l, i) => (
+                <li key={l.nome} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{['🥇', '🥈', '🥉'][i]} {l.nome}{l.loja ? ` · ${l.loja}` : ''}</span>
+                  <span className="shrink-0 font-medium">{l.pontos} pts · {l.dias} d</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
       {avisos.length > 0 && (
         <ul className="mb-4 grid gap-2">
           {avisos.map((a) => (
