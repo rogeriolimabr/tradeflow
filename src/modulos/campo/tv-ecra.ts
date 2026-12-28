@@ -51,16 +51,16 @@ export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: s
   return { total: veTodas ? deste.length : null, curtiu: Boolean(userId) && deste.some((x) => x.user_id === userId) };
 }
 
-export type DiarioPodioTv = { colaborador_id?: string | null; colaborador_nome?: string | null; acao_nome?: string | null; data?: string | null; status?: string | null; pontos_ganhos?: number | null };
+export type DiarioPodioTv = { acao_id?: string | null; colaborador_id?: string | null; colaborador_nome?: string | null; acao_nome?: string | null; data?: string | null; status?: string | null; pontos_ganhos?: number | null };
 
-/** Chave pessoa+dia que liga um diário à presença cujo check-out foi revertido (os pontos desse dia são estornados). */
-export const chaveDiaDaPessoa = (colaboradorId: string | null | undefined, data: string | null | undefined): string => `${colaboradorId ?? ''}|${data ?? ''}`;
+/** Chave pessoa+dia+ação que liga um diário à presença cujo check-out foi revertido (os pontos desse dia são estornados). */
+export const chaveDiaDaPessoa = (colaboradorId: string | null | undefined, data: string | null | undefined, acaoId?: string | null): string => `${colaboradorId ?? ''}|${data ?? ''}|${acaoId ?? ''}`;
 
-export type PresencaRevertidaTv = { colaborador_id?: string | null; data?: string | null; checkout_revertido?: boolean | null; checkout_em?: string | null };
+export type PresencaRevertidaTv = { acao_id?: string | null; colaborador_id?: string | null; data?: string | null; checkout_revertido?: boolean | null; checkout_em?: string | null };
 
 /** Dias com check-out revertido e ainda sem novo check-out (um check-out refeito depois da reversão volta a contar). */
 export function diasRevertidos(presencas: readonly PresencaRevertidaTv[]): Set<string> {
-  return new Set(presencas.filter((p) => p.checkout_revertido && !String(p.checkout_em ?? '').trim()).map((p) => chaveDiaDaPessoa(p.colaborador_id, p.data)));
+  return new Set(presencas.filter((p) => p.checkout_revertido && !String(p.checkout_em ?? '').trim()).map((p) => chaveDiaDaPessoa(p.colaborador_id, p.data, p.acao_id)));
 }
 
 /** O pódio só é fiável com as listas completas: com mais registos no servidor do que os carregados, o card não se mostra (em vez de um vencedor errado). */
@@ -77,7 +77,8 @@ export async function paginarDiariosDoMes(mes: string, listarPagina: (pagina: nu
     const r = await listarPagina(pagina);
     if (pagina === 1) totalServidor = r.total ?? r.itens.length;
     itens.push(...r.itens);
-    if (r.itens.length < porPagina || (r.itens[r.itens.length - 1]?.data ?? '') < `${mes}-01`) return { itens, total: itens.length };
+    // O servidor repete a última página se se pedir além dela: parar quando já se tem tudo.
+    if (r.itens.length < porPagina || itens.length >= totalServidor || (r.itens[r.itens.length - 1]?.data ?? '') < `${mes}-01`) return { itens, total: itens.length };
   }
   return { itens, total: totalServidor };
 }
@@ -91,6 +92,6 @@ export function melhorDoMesParaTv(diarios: readonly DiarioPodioTv[], hoje: strin
   if (!veTodas) return null;
   const registos: RegistoPodioTv[] = diarios
     .filter((d) => d.status === 'FINALIZADO' && d.colaborador_id && ativos.has(d.colaborador_id))
-    .map((d) => ({ colaborador_id: d.colaborador_id, colaborador_nome: d.colaborador_nome, ponto: d.acao_nome, data: d.data, pontos_ganhos: d.pontos_ganhos, checkout_revertido: revertidos.has(chaveDiaDaPessoa(d.colaborador_id, d.data)) }));
+    .map((d) => ({ colaborador_id: d.colaborador_id, colaborador_nome: d.colaborador_nome, ponto: d.acao_nome, data: d.data, pontos_ganhos: d.pontos_ganhos, checkout_revertido: revertidos.has(chaveDiaDaPessoa(d.colaborador_id, d.data, d.acao_id)) }));
   return podioMelhorDoMes(registos, hoje.slice(0, 7));
 }

@@ -63,10 +63,10 @@ test('melhor do mês: só pessoas ativas (inativas e arquivadas ficam fora) e o 
 
 test('melhor do mês: check-out revertido só tira o dia enquanto não houver novo check-out; listas cortadas não servem', () => {
   const r = diasRevertidos([
-    { colaborador_id: 'p1', data: '2026-12-02', checkout_revertido: true, checkout_em: null },
-    { colaborador_id: 'p1', data: '2026-12-03', checkout_revertido: true, checkout_em: '2026-12-03T18:00:00Z' },
+    { colaborador_id: 'p1', acao_id: 'a1', data: '2026-12-02', checkout_revertido: true, checkout_em: null },
+    { colaborador_id: 'p1', acao_id: 'a1', data: '2026-12-03', checkout_revertido: true, checkout_em: '2026-12-03T18:00:00Z' },
   ]);
-  assert.deepEqual([...r], [chaveDiaDaPessoa('p1', '2026-12-02')]);
+  assert.deepEqual([...r], [chaveDiaDaPessoa('p1', '2026-12-02', 'a1')]);
   assert.deepEqual([listaCompleta(5, 5), listaCompleta(201, 200), listaCompleta(undefined, 3)], [true, false, true]);
 });
 
@@ -81,4 +81,21 @@ test('diários do mês: pagina até sair do mês e marca a lista incompleta se o
   const cortada = await paginarDiariosDoMes('2026-12', async () => ({ itens: dia(2, '2026-12-10'), total: 50 }), 2, 3);
   assert.equal(cortada.itens.length, 6);
   assert.equal(listaCompleta(cortada.total, cortada.itens.length), false);
+});
+
+test('melhor do mês: a reversão numa ação não tira o diário de outra ação no mesmo dia', () => {
+  const d = [
+    { colaborador_id: 'p1', colaborador_nome: 'Ana', acao_id: 'a1', acao_nome: 'Loja A', data: '2026-12-02', status: 'FINALIZADO', pontos_ganhos: 10 },
+    { colaborador_id: 'p1', colaborador_nome: 'Ana', acao_id: 'a2', acao_nome: 'Loja B', data: '2026-12-02', status: 'FINALIZADO', pontos_ganhos: 6 },
+  ];
+  const rev = diasRevertidos([{ colaborador_id: 'p1', acao_id: 'a1', data: '2026-12-02', checkout_revertido: true }]);
+  assert.deepEqual(melhorDoMesParaTv(d, '2026-12-28', true, new Set(['p1']), rev)?.podio.map((x) => [x.pontos, x.loja]), [[6, 'Loja B']]);
+});
+
+test('diários do mês: total múltiplo da página não repete a última página', async () => {
+  const pg = Array.from({ length: 2 }, () => ({ colaborador_id: 'p1', data: '2026-12-10', status: 'FINALIZADO' }));
+  const pedidas: number[] = [];
+  const r = await paginarDiariosDoMes('2026-12', async (p) => { pedidas.push(p); return { itens: pg, total: 4 }; }, 2); // o servidor repete a última página
+  assert.deepEqual(pedidas, [1, 2]);
+  assert.equal(r.itens.length, 4);
 });
