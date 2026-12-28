@@ -1,7 +1,7 @@
 // T51 — regras puras do ecrã da TV.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agruparPorCanal, anunciosParaMostrar, conteudosVisiveis, melhorDoMesParaTv, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
+import { agruparPorCanal, anunciosParaMostrar, chaveDiaDaPessoa, conteudosVisiveis, melhorDoMesParaTv, resumoCurtidas, type ConteudoTvEcra } from '../src/modulos/campo/tv-ecra.ts';
 
 const c = (id: string, o: Partial<ConteudoTvEcra> = {}): ConteudoTvEcra => ({ id, titulo: id, categoria: 'EPISODIO', canal: 'Cowbell', ...o });
 
@@ -48,4 +48,15 @@ test('melhor do mês: só diários FINALIZADOS do mês, ação como loja; quem n
   assert.deepEqual(r?.podio.map((x) => [x.nome, x.pontos, x.dias, x.loja]), [['Ana', 15, 2, 'Loja A'], ['Rui', 12, 1, 'Loja B']]);
   assert.equal(melhorDoMesParaTv([], '2026-12-28', true)?.sem_dados, true);
   assert.equal(melhorDoMesParaTv(d, '2026-12-28', false), null);
+});
+
+test('melhor do mês: pessoas inativas não entram e o dia com check-out revertido é descontado', () => {
+  const d = [
+    { colaborador_id: 'p1', colaborador_nome: 'Ana', acao_nome: 'Loja A', data: '2026-12-02', status: 'FINALIZADO', pontos_ganhos: 10 },
+    { colaborador_id: 'p1', colaborador_nome: 'Ana', acao_nome: 'Loja A', data: '2026-12-03', status: 'FINALIZADO', pontos_ganhos: 7 },
+    { colaborador_id: 'p2', colaborador_nome: 'Rui', acao_nome: 'Loja B', data: '2026-12-02', status: 'FINALIZADO', pontos_ganhos: 50 },
+  ];
+  const r = melhorDoMesParaTv(d, '2026-12-28', true, new Set(['p2']), new Set([chaveDiaDaPessoa('p1', '2026-12-03')]));
+  assert.deepEqual(r?.podio.map((x) => [x.nome, x.pontos, x.dias]), [['Ana', 10, 1]]);
+  assert.equal(melhorDoMesParaTv(d, '2026-12-28', true, new Set(['p1', 'p2']))?.sem_dados, true);
 });

@@ -53,14 +53,18 @@ export function resumoCurtidas(curtidas: readonly CurtidaTvEcra[], conteudoId: s
 
 export type DiarioPodioTv = { colaborador_id?: string | null; colaborador_nome?: string | null; acao_nome?: string | null; data?: string | null; status?: string | null; pontos_ganhos?: number | null };
 
+/** Chave pessoa+dia que liga um diário à presença cujo check-out foi revertido (os pontos desse dia são estornados). */
+export const chaveDiaDaPessoa = (colaboradorId: string | null | undefined, data: string | null | undefined): string => `${colaboradorId ?? ''}|${data ?? ''}`;
+
 /**
  * Card «Melhor do mês» do ecrã `/tv`: só os diários FINALIZADOS entram (os pontos do dia só existem aí), com a ação como «loja».
+ * Mantém as travas do pódio (T51k): `inativos` (ids) não contam e os dias com check-out revertido (`revertidos`, chaves de `chaveDiaDaPessoa`) são descontados.
  * O servidor só lista à promotora os diários dela, por isso o card só é real para quem vê a equipa (`veTodas`); para os outros é `null`.
  */
-export function melhorDoMesParaTv(diarios: readonly DiarioPodioTv[], hoje: string, veTodas: boolean): { podio: LinhaPodioTv[]; sem_dados: boolean } | null {
+export function melhorDoMesParaTv(diarios: readonly DiarioPodioTv[], hoje: string, veTodas: boolean, inativos: ReadonlySet<string> = new Set(), revertidos: ReadonlySet<string> = new Set()): { podio: LinhaPodioTv[]; sem_dados: boolean } | null {
   if (!veTodas) return null;
   const registos: RegistoPodioTv[] = diarios
     .filter((d) => d.status === 'FINALIZADO')
-    .map((d) => ({ colaborador_id: d.colaborador_id, colaborador_nome: d.colaborador_nome, ponto: d.acao_nome, data: d.data, pontos_ganhos: d.pontos_ganhos }));
-  return podioMelhorDoMes(registos, hoje.slice(0, 7));
+    .map((d) => ({ colaborador_id: d.colaborador_id, colaborador_nome: d.colaborador_nome, ponto: d.acao_nome, data: d.data, pontos_ganhos: d.pontos_ganhos, checkout_revertido: revertidos.has(chaveDiaDaPessoa(d.colaborador_id, d.data)) }));
+  return podioMelhorDoMes(registos, hoje.slice(0, 7), inativos);
 }
