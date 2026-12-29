@@ -7,8 +7,9 @@ import { dataDeLuanda, veEquipa } from '../regras.js';
 import { listaDeTextosJson, passoVisivel } from '../itens-roteiro.ts';
 import { pendenciasDoMeuDia, resumoDiaAnterior, trintaDiasAnteriores, type DiaAnteriorSupervisor } from '../presenca-supervisor.ts';
 
-type Lista = { filtrar(u: Usuario, r: string, f?: Record<string, string>): Registro[]; obter?: unknown };
+type Lista = { filtrar(u: Usuario, r: string, f?: Record<string, string>): Registro[] };
 type Servicos = { registros: Lista };
+type PresencaDia = Parameters<typeof resumoDiaAnterior>[0]['presenca']; // tipo-unknown: registo genérico lido só pelos campos da regra
 const DIA = /^\d{4}-\d{2}-\d{2}$/;
 const txt = (v: unknown): string => String(v ?? '').trim(); // tipo-unknown: campo de registo genérico
 
@@ -18,7 +19,7 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
   };
 
   function contexto(usuario: Usuario) {
-    if (!veEquipa((a, c) => pode(usuario, a, c))) throw new ErroHttp(403, 'Esta leitura é para a supervisão.');
+    if (!veEquipa((a: string, c: string) => pode(usuario, a, c))) throw new ErroHttp(403, 'Esta leitura é para a supervisão.');
     const gestao = pode(usuario, 'arquivar', 'presencas_supervisor_campo');
     const pessoa = String(usuario.colaborador_id ?? '');
     if (!pessoa && !gestao) throw new ErroHttp(422, 'O seu acesso não está ligado a uma ficha de colaborador.');
@@ -29,7 +30,7 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
   }
 
   /** Loja visitada no dia = há troca (não anulada), contagem ou check diário; faturas em revisão contam sempre. */
-  function estadoLoja(u: Usuario, loja: string, dia: string, d: { trocas: Registro[]; contagens: Registro[]; faturas: Registro[] }) {
+  function estadoLoja(loja: string, dia: string, d: { trocas: Registro[]; contagens: Registro[]; faturas: Registro[] }) {
     const trocas = d.trocas.filter((t) => txt(t.loja_nome) === loja && t.data === dia && t.estado_troca !== 'ANULADA').length;
     const contagens = d.contagens.filter((c) => txt(c.loja_nome) === loja && c.data === dia).length;
     return { visitada: trocas > 0 || contagens > 0, trocas, contagens, faturas_revisao: d.faturas.filter((f) => txt(f.loja_nome) === loja).length };
@@ -52,7 +53,7 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
     const dia = DIA.test(consulta.data ?? '') && String(consulta.data) <= hoje ? String(consulta.data) : hoje;
     const presenca = ler(usuario, 'presencas_supervisor_campo', { data: dia }).find((p) => p.colaborador_id === c.pessoa) ?? null;
     const d = dados(usuario);
-    const rota = c.lojas.map((loja) => ({ loja, ...estadoLoja(usuario, loja, dia, d), em_curso: !!presenca && txt(presenca.checkin_loja) === loja && !presenca.checkout_em }));
+    const rota = c.lojas.map((loja) => ({ loja, ...estadoLoja(loja, dia, d), em_curso: !!presenca && txt(presenca.checkin_loja) === loja && !presenca.checkout_em }));
     const ativ = atividades(usuario, c.acoes, c.pessoa, dia, funcaoDe(usuario));
     const trocasTotal = d.trocas.filter((t) => t.colaborador_id === c.pessoa && t.data === dia && t.estado_troca !== 'ANULADA').length;
     const contagensTotal = d.contagens.filter((x) => x.colaborador_id === c.pessoa && x.data === dia).length;
@@ -69,10 +70,10 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
     const d = dados(usuario);
     const dias: DiaAnteriorSupervisor[] = [];
     for (const dia of trintaDiasAnteriores(dataDeLuanda())) {
-      const visitadas = c.lojas.filter((l) => estadoLoja(usuario, l, dia, d).visitada);
+      const visitadas = c.lojas.filter((l) => estadoLoja(l, dia, d).visitada);
       const ativ = atividades(usuario, c.acoes, c.pessoa, dia, funcaoDe(usuario));
       const r = resumoDiaAnterior({
-        data: dia, presenca: presencas.find((p) => p.data === dia) ?? null, lojasVisitadas: visitadas,
+        data: dia, presenca: (presencas.find((p) => p.data === dia) ?? null) as PresencaDia, lojasVisitadas: visitadas,
         lojasFalhadas: c.lojas.filter((l) => !visitadas.includes(l)), atividadesConcluidas: ativ.concluidas, atividadesTotal: ativ.total,
       });
       if (r) dias.push(r);
