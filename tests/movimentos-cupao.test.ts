@@ -231,3 +231,19 @@ test('issue 513: a venda não usa números de uma troca; anular a entrega da tro
   t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(b.id), 'corrigir');
   assert.equal(entregar({ troca_id: b.id, cupao_numero: '50011 50012 50017 50018' }).saldo_delta, -4);
 });
+
+test('registo simples: um cupão do bloco, sem venda nem troca; recusa fora do bloco, repetido, vários e sem saldo', () => {
+  const { t, acao, promotor, entrega } = cenario();
+  entrega(2, '50001', '50002');
+  // tipo-unknown: campos livres do pedido de teste
+  const simples = (extra: Record<string, unknown>) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', registo_simples: true, loja_nome: 'Kero Kilamba', ...extra } as never);
+  assert.ok(erroDe(() => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', cupao_numero: '50001', loja_nome: 'Kero Kilamba' })).detalhes?.erros?.venda_id); // sem a marca continua a exigir venda
+  assert.match(String(erroDe(() => simples({ cupao_numero: '59999' })).detalhes?.erros?.cupao_numero), /CUPAO_FORA_DO_BLOCO/);
+  assert.ok(erroDe(() => simples({ cupao_numero: '50001 50002' })).detalhes?.erros?.cupao_numero);
+  assert.ok(erroDe(() => simples({ cupao_numero: '50001', venda_id: 'x' })).detalhes?.erros?.venda_id);
+  const ok = simples({ cupao_numero: '50001' });
+  assert.equal(ok.saldo_delta, -1); assert.equal(ok.saldo_apos, 1); assert.equal(ok.venda_id, null);
+  assert.match(String(erroDe(() => simples({ cupao_numero: '50001' })).detalhes?.erros?.cupao_numero), /já foi usado/);
+  simples({ cupao_numero: '50002' });
+  assert.match(String(erroDe(() => simples({ cupao_numero: '50002' })).detalhes?.erros?.cupao_numero), /já foi usado|SALDO/);
+});

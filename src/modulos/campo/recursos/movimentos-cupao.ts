@@ -45,6 +45,7 @@ export const movimentosCupao = definirRecurso({
     { nome: 'cupao_numero', rotulo: 'Número(s) do cupão', tipo: 'texto', max: 500 },
     { nome: 'venda_id', rotulo: 'Venda', tipo: 'ref', ref: 'vendas' },
     { nome: 'troca_id', rotulo: 'Troca registada', tipo: 'ref', ref: 'participantes_voucher', ajuda: 'Alternativa à venda: a entrega corresponde a esta troca de embalagens (cupões = vouchers da troca).' },
+    { nome: 'registo_simples', rotulo: 'Registo simples', tipo: 'booleano', padrao: false, ajuda: 'Entrega ao consumidor sem venda nem troca: só o número de um cupão do seu bloco (registar_cupao_simples do Base44).' },
     { nome: 'autor_id', rotulo: 'Autor (id)', tipo: 'texto', max: 64, somenteLeitura: true },
     { nome: 'autor_nome', rotulo: 'Autor', tipo: 'texto', max: 200, somenteLeitura: true },
     { nome: 'entregue_por_id', rotulo: 'Entregue por (id)', tipo: 'texto', max: 64, somenteLeitura: true },
@@ -136,6 +137,12 @@ export const movimentosCupao = definirRecurso({
           deOutrasTrocas = numerosDeTrocas(troca.id);
           if (cupoesDaTroca <= 0) { erros.troca_id = 'A troca não gera cupões.'; return; }
           fixar('venda_id', null); fixar('loja_nome', String(troca.loja_nome ?? '')); loja = norm(troca.loja_nome);
+        } else if (final.registo_simples === true) {
+          // Registo simples (registar_cupao_simples): um só cupão, sem venda nem troca; bloco, uso e saldo validam-se abaixo.
+          if (!vazio(final.venda_id)) { erros.venda_id = 'No registo simples não se indica venda.'; return; }
+          if (quantidade > 1 || String(final.cupao_numero).trim().split(/[\s,;]+/).filter(Boolean).length !== 1) { erros.cupao_numero = 'O registo simples aceita um só cupão.'; return; }
+          if (vazio(final.loja_nome)) { erros.loja_nome = 'Loja é obrigatória.'; return; }
+          deOutrasTrocas = numerosDeTrocas(null); fixar('venda_id', null); fixar('troca_id', null);
         } else {
           const venda = vazio(final.venda_id) ? null : servicos.store.todos('vendas').find((v) => v.id === final.venda_id && v.empresa_id === usuario.empresa_id && !v.arquivado);
           if (!venda || venda.acao_id !== final.acao_id) { erros.venda_id = 'CUPOM_SEM_VENDA: a venda registada não foi encontrada nesta ação.'; return; }
