@@ -33,6 +33,11 @@ test('publicação: snapshot inválido, legado ou de outra entidade vai para rev
   assert.equal(decidirPublicacao(op({ protocolo: 2, entidade: 'Cliente' }), [], ['op1']).estado, 'manual');
 });
 
+test('publicação: snapshot incompleto (sem id, versões ou valores) é manual', () => {
+  assert.equal(decidirPublicacao(op({ protocolo: 2, entidade: 'Campanha' }), [], ['op1']).estado, 'manual');
+  assert.equal(decidirPublicacao(op({ protocolo: 2, entidade: 'Campanha', entidade_id: 'c1' }), [], ['op1']).estado, 'manual');
+});
+
 test('publicação: log duplicado é manual, um log confirma, sem comprovativo não fabrica, claim em curso é manual', () => {
   const info = prepararAuditoria('Campanha', atual, { versao_edicao: 0 }, { nome: 'B' }, () => 'n').info;
   assert.equal(decidirPublicacao(op(info), [{ id: 'a' }, { id: 'b' }], ['op1']).estado, 'manual');

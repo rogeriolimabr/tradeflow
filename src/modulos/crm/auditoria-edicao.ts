@@ -1,3 +1,4 @@
+import { z } from 'zod';
 // Regras puras de oliveAuditoriaEdicao.ts do Base44 (T58p): snapshot da auditoria de edição e decisão de publicar/recuperar.
 export const ENTIDADES_AUDITADAS = ['Influencer', 'Campanha', 'Publicacao', 'Despesa'] as const;
 export type EntidadeAuditada = (typeof ENTIDADES_AUDITADAS)[number];
@@ -37,6 +38,13 @@ export function prepararAuditoria(
   return { info, json };
 }
 
+const EsquemaSnapshot = z.object({
+  protocolo: z.literal(PROTOCOLO_AUDITORIA), entidade: z.enum(ENTIDADES_AUDITADAS), entidade_id: z.string().min(1),
+  valores_anteriores: z.record(z.string(), z.unknown()), valores_novos: z.record(z.string(), z.unknown()), // tipo-unknown: valores de campo variados
+  request_id: z.string().min(1), versao_anterior: z.number().int(), versao_nova: z.number().int(), tipo: z.string().min(1),
+  motivo: z.string(), is_teste: z.boolean().optional(),
+});
+
 export type Operacao = { id: string; payload_json: string; auditoria_claim_token?: string | null };
 export type DecisaoPublicacao =
   | { estado: 'manual'; motivo: string }
@@ -45,9 +53,14 @@ export type DecisaoPublicacao =
 
 /** Decide o que fazer com uma operação de edição pendente (nunca fabrica auditoria sem comprovativo de gravação). */
 export function decidirPublicacao(p: Operacao, logsExistentes: readonly { id: string }[], pendentesDoRegisto: readonly string[] | undefined): DecisaoPublicacao {
-  let info: SnapshotAuditoria;
-  try { info = JSON.parse(p.payload_json) as SnapshotAuditoria; } catch { return { estado: 'manual', motivo: 'Snapshot inválido ou truncado' }; }
-  if (!(ENTIDADES_AUDITADAS as readonly unknown[]).includes(info?.entidade) || info.protocolo !== PROTOCOLO_AUDITORIA) return { estado: 'manual', motivo: 'Auditoria legada sem comprovativo exato; não inferir pela data' }; // tipo-unknown: payload de operação lido de JSON
+  let bruto: unknown; // tipo-unknown: payload de operação lido de JSON
+  try { bruto = JSON.parse(p.payload_json); } catch { return { estado: 'manual', motivo: 'Snapshot inválido ou truncado' }; }
+  const r = EsquemaSnapshot.safeParse(bruto);
+  if (!r.success) {
+    const leg = z.object({ protocolo: z.literal(PROTOCOLO_AUDITORIA), entidade: z.enum(ENTIDADES_AUDITADAS) }).safeParse(bruto).success;
+    return { estado: 'manual', motivo: leg ? 'Snapshot inválido ou truncado' : 'Auditoria legada sem comprovativo exato; não inferir pela data' };
+  }
+  const info = r.data as SnapshotAuditoria;
   if (logsExistentes.length > 1) return { estado: 'manual', motivo: 'Duplicação existente exige investigação' };
   const unico = logsExistentes[0];
   if (logsExistentes.length === 1 && unico) return { estado: 'confirmada', auditoria_id: unico.id };
