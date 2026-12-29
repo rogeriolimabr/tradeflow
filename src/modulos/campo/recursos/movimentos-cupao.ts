@@ -153,7 +153,11 @@ export const movimentosCupao = definirRecurso({
         if ('erro' in lista) { erros.cupao_numero = lista.erro; return; }
         quantidade = lista.numeros.length;
         if (numerosDaTroca.length && [...numerosDaTroca].sort().join(',') !== [...lista.numeros].sort().join(',')) { erros.cupao_numero = `Os cupões entregues têm de ser os da troca (${numerosDaTroca.join(', ')}).`; return; }
-        const daLoja = lidos.filter((m) => m.loja === '' || m.loja === loja);
+        // Entregas desta troca anuladas pela própria correção da supervisão (motivo «Correção da troca: …», só a supervisão anula) não queimam
+        // os números: a nova entrega pode manter os que não mudaram. Uma anulação manual continua a queimar (issue #513).
+        const porCorrecao = new Set(todos.filter((r) => r.tipo === 'ANULACAO' && String(r.motivo ?? '').startsWith('Correção da troca:')).map((r) => String(r.anula_movimento_id)));
+        const libertadas = new Set(vazio(final.troca_id) ? [] : todos.filter((r) => r.troca_id === final.troca_id && porCorrecao.has(String(r.id))).map((r) => String(r.id)));
+        const daLoja = lidos.filter((m) => !libertadas.has(m.id) && (m.loja === '' || m.loja === loja));
         const usados = numerosUsados(daLoja, deOutrasTrocas);
         const blocos = blocosDaLoja(daLoja, usados);
         const veredito = verificarCupoesTroca(blocos, usados, lista.numeros);

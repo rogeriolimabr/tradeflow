@@ -286,4 +286,12 @@ test('T43: corrigir os números de uma troca VALIDA anula a entrega antiga e lan
   const nova = entregas.find((m) => String(m.cupao_numero).startsWith('50011'));
   assert.ok(nova); assert.equal(nova.troca_id, troca.id);
   assert.equal(nova.saldo_apos, 20 - n); // saldo: só uma entrega conta
+  // correção parcial: mantém um número e troca os outros (os que ficam não estão «usados» pela entrega anulada da mesma troca)
+  const parcial = [String(50011), ...Array.from({ length: n - 1 }, (_, i) => String(50015 + i))].join(',');
+  t.registros.atualizar(t.gestor1, 'participantes_voucher', String(troca.id), { correcao_motivo: 'engano', correcao_voucher_numero: parcial });
+  t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir');
+  // tipo-unknown: resposta genérica da listagem
+  const lista2 = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
+  assert.equal(lista2.filter((m) => m.tipo === 'ENTREGA_CONSUMIDOR').length, 3); assert.equal(lista2.filter((m) => m.tipo === 'ANULACAO').length, 2);
+  assert.equal(lista2.find((m) => m.tipo === 'ENTREGA_CONSUMIDOR' && String(m.cupao_numero).startsWith('50011') && String(m.cupao_numero) !== nova.cupao_numero)?.saldo_apos, 20 - n);
 });
