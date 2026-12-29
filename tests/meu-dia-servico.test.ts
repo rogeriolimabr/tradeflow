@@ -53,7 +53,8 @@ test('meu dia: rota = lojas do supervisor, pendências do dia e só a supervisã
 
 test('painel da supervisão: só a gestão, supervisores ativos, sem check-in primeiro e filtro por pessoa', () => {
   const t = ambiente();
-  const servico = t.campo as unknown as { painelSupervisao(u: unknown, q?: unknown): { supervisores: { nome: string; checkin_hora: string; lojas_total: number }[] } };
+  // tipo-unknown: o serviço do Campo é, em parte, JavaScript
+  const servico = t.campo as unknown as { painelSupervisao(u: Entrada, q?: Entrada): { supervisores: { nome: string; checkin_hora: string; lojas_total: number }[] } };
   try {
     const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'SUPERVISOR' });
     t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bruno', funcao: 'COORDENADOR' });
