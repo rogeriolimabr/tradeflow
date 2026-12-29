@@ -32,3 +32,14 @@ export function resumoDaAuditoria(registos: readonly RegistoAuditoriaEcra[], ope
     manuais: conta('MANUAL'), pendentes: conta('PENDENTE'), confirmadas: conta('CONFIRMADA'),
   };
 }
+
+/** Total de uma lista paginada do servidor: o `total` dele (conta mesmo o que ficou de fora da página); sem `total`, o que veio. */
+export function totalDaLista(lista: { itens?: readonly unknown[]; total?: number } | null | undefined): number {
+  const n = lista?.total;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : (lista?.itens?.length ?? 0);
+}
+
+/** Contagens por estado de operação a partir das três listas pedidas ao servidor por estado (não da página mista das mais recentes). */
+export function totaisOperacoes(manuais: Parameters<typeof totalDaLista>[0], pendentes: Parameters<typeof totalDaLista>[0], confirmadas: Parameters<typeof totalDaLista>[0]): { manuais: number; pendentes: number; confirmadas: number } {
+  return { manuais: totalDaLista(manuais), pendentes: totalDaLista(pendentes), confirmadas: totalDaLista(confirmadas) };
+}

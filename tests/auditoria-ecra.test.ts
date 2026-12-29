@@ -1,7 +1,7 @@
 // T58s — regras puras do ecrã de auditoria de edições.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ordenarOperacoes, ordenarRegistos, resumoDaAuditoria } from '../src/modulos/crm/auditoria-ecra.ts';
+import { ordenarOperacoes, ordenarRegistos, resumoDaAuditoria, totalDaLista, totaisOperacoes } from '../src/modulos/crm/auditoria-ecra.ts';
 
 const ops = [
   { id: 'a', estado: 'CONFIRMADA', criado_em: '2026-12-03' },
@@ -36,4 +36,11 @@ test('resumo: por entidade (maior primeiro) e operações por estado', () => {
 test('listas vazias não rebentam', () => {
   const r = resumoDaAuditoria([], []);
   assert.deepEqual([r.registos, r.manuais, r.pendentes, r.confirmadas, r.porEntidade.length], [0, 0, 0, 0, 0]);
+});
+
+test('totais por estado vêm do total do servidor, não da página (edições antigas por rever contam)', () => {
+  assert.equal(totalDaLista({ itens: [{}, {}], total: 150 }), 150);
+  assert.equal(totalDaLista({ itens: [{}, {}] }), 2);
+  assert.equal(totalDaLista(null), 0);
+  assert.deepEqual(totaisOperacoes({ itens: [{}], total: 3 }, { itens: [] }, { itens: [{}], total: 240 }), { manuais: 3, pendentes: 0, confirmadas: 240 });
 });
