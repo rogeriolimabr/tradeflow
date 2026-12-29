@@ -95,6 +95,7 @@ export const campo = {
   sincronizar: (operacoes) => api('/campo/sincronizar', { metodo: 'POST', corpo: { operacoes } }),
   relatorio: (q) => api(`/campo/relatorio${consulta(q)}`),
   inicioSupervisor: (q) => api(`/campo/inicio-supervisor${consulta(q)}`),
+  meuDiaSupervisor: (q) => api(`/campo/meu-dia-supervisor${consulta(q)}`),
   perguntasQuiz: (q) => api(`/campo/quiz/perguntas${consulta(q)}`),
 };
 
