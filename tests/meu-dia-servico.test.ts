@@ -1,7 +1,7 @@
 // «O meu dia» e «dias anteriores» da supervisão ligados aos dados (meu_dia/dias_anteriores do Base44): só leitura, só a supervisão.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dataDeLuanda } from '../src/modulos/campo/regras.js';
+import { criarMeuDiaSupervisor } from '../src/modulos/campo/servidor/meu-dia.ts';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 
 type ErroApi = { status: number };
@@ -39,6 +39,14 @@ test('meu dia: rota = lojas do supervisor, pendências do dia e só a supervisã
     assert.equal(servico.meuDiaSupervisor(sup, {}).atividades.total, 1);
     assert.equal(servico.meuDiaSupervisor(sup, {}).atividades.concluidas, 0);
     assert.ok(item.id);
-    assert.equal(dataDeLuanda(new Date('2026-12-19T23:30:00Z')), '2026-12-20', 'concluído às 00:30 de Luanda conta no dia 20');
+    // execução concluída às 00:30 de Luanda do dia 20 (23:30 UTC do dia 19), com registos simulados
+    const dados: Record<string, Record<string, unknown>[]> = {
+      colaboradores: [{ id: rui.id, funcao: 'SUPERVISOR' }], lojas: [], alocacoes_acao: [{ acao_id: 'a1', pessoa_id: rui.id, status: 'ATIVA' }],
+      itens_roteiro_acao: [{ id: 'i1', acao_id: 'a1', titulo: 'Passo', publico: '[]' }],
+      execucoes_roteiro_campo: [{ roteiro_item_id: 'i1', colaborador_id: rui.id, concluido: true, concluido_em: '2026-12-19T23:30:00Z' }],
+    };
+    const falso = criarMeuDiaSupervisor({ registros: { filtrar: (_u, r) => (dados[r] ?? []) as never } }) as unknown as Servico; // tipo-unknown: registos simulados
+    assert.equal(falso.meuDiaSupervisor(sup, { data: '2026-12-20' }).atividades.concluidas, 1);
+    assert.equal(falso.meuDiaSupervisor(sup, { data: '2026-12-19' }).atividades.concluidas, 0);
   } finally { t.fechar(); }
 });
