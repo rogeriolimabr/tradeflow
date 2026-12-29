@@ -29,7 +29,7 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
     return { pessoa, lojas: [...new Set(lojas)], acoes: new Set(acoes) };
   }
 
-  /** Loja visitada no dia = há troca (não anulada), contagem ou check diário; faturas em revisão contam sempre. */
+  /** Loja visitada no dia = há troca (não anulada) ou contagem (como o Base44; o check diário não conta); faturas em revisão contam sempre. */
   function estadoLoja(loja: string, dia: string, d: { trocas: Registro[]; contagens: Registro[]; faturas: Registro[] }) {
     const trocas = d.trocas.filter((t) => txt(t.loja_nome) === loja && t.data === dia && t.estado_troca !== 'ANULADA').length;
     const contagens = d.contagens.filter((c) => txt(c.loja_nome) === loja && c.data === dia).length;
@@ -38,7 +38,7 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
 
   function atividades(u: Usuario, acoes: Set<string>, pessoa: string, dia: string, funcao: string) {
     const itens = ler(u, 'itens_roteiro_acao').filter((i) => acoes.has(String(i.acao_id)) && passoVisivel(listaDeTextosJson(String(i.publico ?? '[]')), funcao));
-    const feitos = new Set(ler(u, 'execucoes_roteiro_campo', { concluido: 'true' }).filter((e) => e.colaborador_id === pessoa && String(e.concluido_em ?? '').slice(0, 10) === dia).map((e) => String(e.roteiro_item_id)));
+    const feitos = new Set(ler(u, 'execucoes_roteiro_campo', { concluido: 'true' }).filter((e) => e.colaborador_id === pessoa && (e.concluido_em ? dataDeLuanda(new Date(String(e.concluido_em))) : '') === dia).map((e) => String(e.roteiro_item_id)));
     return { total: itens.length, concluidas: itens.filter((i) => feitos.has(String(i.id))).length, pendentes: itens.filter((i) => !feitos.has(String(i.id))).map((i) => ({ id: String(i.id), titulo: txt(i.titulo) })) };
   }
 

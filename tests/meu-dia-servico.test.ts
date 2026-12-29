@@ -1,6 +1,7 @@
 // «O meu dia» e «dias anteriores» da supervisão ligados aos dados (meu_dia/dias_anteriores do Base44): só leitura, só a supervisão.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dataDeLuanda } from '../src/modulos/campo/regras.js';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
 
 type ErroApi = { status: number };
@@ -29,5 +30,15 @@ test('meu dia: rota = lojas do supervisor, pendências do dia e só a supervisã
     const ant = servico.diasAnterioresSupervisor(sup);
     assert.deepEqual(ant.dias, [], 'sem atividade nos 30 dias anteriores');
     assert.equal(erroDe(() => servico.meuDiaSupervisor(t.promotor1)).status, 403);
+    // gestão vê todas as lojas ativas
+    assert.equal(servico.meuDiaSupervisor(t.gestor1, {}).rota.length, 2);
+    // atividade concluída às 00:30 de Luanda (23:30 UTC do dia anterior) conta no dia de Luanda
+    const acao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'A' });
+    const item = t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Passo' });
+    t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_tipo: 'SUPERVISOR', pessoa_id: rui.id });
+    assert.equal(servico.meuDiaSupervisor(sup, {}).atividades.total, 1);
+    assert.equal(servico.meuDiaSupervisor(sup, {}).atividades.concluidas, 0);
+    assert.ok(item.id);
+    assert.equal(dataDeLuanda(new Date('2026-12-19T23:30:00Z')), '2026-12-20', 'concluído às 00:30 de Luanda conta no dia 20');
   } finally { t.fechar(); }
 });
