@@ -25,6 +25,20 @@ export interface Pagina<T> { itens: T[]; total: number; pagina: number; por_pagi
 type Ordenavel = string | number | boolean | null;
 const textoDe = (v: Valor): string => (typeof v === 'object' && v !== null ? '' : String(v ?? ''));
 
+/** Índice por (recurso, campo, valor) para `achar`, válido só durante uma listagem (#390, #541): evita varrer o recurso por cada registo. Guarda o 1.º registo, como o `find`. */
+export type IndiceAchar = Map<string, Map<unknown, Registro>>; // tipo-unknown: valor de campo genérico
+export function acharRegistro(store: StoreSqlite, indice: IndiceAchar | undefined, recurso: string, campo: string, valor: string): Registro | null {
+  if (!indice) return store.todos(recurso).find((x) => x[campo] === valor) ?? null;
+  const chave = `${recurso}\u0000${campo}`;
+  let m = indice.get(chave);
+  if (!m) {
+    m = new Map();
+    for (const x of store.todos(recurso)) if (!m.has(x[campo])) m.set(x[campo], x);
+    indice.set(chave, m);
+  }
+  return m.get(valor) ?? null;
+}
+
 export function criarLeitura({ store }: { store: StoreSqlite }) {
   function def(nome: string): DefRecursoRegistado {
     const d = RECURSOS[nome];
@@ -43,19 +57,7 @@ export function criarLeitura({ store }: { store: StoreSqlite }) {
     return c;
   }
 
-  /** Índice por (recurso, campo, valor) para `achar`, válido só durante uma listagem (#390): evita varrer o recurso por cada registo. Guarda o 1.º registo, como o `find`. */
-  type IndiceAchar = Map<string, Map<unknown, Registro>>; // tipo-unknown: valor de campo genérico
-  function acharComIndice(indice: IndiceAchar | undefined, recurso: string, campo: string, valor: string): Registro | null {
-    if (!indice) return store.todos(recurso).find((x) => x[campo] === valor) ?? null;
-    const chave = `${recurso}\u0000${campo}`;
-    let m = indice.get(chave);
-    if (!m) {
-      m = new Map();
-      for (const x of store.todos(recurso)) if (!m.has(x[campo])) m.set(x[campo], x);
-      indice.set(chave, m);
-    }
-    return m.get(valor) ?? null;
-  }
+  const acharComIndice = (indice: IndiceAchar | undefined, recurso: string, campo: string, valor: string): Registro | null => acharRegistro(store, indice, recurso, campo, valor);
 
   function noEscopo(usuario: Usuario, nome: string, r: Registro, indice?: IndiceAchar): boolean {
     if (ehAdmin(usuario)) return true;

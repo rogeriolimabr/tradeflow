@@ -4,6 +4,7 @@ import { ehAdmin } from '../papel.ts';
 import { pode } from '../permissoes.ts';
 import { RECURSOS, recursoInquilino } from '../registro.ts';
 import { inteiro } from './http.ts';
+import { acharRegistro, type IndiceAchar } from './leitura.ts';
 import type { StoreSqlite } from './store-sqlite.ts';
 
 const OCULTOS = new Set(['versao', 'atualizado_em', 'atualizado_por']);
@@ -83,6 +84,7 @@ export function criarAuditoria(store: StoreSqlite): Auditoria {
     // Há recursos com escopo: lê por lotes e avalia o escopo do registo em causa (registo apagado = escondido).
     // A decisão é por registo (não por linha da auditoria): guardada durante a listagem, um registo editado 50 vezes avalia-se uma vez.
     const decisoes = new Map<string, boolean>();
+    const indice: IndiceAchar = new Map(); // `achar` dos escopos sem varrer o recurso por cada registo (#541)
     const visivel = (e: Registro): boolean => {
       const def = RECURSOS[String(e.recurso)];
       if (!def?.escopo) return true;
@@ -94,7 +96,7 @@ export function criarAuditoria(store: StoreSqlite): Auditoria {
         usuario,
         pode: (acao, chave) => pode(usuario, acao, chave),
         obter: (recurso, id) => store.obter(recurso, id),
-        achar: (recurso, campo, valor) => store.todos(recurso).find((x) => x[campo] === valor) ?? null,
+        achar: (recurso, campo, valor) => acharRegistro(store, indice, recurso, campo, valor),
       })) : false;
       decisoes.set(chave, ok);
       return ok;
