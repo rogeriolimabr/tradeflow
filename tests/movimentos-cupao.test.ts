@@ -263,3 +263,27 @@ test('registo simples: loja obrigatória, quantidade 2, número de troca e saldo
   simples({ cupao_numero: '50001' });
   assert.match(String(erroDe(() => simples({ cupao_numero: '50007' })).detalhes?.erros?.cupao_numero), /SALDO_INSUFICIENTE/);
 });
+
+test('T43: corrigir os números de uma troca VALIDA anula a entrega antiga e lança outra com os números novos (saldo certo, nada se apaga)', () => {
+  const { t, acao, promotor, entrega } = cenario();
+  entrega(20, '50001', '50020');
+  const fatura = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '100', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  t.registros.executarAcao(t.gestor1, 'faturas_troca', String(fatura.id), 'conferir');
+  const troca = t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: fatura.id, nome_completo: 'João Silva', telefone: '923 456 789',
+    embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-1' });
+  assert.equal(troca.estado_troca, 'VALIDA');
+  const n = Number(troca.qtd_vouchers);
+  const nums = (ini: number) => Array.from({ length: n }, (_, i) => String(ini + i)).join(' ');
+  t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', troca_id: troca.id, cupao_numero: nums(50001) });
+
+  t.registros.atualizar(t.gestor1, 'participantes_voucher', String(troca.id), { correcao_motivo: 'número ilegível', correcao_voucher_numero: nums(50011).split(' ').join(',') });
+  t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir');
+  // tipo-unknown: resposta genérica da listagem
+  const lista = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
+  const entregas = lista.filter((m) => m.tipo === 'ENTREGA_CONSUMIDOR');
+  assert.equal(entregas.length, 2); // a antiga fica no razão
+  assert.equal(lista.filter((m) => m.tipo === 'ANULACAO').length, 1);
+  const nova = entregas.find((m) => String(m.cupao_numero).startsWith('50011'));
+  assert.ok(nova); assert.equal(nova.troca_id, troca.id);
+  assert.equal(nova.saldo_apos, 20 - n); // saldo: só uma entrega conta
+});
