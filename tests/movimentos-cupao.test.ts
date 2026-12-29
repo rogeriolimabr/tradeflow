@@ -205,3 +205,29 @@ test('entrega ao consumidor contra troca registada: cupões = vouchers da troca,
   const propria = entregar({ troca_id: comNumeros.id, cupao_numero: nums(50006) });
   assert.equal(propria.saldo_delta, -n);
 });
+
+test('issue 513: a venda não usa números de uma troca; anular a entrega da troca exige «corrigir» com números novos; troca de outra ação recusada', () => {
+  const { t, acao, promotor, entrega, venda, periodo } = cenario();
+  entrega(20, '50001', '50020');
+  const mk = (n: string, nums: string, a = acao) => {
+    const f = t.registros.criar(promotor, 'faturas_troca', { acao_id: a.id, numero_original: n, loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+    return t.registros.criar(promotor, 'participantes_voucher', { acao_id: a.id, troca_id: f.id, nome_completo: 'Rui Dias', telefone: `924111${n}`, embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: `r-${n}`, voucher_numero: nums });
+  };
+  const b = mk('100', '50006 50007 50008 50009');
+  const v = venda();
+  // tipo-unknown: campos livres do pedido de teste
+  const entregar = (extra: Record<string, unknown>) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', loja_nome: 'Kero Kilamba', ...extra } as never);
+  assert.match(String(erroDe(() => entregar({ venda_id: v.id, cupao_numero: '50006', quantidade: 1 })).detalhes?.erros?.cupao_numero), /usado/); // atribuído à troca B
+  assert.ok(entregar({ venda_id: v.id, cupao_numero: '50010', quantidade: 1 })); // livre: continua a poder
+  // troca de outra ação
+  const outraAcao = t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra', ...periodo });
+  const deOutra = mk('200', '50013 50014 50015 50016', outraAcao);
+  assert.match(String(erroDe(() => entregar({ troca_id: deOutra.id, cupao_numero: '50013 50014 50015 50016' })).detalhes?.erros?.troca_id), /nesta ação/);
+  // entregar a troca B, anular, voltar a entregar: números queimados, mensagem manda corrigir
+  const ok = entregar({ troca_id: b.id, cupao_numero: '50006 50007 50008 50009' });
+  t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ANULACAO', anula_movimento_id: ok.id, motivo: 'engano' });
+  assert.match(String(erroDe(() => entregar({ troca_id: b.id, cupao_numero: '50006 50007 50008 50009' })).detalhes?.erros?.cupao_numero), /corrigir/);
+  t.registros.atualizar(t.gestor1, 'participantes_voucher', String(b.id), { correcao_motivo: 'cupão queimado', correcao_voucher_numero: '50011 50012 50017 50018' });
+  t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(b.id), 'corrigir');
+  assert.equal(entregar({ troca_id: b.id, cupao_numero: '50011 50012 50017 50018' }).saldo_delta, -4);
+});

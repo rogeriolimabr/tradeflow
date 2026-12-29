@@ -120,6 +120,10 @@ export const movimentosCupao = definirRecurso({
         if (vazio(final.cupao_numero)) { erros.cupao_numero = 'Número do cupão é obrigatório.'; return; }
         // Contra troca registada (entregar_cupao do Base44): os cupões são os vouchers da troca, na loja da troca, uma só entrega por troca.
         let cupoesDaTroca = 0; let numerosDaTroca: string[] = []; let deOutrasTrocas: string[] = [];
+        // tipo-unknown: o id da troca vem do registo e só se compara por igualdade
+        const numerosDeTrocas = (exceto: unknown) => servicos.store.todos('participantes_voucher')
+          .filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id && r.id !== exceto && r.estado_troca !== 'ANULADA')
+          .flatMap((r) => String(r.voucher_numero ?? '').split(',').map((n) => n.trim()).filter(Boolean));
         if (!vazio(final.troca_id)) {
           const troca = servicos.store.todos('participantes_voucher').find((r) => r.id === final.troca_id && r.empresa_id === usuario.empresa_id && !r.arquivado);
           if (!troca || troca.acao_id !== final.acao_id) { erros.troca_id = 'CUPOM_SEM_TROCA: a troca registada não foi encontrada nesta ação.'; return; }
@@ -129,13 +133,14 @@ export const movimentosCupao = definirRecurso({
           if (jaEntregue) { erros.troca_id = 'Esta troca já tem os cupões entregues.'; return; }
           cupoesDaTroca = Math.floor(Number(troca.qtd_vouchers) || 0);
           numerosDaTroca = String(troca.voucher_numero ?? '').split(',').map((n) => n.trim()).filter(Boolean);
-          deOutrasTrocas = servicos.store.todos('participantes_voucher').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.acao_id === final.acao_id && r.id !== troca.id && r.estado_troca !== 'ANULADA')
-            .flatMap((r) => String(r.voucher_numero ?? '').split(',').map((n) => n.trim()).filter(Boolean));
+          deOutrasTrocas = numerosDeTrocas(troca.id);
           if (cupoesDaTroca <= 0) { erros.troca_id = 'A troca não gera cupões.'; return; }
           fixar('venda_id', null); fixar('loja_nome', String(troca.loja_nome ?? '')); loja = norm(troca.loja_nome);
         } else {
           const venda = vazio(final.venda_id) ? null : servicos.store.todos('vendas').find((v) => v.id === final.venda_id && v.empresa_id === usuario.empresa_id && !v.arquivado);
           if (!venda || venda.acao_id !== final.acao_id) { erros.venda_id = 'CUPOM_SEM_VENDA: a venda registada não foi encontrada nesta ação.'; return; }
+          // Entrega por venda: os números já atribuídos a uma troca não anulada da ação não se podem usar aqui (issue #513).
+          deOutrasTrocas = numerosDeTrocas(null);
         }
         const lista = validarListaCupoes(final.cupao_numero, cupoesDaTroca || Math.max(1, quantidade || 1));
         if ('erro' in lista) { erros.cupao_numero = lista.erro; return; }
@@ -148,7 +153,7 @@ export const movimentosCupao = definirRecurso({
         const fora = veredito.find((v) => v.fora_bloco);
         if (fora) { erros.cupao_numero = `CUPAO_FORA_DO_BLOCO: o cupão ${fora.numero} não pertence a nenhum bloco desta loja.`; return; }
         const usado = veredito.find((v) => v.usado);
-        if (usado) { erros.cupao_numero = `O cupão ${usado.numero} já foi usado.`; return; }
+        if (usado) { erros.cupao_numero = `O cupão ${usado.numero} já foi usado.${numerosDaTroca.length ? ' Se a entrega desta troca foi anulada, a supervisão tem de usar «corrigir» na troca com números novos.' : ''}`; return; }
         // Saldo do bloco específico da promotora (cada intervalo de entrega é independente).
         const doBloco = saldoPorBloco(lidos.filter((m) => m.promotora_id === pid));
         for (const n of lista.numeros) {
