@@ -71,6 +71,8 @@ export interface OpcoesStore {
 
 export interface OpcoesPagina {
   filtros?: Readonly<Record<string, string | number | null | undefined>>;
+  /** Restringe uma coluna a uma lista de valores (lista vazia = nada). */
+  em?: Readonly<Record<string, readonly string[]>>;
   ordem?: string;
   limite?: number;
   deslocamento?: number;
@@ -348,7 +350,7 @@ export class StoreSqlite {
   }
 
   /** Página filtrada por igualdade, para coleções grandes (auditoria). */
-  pagina(nome: string, { filtros = {}, ordem = '-id', limite = 30, deslocamento = 0 }: OpcoesPagina = {}): { itens: Registro[]; total: number } {
+  pagina(nome: string, { filtros = {}, em = {}, ordem = '-id', limite = 30, deslocamento = 0 }: OpcoesPagina = {}): { itens: Registro[]; total: number } {
     const cols = this.cols(nome);
     const onde: string[] = [];
     const params: SQLInputValue[] = [];
@@ -357,6 +359,12 @@ export class StoreSqlite {
       if (!cols.has(k)) throw new Error(`Filtro inválido: ${k}`);
       onde.push(`${k} = ?`);
       params.push(v);
+    }
+    for (const [k, lista] of Object.entries(em)) {
+      if (!cols.has(k)) throw new Error(`Filtro inválido: ${k}`);
+      if (!lista.length) { onde.push('0 = 1'); continue; }
+      onde.push(`${k} IN (${lista.map(() => '?').join(', ')})`);
+      params.push(...lista);
     }
     const campoOrdem = ordem.replace(/^-/, '');
     if (!cols.has(campoOrdem)) throw new Error(`Ordenação inválida: ${campoOrdem}`);
