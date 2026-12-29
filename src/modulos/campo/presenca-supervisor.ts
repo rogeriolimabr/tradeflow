@@ -60,3 +60,13 @@ export function resumoDiaAnterior(o: {
     atividades_concluidas: o.atividadesConcluidas, atividades_total: o.atividadesTotal, pendencias: limparPendencias(p?.pendencias_json),
   };
 }
+
+export type LinhaPainelSupervisao = {
+  colaborador_id: string; nome: string; funcao: string; checkin_hora: string; checkout_hora: string; checkin_loja: string; checkout_loja: string;
+  lojas_total: number; lojas_visitadas: number; pendencias: string[];
+};
+
+/** Ordem do painel (réplica de painel): sem check-in primeiro, depois por nome. */
+export function ordenarPainelSupervisao<T extends { nome: string; checkin_hora: string }>(linhas: readonly T[]): T[] {
+  return [...linhas].sort((a, b) => (!a.checkin_hora && b.checkin_hora ? -1 : a.checkin_hora && !b.checkin_hora ? 1 : a.nome.localeCompare(b.nome)));
+}

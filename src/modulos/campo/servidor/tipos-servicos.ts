@@ -2,7 +2,7 @@
 import type { Usuario } from '../../../nucleo/tipos.ts';
 import type { PerguntaConsumidor } from '../pesquisa-extra.ts';
 import type { PerguntaParaResponder } from '../quiz.ts';
-import type { DiaAnteriorSupervisor } from '../presenca-supervisor.ts';
+import type { DiaAnteriorSupervisor, LinhaPainelSupervisao } from '../presenca-supervisor.ts';
 import type { criarMeuDiaSupervisor } from './meu-dia.ts';
 
 export type ServicosCampoPesquisa = {
@@ -10,6 +10,7 @@ export type ServicosCampoPesquisa = {
   diasFolgaColetivaEmpresa(usuario: Usuario): { dias: number[] };
   meuDiaSupervisor(usuario: Usuario, consulta?: { data?: string }): ReturnType<ReturnType<typeof criarMeuDiaSupervisor>['meuDiaSupervisor']>;
   diasAnterioresSupervisor(usuario: Usuario): { dias: DiaAnteriorSupervisor[] };
+  painelSupervisao(usuario: Usuario, consulta?: { supervisor_id?: string }): { data: string; supervisores: LinhaPainelSupervisao[] };
   perguntasQuiz(usuario: Usuario, pedido: { treinamento_id?: string }): { perguntas: PerguntaParaResponder[] };
 };
 

@@ -5,7 +5,7 @@ import { ErroHttp } from '../../../nucleo/servidor/http.ts';
 import { pode } from '../../../nucleo/permissoes.ts';
 import { dataDeLuanda, veEquipa } from '../regras.js';
 import { listaDeTextosJson, passoVisivel } from '../itens-roteiro.ts';
-import { pendenciasDoMeuDia, resumoDiaAnterior, trintaDiasAnteriores, type DiaAnteriorSupervisor } from '../presenca-supervisor.ts';
+import { limparPendencias, ordenarPainelSupervisao, pendenciasDoMeuDia, resumoDiaAnterior, trintaDiasAnteriores, type DiaAnteriorSupervisor, type LinhaPainelSupervisao } from '../presenca-supervisor.ts';
 
 type Lista = { filtrar(u: Usuario, r: string, f?: Record<string, string>): Registro[] };
 type Servicos = { registros: Lista };
@@ -80,5 +80,27 @@ export function criarMeuDiaSupervisor({ registros }: Servicos) {
     }
     return { dias };
   }
-  return { meuDiaSupervisor, diasAnterioresSupervisor };
+
+  /** Painel da gestão (réplica de painel): supervisores e coordenadores ativos com o estado de hoje; `supervisor_id` filtra uma pessoa. */
+  function painelSupervisao(usuario: Usuario, consulta: { supervisor_id?: string } = {}): { data: string; supervisores: LinhaPainelSupervisao[] } {
+    if (!pode(usuario, 'arquivar', 'presencas_supervisor_campo')) throw new ErroHttp(403, 'O painel é só para a gestão.');
+    const dia = dataDeLuanda();
+    const d = dados(usuario);
+    const lojas = ler(usuario, 'lojas').filter((l) => l.status === 'ATIVA');
+    const presencas = ler(usuario, 'presencas_supervisor_campo', { data: dia });
+    const quem = txt(consulta.supervisor_id);
+    const linhas = ler(usuario, 'colaboradores')
+      .filter((p) => p.status === 'ATIVO' && ['SUPERVISOR', 'COORDENADOR'].includes(txt(p.funcao).toUpperCase()) && (!quem || p.id === quem))
+      .map((p): LinhaPainelSupervisao => {
+        const rec = presencas.find((x) => x.colaborador_id === p.id);
+        const minhas = [...new Set(lojas.filter((l) => l.supervisor_id === p.id).map((l) => txt(l.nome)).filter(Boolean))];
+        return {
+          colaborador_id: String(p.id), nome: txt(p.nome), funcao: txt(p.funcao), checkin_hora: txt(rec?.checkin_hora), checkout_hora: txt(rec?.checkout_hora),
+          checkin_loja: txt(rec?.checkin_loja), checkout_loja: txt(rec?.checkout_loja), lojas_total: minhas.length,
+          lojas_visitadas: minhas.filter((l) => estadoLoja(l, dia, d).visitada).length, pendencias: limparPendencias(rec?.pendencias_json),
+        };
+      });
+    return { data: dia, supervisores: ordenarPainelSupervisao(linhas) };
+  }
+  return { meuDiaSupervisor, diasAnterioresSupervisor, painelSupervisao };
 }

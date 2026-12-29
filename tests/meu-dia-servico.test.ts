@@ -50,3 +50,23 @@ test('meu dia: rota = lojas do supervisor, pendências do dia e só a supervisã
     assert.equal(falso.meuDiaSupervisor(sup, { data: '2026-12-19' }).atividades.concluidas, 0);
   } finally { t.fechar(); }
 });
+
+test('painel da supervisão: só a gestão, supervisores ativos, sem check-in primeiro e filtro por pessoa', () => {
+  const t = ambiente();
+  const servico = t.campo as unknown as { painelSupervisao(u: unknown, q?: unknown): { supervisores: { nome: string; checkin_hora: string; lojas_total: number }[] } };
+  try {
+    const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'SUPERVISOR' });
+    t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Bruno', funcao: 'COORDENADOR' });
+    t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Carlos', funcao: 'SUPERVISOR', status: 'INATIVO' });
+    t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Dora', funcao: 'PROMOTOR' });
+    t.registros.criar(t.gestor1, 'lojas', { nome: 'Loja A', supervisor_id: ana.id });
+    const sup = { id: 'u-s1', nome: 'Sup 1', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id, colaborador_id: String(ana.id) };
+    t.registros.criar(sup, 'presencas_supervisor_campo', { checkin_loja: 'Loja A' });
+    const p = servico.painelSupervisao(t.gestor1, {});
+    assert.deepEqual(p.supervisores.map((s) => s.nome), ['Bruno', 'Ana'], 'sem check-in primeiro; inativos e promotores fora');
+    assert.equal(p.supervisores[1]?.lojas_total, 1);
+    assert.ok(p.supervisores[1]?.checkin_hora);
+    assert.deepEqual(servico.painelSupervisao(t.gestor1, { supervisor_id: ana.id }).supervisores.map((s) => s.nome), ['Ana']);
+    assert.equal(erroDe(() => servico.painelSupervisao(t.promotor1, {})).status, 403);
+  } finally { t.fechar(); }
+});
