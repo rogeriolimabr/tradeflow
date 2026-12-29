@@ -42,9 +42,12 @@ export const presencasSupervisorCampo = definirRecurso({
   escopo: escopoDoColaborador,
   regras: {
     antesDeGravar(ctx) {
-      const { atual, valores, final, erros, servicos, usuario } = ctx;
+      const { atual, valores, final, erros, servicos, usuario, pode, falhar } = ctx;
+      const gestao = pode('arquivar', 'presencas_supervisor_campo');
       const fixar = (k: string, v: string | number | null) => { valores[k] = v; final[k] = v; };
-      if (atual) { // depois do check-in só se escreve o que é do check-out, e só enquanto o dia está aberto
+      if (atual) {
+        if (!gestao && atual.colaborador_id !== usuario.colaborador_id) falhar(403, 'Só a própria pessoa (ou a gestão) altera esta presença.');
+        // depois do check-in só se escreve o que é do check-out, e só enquanto o dia está aberto
         const aberto = vazio(atual.checkout_em);
         for (const k of Object.keys(valores)) {
           if (aberto && DO_CHECKOUT.includes(k)) {
@@ -55,13 +58,13 @@ export const presencasSupervisorCampo = definirRecurso({
         }
         return;
       }
-      if (usuario.colaborador_id) fixar('colaborador_id', String(usuario.colaborador_id)); // só em nome próprio
+      if (usuario.colaborador_id && !gestao) fixar('colaborador_id', String(usuario.colaborador_id)); // só em nome próprio
       if (vazio(final.colaborador_id)) { erros.colaborador_id = 'Indique a pessoa (o seu acesso não está ligado a uma ficha de colaborador).'; return; }
       let pessoa = null;
       try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { pessoa = null; }
       if (!pessoa) { erros.colaborador_id = 'Pessoa inexistente.'; return; }
       const hoje = dataDeLuanda();
-      if (servicos.store.todos('presencas_supervisor_campo').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.colaborador_id === final.colaborador_id && r.data === hoje)) {
+      if (servicos.store.todos('presencas_supervisor_campo').some((r) => !r.arquivado && r.empresa_id === (pessoa.empresa_id ?? usuario.empresa_id) && r.colaborador_id === final.colaborador_id && r.data === hoje)) {
         erros.data = 'O check-in de hoje já foi feito.'; return;
       }
       for (const k of [...SO_SERVIDOR, ...DO_CHECKOUT]) fixar(k, null);
@@ -73,7 +76,8 @@ export const presencasSupervisorCampo = definirRecurso({
   acoes: [
     ((): DefAcao => ({
       chave: 'check_out', rotulo: 'Fazer check-out', icone: 'acao', permissao: 'editar', visivel: (r) => vazio(r.checkout_em),
-      executar: ({ registro, usuario, servicos, falhar }) => {
+      executar: ({ registro, usuario, servicos, pode, falhar }) => {
+        if (!pode('arquivar', 'presencas_supervisor_campo') && registro.colaborador_id !== usuario.colaborador_id) falhar(403, 'Só a própria pessoa (ou a gestão) fecha esta presença.');
         const e = erroCheckOutSupervisor({ data: String(registro.data ?? ''), hoje: dataDeLuanda(), checkinEm: registro.checkin_em ? String(registro.checkin_em) : null, checkoutEm: registro.checkout_em ? String(registro.checkout_em) : null });
         if (e) falhar(e.status, e.erro);
         const agora = new Date();
