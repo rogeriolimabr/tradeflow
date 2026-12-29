@@ -247,3 +247,19 @@ test('registo simples: um cupão do bloco, sem venda nem troca; recusa fora do b
   simples({ cupao_numero: '50002' });
   assert.match(String(erroDe(() => simples({ cupao_numero: '50002' })).detalhes?.erros?.cupao_numero), /já foi usado|SALDO/);
 });
+
+test('registo simples: loja obrigatória, quantidade 2, número de troca e saldo do bloco', () => {
+  const { t, acao, promotor, entrega } = cenario();
+  entrega(1, '50001', '50010'); // intervalo de 10 números, mas só 1 cupão em saldo
+  // tipo-unknown: campos livres do pedido de teste
+  const simples = (extra: Record<string, unknown>) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', registo_simples: true, loja_nome: 'Kero Kilamba', ...extra } as never);
+  assert.ok(erroDe(() => simples({ cupao_numero: '50001', loja_nome: '' })).detalhes?.erros?.loja_nome);
+  assert.ok(erroDe(() => simples({ cupao_numero: '50001 50002', quantidade: 2 })).detalhes?.erros?.cupao_numero);
+  const fatura = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '100', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  const troca = t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: fatura.id, nome_completo: 'João Silva', telefone: '923 456 789',
+    embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-1', voucher_numero: '50002 50003 50004 50005' });
+  assert.equal(troca.qtd_vouchers, 4);
+  assert.match(String(erroDe(() => simples({ cupao_numero: '50002' })).detalhes?.erros?.cupao_numero), /já foi usado/); // atribuído a uma troca
+  simples({ cupao_numero: '50001' });
+  assert.match(String(erroDe(() => simples({ cupao_numero: '50007' })).detalhes?.erros?.cupao_numero), /SALDO_INSUFICIENTE/);
+});
