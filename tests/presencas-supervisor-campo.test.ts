@@ -71,7 +71,7 @@ test('trava: o promotor não tem este recurso e outra empresa não o vê', () =>
   } finally { t.fechar(); }
 });
 
-test('trava: um supervisor não altera nem fecha a presença de outro; a gestão pode; o admin não duplica o dia', () => {
+test('trava: um supervisor não altera nem fecha a presença de outro; a gestão pode; a gestão não duplica o dia', () => {
   const { t, sup } = cenario();
   try {
     const ana = t.registros.criar(t.gestor1, 'colaboradores', { nome: 'Ana', funcao: 'SUPERVISOR' });
@@ -81,8 +81,8 @@ test('trava: um supervisor não altera nem fecha a presença de outro; a gestão
     assert.equal(erroDe(() => t.registros.executarAcao(sup2, 'presencas_supervisor_campo', String(p.id), 'check_out')).status, 403);
     const f = t.registros.executarAcao(t.gestor1, 'presencas_supervisor_campo', String(p.id), 'check_out') as { checkout_em?: string };
     assert.ok(f.checkout_em);
-    const q = t.registros.criar(t.admin, 'presencas_supervisor_campo', { colaborador_id: ana.id });
+    const q = t.registros.criar(t.gestor1, 'presencas_supervisor_campo', { colaborador_id: ana.id });
     assert.equal(q.colaborador_id, ana.id);
-    assert.ok(erroDe(() => t.registros.criar(t.admin, 'presencas_supervisor_campo', { colaborador_id: ana.id })).detalhes?.erros?.data);
+    assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'presencas_supervisor_campo', { colaborador_id: ana.id })).detalhes?.erros?.data);
   } finally { t.fechar(); }
 });
