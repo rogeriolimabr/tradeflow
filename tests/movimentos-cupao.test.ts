@@ -300,12 +300,12 @@ test('T43: corrigir os números de uma troca VALIDA anula a entrega antiga e lan
   t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir');
   assert.equal(lista2.find((m) => m.tipo === 'ENTREGA_CONSUMIDOR' && String(m.cupao_numero).startsWith('50011') && String(m.cupao_numero) !== nova.cupao_numero)?.saldo_apos, 20 - n);
   // issue #524: na correção, um número novo abaixo da âncora que ninguém usa é aceite (só conta quem já o usa)
-  const abaixo = [...ancorada.split(',').slice(0, n - 1), '50013'].join(',');
+  const abaixo = [...ancorada.split(',').slice(0, n - 1), '50009'].join(',');
   t.registros.atualizar(t.gestor1, 'participantes_voucher', String(troca.id), { correcao_motivo: 'número mal escrito', correcao_voucher_numero: abaixo });
   t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir');
   // tipo-unknown: resposta genérica da listagem
   const lista3 = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
-  assert.ok(lista3.some((m) => m.tipo === 'ENTREGA_CONSUMIDOR' && String(m.cupao_numero).includes('50013')));
+  assert.ok(lista3.some((m) => m.tipo === 'ENTREGA_CONSUMIDOR' && String(m.cupao_numero).split(' ').includes('50009')));
 });
 
 test('T43: aprovar um pedido de correção de uma troca com entrega lançada anula a entrega antiga e lança outra com o número novo', () => {
