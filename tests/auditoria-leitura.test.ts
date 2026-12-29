@@ -53,3 +53,22 @@ test('o escopo filtra a auditoria por registo (visível, apagado) e o semTotal p
     assert.ok(parcial.total >= 1 && parcial.total <= g.total, 'o total é só o que se viu');
   } finally { t.fechar(); }
 });
+
+// Issue #540 — ordenar por criado_em/atualizado_em (campos de sistema) já não é ignorado em silêncio.
+test('a lista ordena por criado_em (padrão -criado_em de demandas) e por atualizado_em', () => {
+  const t = ambiente();
+  try {
+    const espera = () => { const f = Date.now() + 3; while (Date.now() < f) { /* garante milissegundos distintos */ } };
+    const a = t.registros.criar(t.admin, 'empresas', { nome: 'Ordem A' });
+    espera();
+    const b = t.registros.criar(t.admin, 'empresas', { nome: 'Ordem B' });
+    espera();
+    const c = t.registros.criar(t.admin, 'empresas', { nome: 'Ordem C' });
+    const ids = (ordenar: string) => t.registros.listar(t.admin, 'empresas', { ordenar }).itens.map((r) => r.id).filter((id) => [a.id, b.id, c.id].includes(id));
+    assert.deepEqual(ids('-criado_em'), [c.id, b.id, a.id]);
+    assert.deepEqual(ids('criado_em'), [a.id, b.id, c.id]);
+    espera();
+    t.registros.atualizar(t.admin, 'empresas', a.id, { nome: 'Ordem A2' });
+    assert.equal(ids('-atualizado_em')[0], a.id);
+  } finally { t.fechar(); }
+});

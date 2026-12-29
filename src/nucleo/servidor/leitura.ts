@@ -150,9 +150,12 @@ export function criarLeitura({ store }: { store: StoreSqlite }) {
     }
     const ordem = String(consulta.ordenar || d.ordemPadrao);
     const desc = ordem.startsWith('-');
-    const c = d.campos.find((x) => x.nome === ordem.replace(/^-/, ''));
-    if (c) {
-      const chaves = new Map(itens.map((r) => [r.id, valorOrdenacao(c, r)]));
+    const campoOrdem = ordem.replace(/^-/, '');
+    const c = d.campos.find((x) => x.nome === campoOrdem);
+    // issue #540: criado_em/atualizado_em são campos de sistema (não estão em d.campos) e eram ignorados em silêncio
+    const dosSistema = !c && (campoOrdem === 'criado_em' || campoOrdem === 'atualizado_em');
+    if (c || dosSistema) {
+      const chaves = new Map(itens.map((r) => [r.id, c ? valorOrdenacao(c, r) : (vazio(r[campoOrdem]) ? null : textoDe(r[campoOrdem]))]));
       itens.sort((a, b) => {
         const va = chaves.get(a.id) ?? null;
         const vb = chaves.get(b.id) ?? null;
