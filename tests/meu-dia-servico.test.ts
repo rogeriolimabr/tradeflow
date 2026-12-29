@@ -40,7 +40,7 @@ test('meu dia: rota = lojas do supervisor, pendências do dia e só a supervisã
     assert.equal(servico.meuDiaSupervisor(sup, {}).atividades.concluidas, 0);
     assert.ok(item.id);
     // execução concluída às 00:30 de Luanda do dia 20 (23:30 UTC do dia 19), com registos simulados
-    const dados: Record<string, Record<string, unknown>[]> = {
+    const dados: Record<string, Record<string, unknown>[]> = { // tipo-unknown: registos simulados
       colaboradores: [{ id: rui.id, funcao: 'SUPERVISOR' }], lojas: [], alocacoes_acao: [{ acao_id: 'a1', pessoa_id: rui.id, status: 'ATIVA' }],
       itens_roteiro_acao: [{ id: 'i1', acao_id: 'a1', titulo: 'Passo', publico: '[]' }],
       execucoes_roteiro_campo: [{ roteiro_item_id: 'i1', colaborador_id: rui.id, concluido: true, concluido_em: '2026-12-19T23:30:00Z' }],
