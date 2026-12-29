@@ -163,7 +163,9 @@ export const movimentosCupao = definirRecurso({
         const veredito = verificarCupoesTroca(blocos, usados, lista.numeros);
         const fora = veredito.find((v) => v.fora_bloco);
         if (fora) { erros.cupao_numero = `CUPAO_FORA_DO_BLOCO: o cupão ${fora.numero} não pertence a nenhum bloco desta loja.`; return; }
-        const usado = veredito.find((v) => v.usado);
+        // Os números da entrega anulada pela correção ficam livres para esta troca mesmo abaixo da âncora do talão, desde que nenhum outro movimento ou troca os use.
+        const proprios = new Set(todos.filter((r) => libertadas.has(String(r.id))).flatMap((r) => String(r.cupao_numero ?? '').split(/[\s,;]+/).filter(Boolean)));
+        const usado = veredito.find((v) => v.usado && !(proprios.has(v.numero) && !usados.has(v.numero)));
         if (usado) { erros.cupao_numero = `O cupão ${usado.numero} já foi usado.${numerosDaTroca.length ? ' Se a entrega desta troca foi anulada, a supervisão tem de usar «corrigir» na troca com números novos.' : ''}`; return; }
         // Saldo do bloco específico da promotora (cada intervalo de entrega é independente).
         const doBloco = saldoPorBloco(lidos.filter((m) => m.promotora_id === pid));

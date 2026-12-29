@@ -293,5 +293,10 @@ test('T43: corrigir os números de uma troca VALIDA anula a entrega antiga e lan
   // tipo-unknown: resposta genérica da listagem
   const lista2 = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
   assert.equal(lista2.filter((m) => m.tipo === 'ENTREGA_CONSUMIDOR').length, 3); assert.equal(lista2.filter((m) => m.tipo === 'ANULACAO').length, 2);
+  // com o talão ancorado acima dos números entregues, os que ficam continuam aceites; os de outra troca não
+  t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'AJUSTE_CONTAGEM', promotora_id: troca.colaborador_id, loja_nome: 'Kero Kilamba', talao_ultimo_usado: 50017 });
+  const ancorada = [...parcial.split(',').slice(0, n - 1), '50018'].join(',');
+  t.registros.atualizar(t.gestor1, 'participantes_voucher', String(troca.id), { correcao_motivo: 'outra', correcao_voucher_numero: ancorada });
+  t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir');
   assert.equal(lista2.find((m) => m.tipo === 'ENTREGA_CONSUMIDOR' && String(m.cupao_numero).startsWith('50011') && String(m.cupao_numero) !== nova.cupao_numero)?.saldo_apos, 20 - n);
 });
