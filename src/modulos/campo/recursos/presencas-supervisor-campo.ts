@@ -58,7 +58,10 @@ export const presencasSupervisorCampo = definirRecurso({
         }
         return;
       }
-      if (usuario.colaborador_id && !gestao) fixar('colaborador_id', String(usuario.colaborador_id)); // só em nome próprio
+      if (!gestao) { // só em nome próprio: o que vier no pedido é ignorado
+        if (!usuario.colaborador_id) { erros.colaborador_id = 'O seu acesso não está ligado a uma ficha de colaborador. Peça ao gestor para o ligar.'; return; }
+        fixar('colaborador_id', String(usuario.colaborador_id));
+      }
       if (vazio(final.colaborador_id)) { erros.colaborador_id = 'Indique a pessoa (o seu acesso não está ligado a uma ficha de colaborador).'; return; }
       let pessoa = null;
       try { pessoa = servicos.registros.obterNoEscopo(usuario, 'colaboradores', String(final.colaborador_id)); } catch { pessoa = null; }

@@ -86,3 +86,14 @@ test('trava: um supervisor não altera nem fecha a presença de outro; a gestão
     assert.ok(erroDe(() => t.registros.criar(t.gestor1, 'presencas_supervisor_campo', { colaborador_id: ana.id })).detalhes?.erros?.data);
   } finally { t.fechar(); }
 });
+
+test('trava: sem ficha ligada, o supervisor não cria presença de outra pessoa; o admin não duplica o dia', () => {
+  const { t, rui } = cenario();
+  try {
+    const semFicha = { id: 'u-s3', nome: 'Sup 3', papel: 'supervisor', ativo: true, empresa_id: t.emp1.id };
+    assert.ok(erroDe(() => t.registros.criar(semFicha, 'presencas_supervisor_campo', { colaborador_id: rui.id })).detalhes?.erros?.colaborador_id);
+    const a = t.registros.criar(t.admin, 'presencas_supervisor_campo', { colaborador_id: rui.id, empresa_id: t.emp1.id });
+    assert.equal(a.colaborador_id, rui.id);
+    assert.ok(erroDe(() => t.registros.criar(t.admin, 'presencas_supervisor_campo', { colaborador_id: rui.id, empresa_id: t.emp1.id })).detalhes?.erros?.data);
+  } finally { t.fechar(); }
+});
