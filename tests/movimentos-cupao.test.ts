@@ -44,7 +44,6 @@ test('troca ao consumidor: exige venda da ação, número livre no bloco e saldo
   entrega(2, '50001', '50002');
   const v = venda();
   const troca = (n: string, vid: string | null = String(v.id)) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', loja_nome: 'Kero Kilamba', cupao_numero: n, venda_id: vid });
-  assert.ok(erroDe(() => troca('50001', null)).detalhes?.erros?.venda_id);
   const lojaB = t.registros.criar(t.gestor1, 'lojas', { nome: 'Shoprite Belas' });
   t.registros.criar(t.gestor1, 'acoes_campo', { nome: 'Outra', ...periodo, lojas_ids: JSON.stringify([lojaB.id]) });
   const vOutra = venda(String(lojaB.id));
@@ -230,4 +229,29 @@ test('issue 513: a venda não usa números de uma troca; anular a entrega da tro
   t.registros.atualizar(t.gestor1, 'participantes_voucher', String(b.id), { correcao_motivo: 'cupão queimado', correcao_voucher_numero: '50011 50012 50017 50018' });
   t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(b.id), 'corrigir');
   assert.equal(entregar({ troca_id: b.id, cupao_numero: '50011 50012 50017 50018' }).saldo_delta, -4);
+});
+
+test('registo simples (sem troca nem venda): um só cupão do bloco, abate 1, sem repetir nem fora do bloco', () => {
+  const { t, acao, promotor, entrega } = cenario();
+  entrega(2, '50001', '50002');
+  // tipo-unknown: campos livres do pedido de teste
+  const simples = (n: string, extra: Record<string, unknown> = {}) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', cupao_numero: n, ...extra } as never);
+  assert.ok(erroDe(() => simples('90001')).detalhes?.erros?.cupao_numero); // fora do bloco
+  assert.match(String(erroDe(() => simples('50001 50002')).detalhes?.erros?.cupao_numero), /exatamente 1/);
+  const ok = simples('50001');
+  assert.equal(ok.saldo_delta, -1); assert.equal(ok.saldo_apos, 1); assert.ok(!ok.venda_id);
+  assert.match(String(erroDe(() => simples('50001')).detalhes?.erros?.cupao_numero), /já foi usado/);
+  simples('50002');
+  assert.ok(erroDe(() => simples('50003')).detalhes?.erros?.cupao_numero); // sem saldo / fora do bloco
+});
+
+test('issue 516: o registo simples não usa números atribuídos a uma troca não anulada', () => {
+  const { t, acao, promotor, entrega } = cenario();
+  entrega(10, '50001', '50010');
+  const f = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '100', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: f.id, nome_completo: 'Rui Dias', telefone: '924111100', embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-100', voucher_numero: '50006 50007 50008 50009' });
+  // tipo-unknown: campos livres do pedido de teste
+  const simples = (n: string) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', cupao_numero: n } as never);
+  assert.match(String(erroDe(() => simples('50006')).detalhes?.erros?.cupao_numero), /usado/);
+  assert.equal(simples('50001').saldo_delta, -1);
 });
