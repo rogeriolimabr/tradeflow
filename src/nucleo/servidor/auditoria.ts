@@ -33,9 +33,12 @@ export interface EntradaAuditoria {
 
 export type ConsultaAuditoria = Readonly<Record<string, string | undefined>>;
 
+/** `semTotal`: só interessa a página pedida (ex.: «recentes» do painel); pára ao enchê-la e o total é só o que se viu. */
+export interface OpcoesListagem { semTotal?: boolean }
+
 export interface Auditoria {
   registrar: (entrada: EntradaAuditoria) => void;
-  listar: (usuario: Usuario, consulta?: ConsultaAuditoria) => { itens: Registro[]; total: number; pagina: number; por_pagina: number; paginas: number };
+  listar: (usuario: Usuario, consulta?: ConsultaAuditoria, opcoes?: OpcoesListagem) => { itens: Registro[]; total: number; pagina: number; por_pagina: number; paginas: number };
 }
 
 export function criarAuditoria(store: StoreSqlite): Auditoria {
@@ -59,7 +62,7 @@ export function criarAuditoria(store: StoreSqlite): Auditoria {
   }
 
   /** Só o que o utilizador pode ler: recursos com permissão `ler` e, nos que têm `escopo`, só os registos que o escopo deixa ver. */
-  function listar(usuario: Usuario, consulta: ConsultaAuditoria = {}) {
+  function listar(usuario: Usuario, consulta: ConsultaAuditoria = {}, opcoes: OpcoesListagem = {}) {
     const filtros: Record<string, string | undefined> = { recurso: consulta.recurso, registro_id: consulta.registro_id, usuario_id: consulta.usuario_id, acao: consulta.acao };
     const admin = ehAdmin(usuario);
     if (!admin) filtros.empresa_id = usuario.empresa_id ?? '__nenhuma__';
@@ -78,24 +81,31 @@ export function criarAuditoria(store: StoreSqlite): Auditoria {
       return resposta(r.itens, r.total);
     }
     // Há recursos com escopo: lê por lotes e avalia o escopo do registo em causa (registo apagado = escondido).
+    // A decisão é por registo (não por linha da auditoria): guardada durante a listagem, um registo editado 50 vezes avalia-se uma vez.
+    const decisoes = new Map<string, boolean>();
     const visivel = (e: Registro): boolean => {
       const def = RECURSOS[String(e.recurso)];
       if (!def?.escopo) return true;
+      const chave = `${String(e.recurso)}:${String(e.registro_id ?? '')}`;
+      const guardada = decisoes.get(chave);
+      if (guardada !== undefined) return guardada;
       const alvo = store.obter(String(e.recurso), String(e.registro_id ?? ''));
-      if (!alvo) return false;
-      return Boolean(def.escopo(alvo, {
+      const ok = alvo ? Boolean(def.escopo(alvo, {
         usuario,
         pode: (acao, chave) => pode(usuario, acao, chave),
         obter: (recurso, id) => store.obter(recurso, id),
         achar: (recurso, campo, valor) => store.todos(recurso).find((x) => x[campo] === valor) ?? null,
-      }));
+      })) : false;
+      decisoes.set(chave, ok);
+      return ok;
     };
+    const precisa = pagina * porPagina;
     const LOTE = 500;
     const vistos: Registro[] = [];
     for (let desl = 0; ; desl += LOTE) {
       const lote = store.pagina('auditoria', { filtros, em: { recurso: legiveis }, ordem: '-em', limite: LOTE, deslocamento: desl }).itens;
       for (const e of lote) if (visivel(e)) vistos.push(e);
-      if (lote.length < LOTE) break;
+      if (lote.length < LOTE || (opcoes.semTotal && vistos.length >= precisa)) break;
     }
     return resposta(vistos.slice((pagina - 1) * porPagina, pagina * porPagina), vistos.length);
   }

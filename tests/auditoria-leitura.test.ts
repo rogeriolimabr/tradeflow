@@ -31,3 +31,25 @@ test('o painel não mostra ao gestor alterações de recursos que ele não lê; 
     assert.ok(todos.itens.every((e) => e.recurso !== 'crm_influencers'));
   } finally { t.fechar(); }
 });
+
+// Issue #537 — decisão por registo (escopo, registo apagado) e «recentes» do painel sem percorrer tudo.
+test('o escopo filtra a auditoria por registo (visível, apagado) e o semTotal pára ao encher a página', () => {
+  const t = ambiente();
+  try {
+    let n = 0;
+    const nova = (nome: string) => t.registros.criar(t.gestor1, 'crm_rotas', { nome: `${nome} Talatona`, data: '2026-12-15', request_id: `rq-${n++}`, empresa_id: t.emp1.id });
+    const minha = nova('Minha');
+    const apagada = nova('Apagada');
+    t.registros.atualizar(t.gestor1, 'crm_rotas', minha.id, { nome: 'Minha 2' });
+    t.registros.atualizar(t.gestor1, 'crm_rotas', minha.id, { nome: 'Minha 3' });
+    t.registros.arquivar(t.admin, 'crm_rotas', apagada.id);
+    t.registros.excluir(t.admin, 'crm_rotas', apagada.id);
+    const g = t.auditoria.listar(t.gestor1, { recurso: 'crm_rotas' });
+    assert.ok(g.total >= 3 && g.itens.every((e) => e.registro_id === minha.id), 'só o registo que o escopo ainda deixa ver');
+    assert.ok(t.auditoria.listar(t.admin, { recurso: 'crm_rotas' }).total > g.total, 'o admin vê também o apagado');
+    const parcial = t.auditoria.listar(t.gestor1, { recurso: 'crm_rotas', por_pagina: '1' }, { semTotal: true });
+    assert.equal(parcial.itens.length, 1);
+    assert.equal(parcial.itens[0]?.registro_id, minha.id);
+    assert.ok(parcial.total >= 1 && parcial.total <= g.total, 'o total é só o que se viu');
+  } finally { t.fechar(); }
+});

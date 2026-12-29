@@ -100,7 +100,7 @@ export function criarPainel({ registros, auditoria }: { registros: Registros; au
       recursos,
       distribuicoes,
       duplicados,
-      recentes: pode(usuario, 'ler', 'auditoria') ? auditoria.listar(usuario, { empresa_id: empresaId, por_pagina: '8' }).itens : [],
+      recentes: pode(usuario, 'ler', 'auditoria') ? auditoria.listar(usuario, { empresa_id: empresaId, por_pagina: '8' }, { semTotal: true }).itens : [],
     };
   }
 
