@@ -238,6 +238,7 @@ test('registo simples (sem troca nem venda): um só cupão do bloco, abate 1, se
   const simples = (n: string, extra: Record<string, unknown> = {}) => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', cupao_numero: n, ...extra } as never);
   assert.ok(erroDe(() => simples('90001')).detalhes?.erros?.cupao_numero); // fora do bloco
   assert.match(String(erroDe(() => simples('50001 50002')).detalhes?.erros?.cupao_numero), /exatamente 1/);
+  assert.match(String(erroDe(() => simples('50001 50002', { quantidade: 2 })).detalhes?.erros?.cupao_numero), /exatamente 1/); // a quantidade do pedido não contorna
   const ok = simples('50001');
   assert.equal(ok.saldo_delta, -1); assert.equal(ok.saldo_apos, 1); assert.ok(!ok.venda_id);
   assert.match(String(erroDe(() => simples('50001')).detalhes?.erros?.cupao_numero), /já foi usado/);

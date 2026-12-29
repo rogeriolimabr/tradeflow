@@ -146,7 +146,7 @@ export const movimentosCupao = definirRecurso({
           // Entrega por venda: os números já atribuídos a uma troca não anulada da ação não se podem usar aqui (issue #513).
           deOutrasTrocas = numerosDeTrocas(null);
         }
-        const lista = validarListaCupoes(final.cupao_numero, cupoesDaTroca || Math.max(1, quantidade || 1));
+        const lista = validarListaCupoes(final.cupao_numero, simples ? 1 : cupoesDaTroca || Math.max(1, quantidade || 1));
         if ('erro' in lista) { erros.cupao_numero = lista.erro; return; }
         quantidade = lista.numeros.length;
         if (numerosDaTroca.length && [...numerosDaTroca].sort().join(',') !== [...lista.numeros].sort().join(',')) { erros.cupao_numero = `Os cupões entregues têm de ser os da troca (${numerosDaTroca.join(', ')}).`; return; }
