@@ -54,6 +54,21 @@ test('o escopo filtra a auditoria por registo (visível, apagado) e o semTotal p
   } finally { t.fechar(); }
 });
 
+// Issue #541 — o semTotal prova a paragem: com mais de um lote (500) de auditoria, o total parcial fica abaixo do total real.
+test('o semTotal pára no 1.º lote quando a página já está cheia (mais de 500 linhas de auditoria)', () => {
+  const t = ambiente();
+  try {
+    const r = t.registros.criar(t.gestor1, 'crm_rotas', { nome: 'Longa Talatona', data: '2026-12-15', request_id: 'rq-longa', empresa_id: t.emp1.id });
+    for (let i = 0; i < 520; i++) t.registros.atualizar(t.gestor1, 'crm_rotas', r.id, { nome: `Longa ${i} Talatona` });
+    const completo = t.auditoria.listar(t.gestor1, { recurso: 'crm_rotas', por_pagina: '1' });
+    const parcial = t.auditoria.listar(t.gestor1, { recurso: 'crm_rotas', por_pagina: '1' }, { semTotal: true });
+    assert.ok(completo.total > 500, 'mais de um lote');
+    assert.equal(parcial.itens.length, 1);
+    assert.ok(parcial.total < completo.total, 'parou ao encher a página, sem varrer tudo');
+    assert.equal(parcial.itens[0]?.id, completo.itens[0]?.id);
+  } finally { t.fechar(); }
+});
+
 // Issue #540 — ordenar por criado_em/atualizado_em (campos de sistema) já não é ignorado em silêncio.
 test('a lista ordena por criado_em (padrão -criado_em de demandas) e por atualizado_em', () => {
   const t = ambiente();
