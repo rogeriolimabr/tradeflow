@@ -191,3 +191,6 @@ Sem biblioteca externa: réplica das regras de CanalTVTradeFlow, ConteudoTVCowbe
 
 ## 14/12/2026 — Carteira pré-paga (T33)
 - Wallet/Transaction e as funções debitoDiarioWallets, recarregarWallet e aprovarRecarga do Base44 (só leitura); nada externo a reutilizar. **Decisão:** recursos próprios no módulo Organização, regras puras testáveis em carteira.ts; sem agendador (como as outras rotinas).
+
+## 29/12/2026 — Auditoria de edição do CRM (T58p)
+- oliveAuditoriaEdicao.ts do Base44 (só leitura); nada externo a reutilizar. **Decisão:** regras puras em crm/auditoria-edicao.ts (snapshot, decisão de publicar/recuperar), sem gravar nada ainda.
