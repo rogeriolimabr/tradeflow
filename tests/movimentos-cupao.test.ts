@@ -300,3 +300,31 @@ test('T43: corrigir os números de uma troca VALIDA anula a entrega antiga e lan
   t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir');
   assert.equal(lista2.find((m) => m.tipo === 'ENTREGA_CONSUMIDOR' && String(m.cupao_numero).startsWith('50011') && String(m.cupao_numero) !== nova.cupao_numero)?.saldo_apos, 20 - n);
 });
+
+test('T43: aprovar um pedido de correção de uma troca com entrega lançada anula a entrega antiga e lança outra com o número novo', () => {
+  const { t, acao, ana, promotor, entrega } = cenario();
+  entrega(100, '50001', '50100');
+  const fatura = t.registros.criar(promotor, 'faturas_troca', { acao_id: acao.id, numero_original: '100', loja_nome: 'Kero Kilamba', data_fatura: '2026-12-10', valor_kz: 5000 });
+  t.registros.executarAcao(t.gestor1, 'faturas_troca', String(fatura.id), 'conferir');
+  const troca = t.registros.criar(promotor, 'participantes_voucher', { acao_id: acao.id, troca_id: fatura.id, nome_completo: 'João Silva', telefone: '923 456 789',
+    embalagens_lista: JSON.stringify([{ tipo: '350g', qtd: 2 }]), request_id: 'r-1' });
+  const n = Number(troca.qtd_vouchers);
+  const nums = Array.from({ length: n }, (_, i) => String(50001 + i));
+  t.registros.atualizar(t.gestor1, 'participantes_voucher', String(troca.id), { correcao_motivo: 'números do talão', correcao_voucher_numero: nums.join(',') });
+  t.registros.executarAcao(t.gestor1, 'participantes_voucher', String(troca.id), 'corrigir'); // sem entrega ainda: só grava os números
+  t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_CONSUMIDOR', troca_id: troca.id, cupao_numero: nums.join(' ') });
+  t.registros.criar(t.gestor1, 'alocacoes_acao', { acao_id: acao.id, pessoa_id: ana.id, pessoa_tipo: 'PROMOTORA', ponto_principal: 'Kero Kilamba' });
+  const pedido = t.registros.criar(promotor, 'pedidos_correcao_cupao', { acao_id: acao.id, colaborador_id: ana.id, participante_id: troca.id, loja_nome: 'Kero Kilamba',
+    numero_anterior: nums[0], numero_novo: '50077', motivo: 'NUMERO_ILEGIVEL' });
+  t.registros.executarAcao(t.gestor1, 'pedidos_correcao_cupao', String(pedido.id), 'aprovar');
+  // tipo-unknown: resposta genérica da listagem
+  const lista = (t.registros.listar(t.gestor1, 'movimentos_cupao', {}) as unknown as { itens: Record<string, unknown>[] }).itens;
+  const entregas = lista.filter((m) => m.tipo === 'ENTREGA_CONSUMIDOR');
+  assert.equal(entregas.length, 2); // a antiga fica no razão
+  assert.equal(lista.filter((m) => m.tipo === 'ANULACAO').length, 1);
+  const nova = entregas.find((m) => String(m.cupao_numero).includes('50077'));
+  assert.ok(nova); assert.equal(nova.troca_id, troca.id);
+  assert.equal(nova.saldo_apos, 100 - n); // só uma entrega conta
+  assert.equal(t.registros.obterNoEscopo(t.gestor1, 'participantes_voucher', String(troca.id)).voucher_numero, ['50077', ...nums.slice(1)].join(','));
+  t.fechar();
+});

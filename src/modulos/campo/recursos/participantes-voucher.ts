@@ -3,6 +3,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { reemitirEntregaDaTroca } from '../entrega-troca.ts';
 import { ORIGENS_CUPOM, aplicarCorrecaoTroca, atribuirNumerosAuto, calcularTroca, erroDecidirParticipante, erroLimites, erroNumerosCupoes, estadoPelaFatura, normalizarTelefone, provaDaFoto } from '../participante-voucher.ts';
 
 const ESTADOS = [op('VALIDA', 'Válida', 'verde'), op('EM_REVISAO', 'Em revisão', 'amarelo'), op('ANULADA', 'Anulada', 'cinza')];
@@ -153,17 +154,13 @@ export const participantesVoucher = definirRecurso({
           lojaNova: vazio(registro.correcao_loja_nome) ? null : String(registro.correcao_loja_nome), usadosPorOutros: outros.flatMap((r) => String(r.voucher_numero ?? '').split(',').filter(Boolean)), por: usuario.nome ?? '', em });
         if ('erro' in res) { falhar(res.status, res.erro); return; }
         const antes = (() => { try { const j: unknown = JSON.parse(String(registro.correcoes_historico ?? '[]')); return Array.isArray(j) ? j : []; } catch { return []; } })(); // tipo-unknown: JSON guardado pelo próprio servidor
-        // Troca VALIDA com a entrega ao consumidor já lançada e números alterados: o Base44 reescreve o movimento; aqui o razão é imutável,
+        // Com a entrega ao consumidor já lançada e números alterados: o Base44 reescreve o movimento; aqui o razão é imutável,
         // por isso anula-se a entrega antiga e lança-se outra com os números novos (tudo na mesma transação; se a nova falhar, nada fica).
-        const mudouNumeros = res.numeros !== numerosAtuais;
-        const entregaAntiga = registro.estado_troca === 'VALIDA' && mudouNumeros ? servicos.store.todos('movimentos_cupao').filter((m) => !m.arquivado && m.empresa_id === usuario.empresa_id && m.tipo === 'ENTREGA_CONSUMIDOR' && m.troca_id === registro.id
-          && !servicos.store.todos('movimentos_cupao').some((a) => !a.arquivado && a.tipo === 'ANULACAO' && a.anula_movimento_id === m.id))[0] : undefined;
-        if (entregaAntiga) servicos.registros.criar(usuario, 'movimentos_cupao', { acao_id: String(registro.acao_id), tipo: 'ANULACAO', anula_movimento_id: String(entregaAntiga.id), motivo: `Correção da troca: ${String(registro.correcao_motivo ?? '').slice(0, 300)}` });
+        const entrega = reemitirEntregaDaTroca({ usuario, servicos, troca: registro, numerosAtuais, numerosNovos: res.numeros, motivo: String(registro.correcao_motivo ?? '').slice(0, 300) });
         const atualizada = servicos.registros.atualizar(usuario, 'participantes_voucher', String(registro.id), {}, { porServico: true, definir: {
           voucher_numero: res.numeros, loja_nome: res.loja, editado_supervisor: true, correcoes_historico: JSON.stringify([...antes, ...res.historico]),
           correcao_voucher_numero: null, correcao_loja_nome: null, correcao_motivo: null } });
-        if (entregaAntiga && res.numeros) servicos.registros.criar(usuario, 'movimentos_cupao', { acao_id: String(registro.acao_id), tipo: 'ENTREGA_CONSUMIDOR', troca_id: String(registro.id),
-          promotora_id: String(entregaAntiga.promotora_id ?? ''), cupao_numero: res.numeros.split(',').join(' ') });
+        entrega.depois();
         return atualizada;
       },
     },

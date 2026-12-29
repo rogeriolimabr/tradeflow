@@ -3,6 +3,7 @@ import { definirRecurso } from '../../../nucleo/definir.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { vazio } from '../../../nucleo/texto.ts';
 import { dataDeLuanda, escopoDoColaborador, fixarColaborador, veEquipa } from '../regras.js';
+import { reemitirEntregaDaTroca } from '../entrega-troca.ts';
 import { aplicarPedidoNaTroca, erroDecidirCorrecao, errosPedidoCorrecao, lojaAtribuida } from '../correcao-cupao.ts';
 
 const MOTIVOS = [op('NUMERO_ILEGIVEL', 'Número ilegível', 'amarelo'), op('CUPOM_DANIFICADO', 'Cupão danificado', 'vermelho'), op('ENGANO_COPIAR', 'Engano ao copiar', 'azul'), op('OUTRO', 'Outro', 'cinza')];
@@ -114,7 +115,9 @@ export const pedidosCorrecaoCupao = definirRecurso({
             const fatura = (() => { try { return servicos.registros.obterNoEscopo(usuario, 'faturas_troca', String(troca.troca_id)); } catch { return null; } })();
             // a troca em revisão fica livre (VALIDA) assim que o número é corrigido, se a fatura já foi conferida; senão espera pela conferência
             const liberta = troca.estado_troca === 'EM_REVISAO' && fatura?.estado === 'VALIDA';
+            const entrega = reemitirEntregaDaTroca({ usuario, servicos, troca, numerosAtuais: vazio(troca.voucher_numero) ? null : String(troca.voucher_numero), numerosNovos: res.numeros, motivo: `pedido aprovado (${String(registro.motivo)})` });
             servicos.registros.atualizar(usuario, 'participantes_voucher', String(troca.id), {}, { porServico: true, definir: { voucher_numero: res.numeros, editado_supervisor: true, correcoes_historico: JSON.stringify([...antes, res.historico]), ...(liberta ? { estado_troca: 'VALIDA' } : {}) } });
+            entrega.depois();
           } else if (troca.estado_troca === 'EM_REVISAO') { // pré-confirmação: recusar a correção anula a troca
             servicos.registros.atualizar(usuario, 'participantes_voucher', String(troca.id), {}, { porServico: true, definir: { estado_troca: 'ANULADA', anulado_por_id: usuario.id, anulado_por_nome: usuario.nome, anulado_em: em, motivo_anulacao: `Revisão recusada: ${nota ?? 'recusada pelo supervisor'}`.slice(0, 500) } });
             let fatura = null; // a fatura ainda por conferir cai com a troca; uma já conferida não se mexe
