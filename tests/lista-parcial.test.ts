@@ -42,7 +42,7 @@ test('ecrãs fora do campo com listar mostram AvisoListaParcial (issue #478)', (
 // Issues #487 e #490: cada lista de um ecrã (também as auxiliares, que só dão nomes) tem o seu aviso, em todas as pastas.
 test('cada recursos.listar de um ecrã tem aviso próprio', () => {
   // Listas que usam o total do servidor à mão (justificado): contagem pura (por_pagina: 1) ou frase própria «X de Y».
-  const tratadasAMao = new Set(['campo/pagina-vendas-campo.tsx:carga', 'quero/pagina-painel-vendedor.tsx:clientes']);
+  const tratadasAMao = new Set(['campo/pagina-vendas-campo.tsx:carga', 'quero/pagina-painel-vendedor.tsx:clientes', 'crm/pagina-auditoria-edicoes.tsx:confirmadas']);
   const raiz = new URL('../src/components/', import.meta.url);
   const sem: string[] = [];
   let listas = 0;
