@@ -58,3 +58,30 @@ test('despesa: editar é DESPESA_EDITADA; corrigir uma contabilizada é DESPESA_
     assert.match(String(l2[0]!.resumo), /Motivo: Fatura corrigida/);
   } finally { t.fechar(); }
 });
+
+test('o gestor só vê auditoria das entidades que pode ler: despesas sim, marketing não', () => {
+  const t = ambiente();
+  try {
+    const i = t.registros.criar(t.admin, 'crm_influencers', { nome: 'Ana', empresa_id: t.emp1.id });
+    t.registros.atualizar(t.admin, 'crm_influencers', i.id, { nome: 'Ana Paula' });
+    const d = t.registros.criar(t.admin, 'quero_despesas', { descricao: 'Combustível', categoria: 'Transporte', valor: 5000, data: '2026-12-01', empresa_id: t.emp1.id });
+    t.registros.atualizar(t.admin, 'quero_despesas', d.id, { valor: 6000 });
+    for (const recurso of ['crm_log_auditoria', 'crm_operacoes_controlo']) {
+      const entidades = t.registros.listar(t.gestor1, recurso).itens.map((r) => r.entidade);
+      assert.deepEqual(entidades, ['Despesa'], recurso);
+    }
+    assert.equal(t.registros.listar(t.admin, 'crm_log_auditoria').total, 2);
+  } finally { t.fechar(); }
+});
+
+test('o motivo da correção de despesa guarda-se inteiro mesmo com "]"', () => {
+  const t = ambiente();
+  try {
+    const d = t.registros.criar(t.admin, 'quero_despesas', { descricao: 'Renda', categoria: 'Outros', valor: 5000, data: '2026-12-01', empresa_id: t.emp1.id });
+    t.registros.atualizar(t.admin, 'quero_despesas', d.id, {}, { porServico: true, definir: { status: 'CONTABILIZADA' } });
+    t.registros.atualizar(t.admin, 'quero_despesas', d.id, { valor: 5500, motivo_correcao: 'Fatura [B] errada' });
+    const l = t.registros.listar(t.admin, 'crm_log_auditoria').itens.filter((x) => x.tipo === 'DESPESA_CORRIGIDA');
+    assert.equal(l.length, 1);
+    assert.match(String(l[0]!.resumo), /Motivo: Fatura \[B\] errada/);
+  } finally { t.fechar(); }
+});

@@ -160,7 +160,7 @@ export const queroDespesas = definirRecurso({
     depois({ acao, atual, registro, usuario, servicos }) {
       if (acao !== 'editar' || !atual) return;
       const corrigida = atual.status === 'CONTABILIZADA';
-      const motivo = corrigida ? /\[CORREÇÃO [\d-]+: ([^\]]*)\]\s*$/.exec(String(registro.observacoes ?? ''))?.[1] : undefined;
+      const motivo = corrigida ? /^.*\[CORREÇÃO [\d-]+: (.*)\]\s*$/s.exec(String(registro.observacoes ?? ''))?.[1] : undefined;
       servicos.crm.auditarEdicao(usuario, { entidade: 'Despesa', atual, registro, mode: corrigida ? 'corrigir' : 'editar', ...(motivo ? { motivo } : {}) });
     },
   },

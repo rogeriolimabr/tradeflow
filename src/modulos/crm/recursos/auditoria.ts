@@ -1,8 +1,16 @@
 import { definirRecurso } from '../../../nucleo/definir.ts';
+import type { Registro } from '../../../nucleo/tipos.ts';
 import { op } from '../../../nucleo/opcoes.ts';
 import { ENTIDADES_AUDITADAS } from '../auditoria-edicao.ts';
 
 const ENTIDADES = ENTIDADES_AUDITADAS.map((e) => op(e, e, 'azul'));
+
+/** Recurso que a pessoa tem de poder ler para ver a auditoria da entidade (o snapshot repete os valores do registo). */
+const RECURSO_DA_ENTIDADE: Record<string, string> = { Influencer: 'crm_influencers', Campanha: 'crm_campanhas', Publicacao: 'crm_publicacoes', Despesa: 'quero_despesas' };
+const ENTIDADE_LEGIVEL = (r: Registro, pode: (acao: string, chave: string) => boolean): boolean => {
+  const recurso = RECURSO_DA_ENTIDADE[String(r['entidade'] ?? '')];
+  return recurso !== undefined && pode('ler', recurso);
+};
 
 /**
  * Registo de auditoria das edições do marketing e das despesas (réplica de LogAuditoria do Base44). Só o servidor o cria
@@ -27,6 +35,7 @@ export const crmLogAuditoria = definirRecurso({
     { nome: 'data_hora', rotulo: 'Data e hora', tipo: 'dataHora', somenteLeitura: true, lista: true },
     { nome: 'is_teste', rotulo: 'Ambiente de teste', tipo: 'booleano', padrao: false, somenteLeitura: true, filtro: true },
   ],
+  escopo: (r, { pode }) => ENTIDADE_LEGIVEL(r, pode),
   distribuicoes: [{ titulo: 'Registos por entidade', campo: 'entidade' }],
   regras: {
     antesDeGravar({ atual, definir, falhar }) {
@@ -63,6 +72,7 @@ export const crmOperacoesControlo = definirRecurso({
     { chave: 'pendentes', rotulo: 'Pendentes', teste: (r) => r.estado === 'PENDENTE' },
     { chave: 'manuais', rotulo: 'Revisão manual', teste: (r) => r.estado === 'MANUAL' },
   ],
+  escopo: (r, { pode }) => ENTIDADE_LEGIVEL(r, pode),
   distribuicoes: [{ titulo: 'Operações por estado', campo: 'estado' }],
   regras: {
     antesDeGravar({ atual, definir, valores, final, falhar }) {
