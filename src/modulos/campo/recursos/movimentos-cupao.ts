@@ -165,7 +165,10 @@ export const movimentosCupao = definirRecurso({
         if (fora) { erros.cupao_numero = `CUPAO_FORA_DO_BLOCO: o cupão ${fora.numero} não pertence a nenhum bloco desta loja.`; return; }
         // Os números da entrega anulada pela correção ficam livres para esta troca mesmo abaixo da âncora do talão, desde que nenhum outro movimento ou troca os use.
         const proprios = new Set(todos.filter((r) => libertadas.has(String(r.id))).flatMap((r) => String(r.cupao_numero ?? '').split(/[\s,;]+/).filter(Boolean)));
-        const usado = veredito.find((v) => v.usado && !(proprios.has(v.numero) && !usados.has(v.numero)));
+        // Na correção da supervisão (entrega anterior desta troca anulada por «Correção da troca:») vale a regra do Base44: só conta quem já usa o número
+        // (outro movimento ou troca); estar abaixo da âncora do talão não o queima (issue #524).
+        const emCorrecao = libertadas.size > 0;
+        const usado = veredito.find((v) => v.usado && !((proprios.has(v.numero) || emCorrecao) && !usados.has(v.numero)));
         if (usado) { erros.cupao_numero = `O cupão ${usado.numero} já foi usado.${numerosDaTroca.length ? ' Se a entrega desta troca foi anulada, a supervisão tem de usar «corrigir» na troca com números novos.' : ''}`; return; }
         // Saldo do bloco específico da promotora (cada intervalo de entrega é independente).
         const doBloco = saldoPorBloco(lidos.filter((m) => m.promotora_id === pid));
