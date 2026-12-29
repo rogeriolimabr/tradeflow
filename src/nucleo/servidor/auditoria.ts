@@ -1,6 +1,7 @@
 // Registo de quem fez o quê. Guarda as diferenças de cada edição.
 import type { Registro, Usuario, Valor, ValorJson } from '../tipos.ts';
 import { ehAdmin } from '../papel.ts';
+import { pode } from '../permissoes.ts';
 import { RECURSOS, recursoInquilino } from '../registro.ts';
 import { inteiro } from './http.ts';
 import type { StoreSqlite } from './store-sqlite.ts';
@@ -57,14 +58,46 @@ export function criarAuditoria(store: StoreSqlite): Auditoria {
     });
   }
 
+  /** Só o que o utilizador pode ler: recursos com permissão `ler` e, nos que têm `escopo`, só os registos que o escopo deixa ver. */
   function listar(usuario: Usuario, consulta: ConsultaAuditoria = {}) {
     const filtros: Record<string, string | undefined> = { recurso: consulta.recurso, registro_id: consulta.registro_id, usuario_id: consulta.usuario_id, acao: consulta.acao };
-    if (!ehAdmin(usuario)) filtros.empresa_id = usuario.empresa_id ?? '__nenhuma__';
+    const admin = ehAdmin(usuario);
+    if (!admin) filtros.empresa_id = usuario.empresa_id ?? '__nenhuma__';
     else if (consulta.empresa_id) filtros.empresa_id = consulta.empresa_id;
     const porPagina = inteiro(consulta.por_pagina, 30, 1, 100);
     const pagina = inteiro(consulta.pagina, 1, 1, 100000);
-    const { itens, total } = store.pagina('auditoria', { filtros, ordem: '-em', limite: porPagina, deslocamento: (pagina - 1) * porPagina });
-    return { itens, total, pagina, por_pagina: porPagina, paginas: Math.max(1, Math.ceil(total / porPagina)) };
+    const resposta = (itens: Registro[], total: number) => ({ itens, total, pagina, por_pagina: porPagina, paginas: Math.max(1, Math.ceil(total / porPagina)) });
+    if (admin) {
+      const r = store.pagina('auditoria', { filtros, ordem: '-em', limite: porPagina, deslocamento: (pagina - 1) * porPagina });
+      return resposta(r.itens, r.total);
+    }
+    const legiveis = Object.keys(RECURSOS).filter((nome) => pode(usuario, 'ler', nome));
+    const comEscopo = legiveis.filter((nome) => RECURSOS[nome]?.escopo);
+    if (!comEscopo.length) {
+      const r = store.pagina('auditoria', { filtros, em: { recurso: legiveis }, ordem: '-em', limite: porPagina, deslocamento: (pagina - 1) * porPagina });
+      return resposta(r.itens, r.total);
+    }
+    // Há recursos com escopo: lê por lotes e avalia o escopo do registo em causa (registo apagado = escondido).
+    const visivel = (e: Registro): boolean => {
+      const def = RECURSOS[String(e.recurso)];
+      if (!def?.escopo) return true;
+      const alvo = store.obter(String(e.recurso), String(e.registro_id ?? ''));
+      if (!alvo) return false;
+      return Boolean(def.escopo(alvo, {
+        usuario,
+        pode: (acao, chave) => pode(usuario, acao, chave),
+        obter: (recurso, id) => store.obter(recurso, id),
+        achar: (recurso, campo, valor) => store.todos(recurso).find((x) => x[campo] === valor) ?? null,
+      }));
+    };
+    const LOTE = 500;
+    const vistos: Registro[] = [];
+    for (let desl = 0; ; desl += LOTE) {
+      const lote = store.pagina('auditoria', { filtros, em: { recurso: legiveis }, ordem: '-em', limite: LOTE, deslocamento: desl }).itens;
+      for (const e of lote) if (visivel(e)) vistos.push(e);
+      if (lote.length < LOTE) break;
+    }
+    return resposta(vistos.slice((pagina - 1) * porPagina, pagina * porPagina), vistos.length);
   }
 
   return { registrar, listar };
