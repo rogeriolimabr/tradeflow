@@ -156,5 +156,12 @@ export const queroDespesas = definirRecurso({
       }
       fixar('motivo_correcao', null);
     },
+    // T58r: editar uma despesa deixa operação de controlo e registo de auditoria (corrigida = estava contabilizada).
+    depois({ acao, atual, registro, usuario, servicos }) {
+      if (acao !== 'editar' || !atual) return;
+      const corrigida = atual.status === 'CONTABILIZADA';
+      const motivo = corrigida ? /\[CORREÇÃO [\d-]+: ([^\]]*)\]\s*$/.exec(String(registro.observacoes ?? ''))?.[1] : undefined;
+      servicos.crm.auditarEdicao(usuario, { entidade: 'Despesa', atual, registro, mode: corrigida ? 'corrigir' : 'editar', ...(motivo ? { motivo } : {}) });
+    },
   },
 });

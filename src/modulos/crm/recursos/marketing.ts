@@ -59,6 +59,9 @@ export const crmInfluencers = definirRecurso({
       const r = ambienteDe(final, conta);
       if (!r.ok) erros.conta_contratante_id = r.motivo;
     },
+    depois({ acao, atual, registro, usuario, servicos }) {
+      if (acao === 'editar' && atual) servicos.crm.auditarEdicao(usuario, { entidade: 'Influencer', atual, registro });
+    },
   },
 });
 
@@ -102,6 +105,9 @@ export const crmCampanhas = definirRecurso({
       const r = validarInfluencers(amb.alvo, ids, existentes);
       if (!r.ok) falhar(r.status === 404 ? 422 : r.status, r.motivo);
       final.influencer_ids = ids.join(','); valores.influencer_ids = ids.join(',');
+    },
+    depois({ acao, atual, registro, usuario, servicos }) {
+      if (acao === 'editar' && atual) servicos.crm.auditarEdicao(usuario, { entidade: 'Campanha', atual, registro });
     },
   },
 });
@@ -147,6 +153,9 @@ export const crmPublicacoes = definirRecurso({
         if (!r.ok) return falhar(r.status === 404 ? 422 : r.status, r.motivo);
         if (!mesmaEmpresa({ conta_contratante_id: inf?.conta_contratante_id as string | null | undefined }, { conta_contratante_id: campanha?.conta_contratante_id as string | null | undefined })) falhar(403, 'Publicação e influencer têm de ser da mesma empresa.');
       }
+    },
+    depois({ acao, atual, registro, usuario, servicos }) {
+      if (acao === 'editar' && atual) servicos.crm.auditarEdicao(usuario, { entidade: 'Publicacao', atual, registro });
     },
   },
   acoes: [

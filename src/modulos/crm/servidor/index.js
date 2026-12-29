@@ -6,6 +6,11 @@ import { procurarCliente } from '../regras.js';
 import { consultaMarketing, ErroMarketingPortal } from '../portal-marketing.ts';
 import { decidirImportacao } from '../importacao-salao.ts';
 import { acessoPortal, moduloPermitido, contaVisivelPortal } from '../portal-cliente.ts';
+import { prepararAuditoria, decidirPublicacao, resumoAuditoria, ErroAuditoria } from '../auditoria-edicao.ts';
+import { novoId } from '../../../nucleo/servidor/store-sqlite.ts';
+
+/** Campos de sistema que nunca entram no snapshot da auditoria. */
+const CAMPOS_SISTEMA = new Set(['id', 'versao', 'criado_em', 'criado_por', 'atualizado_em', 'atualizado_por', 'arquivado', 'empresa_id']);
 
 /** Papel do utilizador → função que o portal entende. */
 const FUNCAO_PORTAL = { admin: 'ADMIN', cliente: 'CLIENTE' };
@@ -259,5 +264,44 @@ export function criarServidorCrm({ store, registros }) {
       .map((t) => registros.publico('crm_tarefas_prospeccao', t));
   }
 
-  return { nome: 'crm', servicos: { obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao, abordarEstabelecimento, abordagensDaRota, iniciarRota } };
+  /**
+   * Auditoria de edição (T58r; réplica de oliveAuditoriaEdicao): chamada depois de gravar a edição de um influencer, campanha,
+   * publicação ou despesa. Guarda o snapshot antes/depois numa operação de controlo e publica o registo de auditoria; sem
+   * comprovativo de gravação a operação fica em revisão manual (nunca se fabrica auditoria). Sem campos alterados não faz nada.
+   * Um snapshot acima do limite recusa a edição (400), como no Base44.
+   */
+  function auditarEdicao(usuario, { entidade, atual, registro, mode, motivo, requestId }) {
+    const campos = {};
+    for (const k of Object.keys(registro)) {
+      if (CAMPOS_SISTEMA.has(k)) continue;
+      if (JSON.stringify(registro[k] ?? null) !== JSON.stringify(atual[k] ?? null)) campos[k] = registro[k] ?? null;
+    }
+    if (!Object.keys(campos).length) return null;
+    let prep;
+    try { prep = prepararAuditoria(entidade, atual, { request_id: requestId ?? undefined, versao_edicao: Number(atual.versao ?? 0), mode, motivo }, campos, novoId); }
+    catch (e) { if (e instanceof ErroAuditoria) throw new ErroHttp(e.status, e.message); throw e; }
+    const empresaId = registro.empresa_id ?? atual.empresa_id ?? null;
+    const base = { empresa_id: empresaId };
+    const teste = registro.is_teste === true;
+    const op = registros.criar(usuario, 'crm_operacoes_controlo', base, { porServico: true, definir: { entidade, entidade_id: String(atual.id), payload_json: prep.json, is_teste: teste } });
+    const logs = store.todos('crm_log_auditoria').filter((l) => l.operacao_id === op.id);
+    const decisao = decidirPublicacao({ id: String(op.id), payload_json: prep.json, auditoria_claim_token: null }, logs, [String(op.id)]); // gravada agora: o comprovativo é a própria operação
+    if (decisao.estado === 'manual') {
+      registros.atualizar(usuario, 'crm_operacoes_controlo', String(op.id), {}, { porServico: true, definir: { estado: 'MANUAL', motivo_manual: decisao.motivo.slice(0, 300) } });
+      return { operacao_id: op.id, estado: 'MANUAL' };
+    }
+    if (decisao.estado === 'confirmada') {
+      registros.atualizar(usuario, 'crm_operacoes_controlo', String(op.id), {}, { porServico: true, definir: { estado: 'CONFIRMADA', auditoria_id: decisao.auditoria_id } });
+      return { operacao_id: op.id, estado: 'CONFIRMADA', auditoria_id: decisao.auditoria_id };
+    }
+    const { tipo, resumo } = resumoAuditoria(decisao.info, String(op.id), false);
+    const log = registros.criar(usuario, 'crm_log_auditoria', base, { porServico: true, definir: {
+      entidade, entidade_id: String(atual.id), tipo, resumo, operacao_id: String(op.id), utilizador_id: usuario.id, utilizador_nome: usuario.nome ?? null,
+      data_hora: new Date().toISOString(), is_teste: teste,
+    } });
+    registros.atualizar(usuario, 'crm_operacoes_controlo', String(op.id), {}, { porServico: true, definir: { estado: 'CONFIRMADA', auditoria_id: String(log.id) } });
+    return { operacao_id: op.id, estado: 'CONFIRMADA', auditoria_id: log.id };
+  }
+
+  return { nome: 'crm', servicos: { auditarEdicao, obterOuCriarCliente, registrarInteracao, portalConta, portalVendas, portalPedidos, portalEntregas, portalLojas, portalMarketing, importarSalao, abordarEstabelecimento, abordagensDaRota, iniciarRota } };
 }

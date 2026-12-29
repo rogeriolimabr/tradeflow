@@ -1,10 +1,14 @@
 // Tipo do serviço crm.portalConta para as rotas (o servidor do CRM é JavaScript).
-import type { Usuario } from '../../../nucleo/tipos.ts';
+import type { Registro, Usuario } from '../../../nucleo/tipos.ts';
 import type { PedidoPortal } from '../portal-cliente.ts';
 import type { EntradaAbordarRota, EntradaImportarSalao, EntradaIniciarRota } from '../entradas-http.ts';
+import type { EntidadeAuditada } from '../auditoria-edicao.ts';
 import type { LinhaMarketing, PedidoMarketing } from '../portal-marketing.ts';
 
+export type EdicaoAuditada = { entidade: EntidadeAuditada; atual: Registro; registro: Registro; mode?: string; motivo?: string; requestId?: string | null };
+
 export type ServicosCrmPortal = {
+  auditarEdicao(usuario: Usuario, edicao: EdicaoAuditada): { operacao_id: string; estado: 'CONFIRMADA' | 'MANUAL'; auditoria_id?: string } | null;
   portalConta(usuario: Usuario, pedido?: PedidoPortal & { modulo?: string }): { conta: Record<string, string | boolean | string[] | null | undefined> | null; modulos: string[]; preview: boolean };
   portalPedidos(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; pedidos: Array<Record<string, string | null | undefined>> };
   portalEntregas(usuario: Usuario, pedido?: PedidoPortal): { conta_id: string; entregas: Array<Record<string, string | null | undefined>> };
