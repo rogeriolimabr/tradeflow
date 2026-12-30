@@ -53,9 +53,9 @@ export function resumoPorLoja(movimentos: readonly MovimentoEcra[]): ResumoLoja[
   const por = new Map<string, ResumoLoja>();
   for (const m of movimentos) {
     if (m.tipo === 'ANULACAO' || anulados.has(m.id)) continue;
-    const chave = m.loja || '—';
-    const x = por.get(chave) ?? { loja: chave, nome: m.loja_nome || chave, entregues: 0, perdidos: 0, devolvidos: 0, movimentos: 0 };
-    if (m.loja_nome) x.nome = m.loja_nome;
+    const nomeLoja = (m.loja_nome ?? '').trim();
+    const chave = nomeLoja.toLowerCase() || '—';
+    const x = por.get(chave) ?? { loja: chave, nome: nomeLoja || '—', entregues: 0, perdidos: 0, devolvidos: 0, movimentos: 0 };
     const q = Number(m.quantidade) || 0;
     if (m.tipo === 'ENTREGA_CONSUMIDOR') x.entregues += q;
     else if (m.tipo === 'PERDA') x.perdidos += q;

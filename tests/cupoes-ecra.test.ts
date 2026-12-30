@@ -31,12 +31,12 @@ test('últimos movimentos: mais recente primeiro e respeita o limite', () => {
 test('relatório por loja: entregas, perdas e devoluções; anulados fora; mais entregas primeiro', async () => {
   const { resumoPorLoja } = await import('../src/modulos/campo/cupoes-ecra.ts');
   const mv: MovimentoEcra[] = [
-    m('a', { loja: 'L1', loja_nome: 'Loja Um', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 20 }),
-    m('b', { loja: 'L1', loja_nome: 'Loja Um', tipo: 'PERDA', quantidade: 3 }),
-    m('c', { loja: 'L2', loja_nome: 'Loja Dois', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 50 }),
-    m('d', { loja: 'L2', loja_nome: 'Loja Dois', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 10 }),
-    m('e', { loja: 'L2', tipo: 'ANULACAO', anula_movimento_id: 'd', quantidade: 10 }),
-    m('f', { loja: 'L1', tipo: 'DEVOLUCAO', quantidade: 4 }),
+    m('a', { loja: '', loja_nome: 'Loja Um', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 20 }),
+    m('b', { loja: '', loja_nome: 'Loja Um', tipo: 'PERDA', quantidade: 3 }),
+    m('c', { loja: '', loja_nome: 'Loja Dois', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 50 }),
+    m('d', { loja: '', loja_nome: 'Loja Dois', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 10 }),
+    m('e', { loja: '', tipo: 'ANULACAO', anula_movimento_id: 'd', quantidade: 10 }),
+    m('f', { loja: '', loja_nome: ' loja um ', tipo: 'DEVOLUCAO', quantidade: 4 }),
   ];
   assert.deepEqual(resumoPorLoja(mv).map((x) => [x.nome, x.entregues, x.perdidos, x.devolvidos, x.movimentos]), [['Loja Dois', 50, 0, 0, 1], ['Loja Um', 20, 3, 4, 3]]);
   assert.deepEqual(resumoPorLoja([]), []);
