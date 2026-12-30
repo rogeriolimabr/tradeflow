@@ -7,7 +7,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
-import { idsAnulados, resumoDeCupoes, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
+import { idsAnulados, lacunasPorPromotora, resumoDeCupoes, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 
@@ -20,6 +20,7 @@ export function PaginaCupoes() {
   const anulados = idsAnulados(movimentos);
   const lojas = resumoPorLoja(movimentos);
   const promotoras = resumoPorPromotora(movimentos);
+  const lacunas = lacunasPorPromotora(movimentos);
   const recentes = ultimosMovimentos(movimentos, 15);
 
   return (
@@ -52,6 +53,19 @@ export function PaginaCupoes() {
                 <li key={p.promotora_id} className="bg-card rounded-xl border p-3">
                   <p className="text-sm font-medium">{p.nome}</p>
                   <p className="text-muted-foreground text-xs">{p.recebidos} recebido(s) · {p.entregues} entregue(s) ao consumidor · {p.perdidos} perdido(s) · {p.devolvidos} devolvido(s) · saldo {p.saldo}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="mb-4">
+            <h2 className="mb-2 text-sm font-medium">Auditoria de séries ({lacunas.length})</h2>
+            <ul className="grid gap-2">
+              {lacunas.map((l) => (
+                <li key={l.promotora_id} className="bg-card rounded-xl border p-3">
+                  <p className="text-sm font-medium">{l.nome}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {l.semSerie ? `${l.consumidos} entregue(s) ao consumidor · sem série numérica recebida` : `${l.entregues} recebido(s) · ${l.consumidos} entregue(s) · ${l.emFalta} número(s) sem entrega${l.primeirosEmFalta.length ? ` (${l.primeirosEmFalta.join(', ')}${l.emFalta > l.primeirosEmFalta.length ? '…' : ''})` : ''}${l.truncado ? ' · faixa grande não verificada' : ''}`}
+                  </p>
                 </li>
               ))}
             </ul>

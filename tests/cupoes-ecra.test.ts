@@ -57,3 +57,21 @@ test('relatório por promotora: recebidos, entregas, perdas e devoluções; anul
   assert.equal(r[1]?.saldo, saldosPorPessoa(mv).find((s) => s.promotora_id === 'P1')?.saldo);
   assert.deepEqual(resumoPorPromotora([]), []);
 });
+
+test('auditoria de vouchers: números das séries sem entrega ao consumidor; anulados fora; sem série não conta', async () => {
+  const { lacunasPorPromotora } = await import('../src/modulos/campo/cupoes-ecra.ts');
+  const mv: MovimentoEcra[] = [
+    m('a', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_PROMOTORA', quantidade: 5, serie_inicial: '00010', serie_final: '00014' }),
+    m('b', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 1, cupao_numero: '00010' }),
+    m('c', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 1, cupao_numero: '00012' }),
+    m('d', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 1, cupao_numero: '00013' }),
+    m('e', { promotora_id: 'P1', tipo: 'ANULACAO', anula_movimento_id: 'd', quantidade: 1 }),
+    m('f', { promotora_id: 'P2', promotora_nome: 'Bia', tipo: 'ENTREGA_PROMOTORA', quantidade: 3 }),
+    m('g', { promotora_id: 'P2', promotora_nome: 'Bia', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 1, cupao_numero: '77' }),
+  ];
+  const r = lacunasPorPromotora(mv, { amostra: 2 });
+  assert.deepEqual(r.map((x) => [x.nome, x.semSerie, x.entregues, x.consumidos, x.emFalta]), [['Ana', false, 5, 2, 3], ['Bia', true, 3, 1, 0]]);
+  assert.deepEqual(r[0]?.primeirosEmFalta, [11, 13]);
+  assert.equal(lacunasPorPromotora([m('x', { promotora_id: 'P', tipo: 'ENTREGA_PROMOTORA', serie_inicial: 1, serie_final: 500 })], { maxFaixa: 100 })[0]?.truncado, true);
+  assert.deepEqual(lacunasPorPromotora([]), []);
+});

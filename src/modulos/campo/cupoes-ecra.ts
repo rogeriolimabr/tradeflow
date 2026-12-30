@@ -85,3 +85,48 @@ export function resumoPorPromotora(movimentos: readonly MovimentoEcra[]): Resumo
   }
   return [...por.values()].sort((a, b) => b.entregues - a.entregues || a.nome.localeCompare(b.nome, 'pt'));
 }
+
+export type LacunasPromotora = { promotora_id: string; nome: string; semSerie: boolean; entregues: number; consumidos: number; emFalta: number; primeirosEmFalta: number[]; truncado: boolean };
+
+// tipo-unknown: o número do cupão vem do razão como texto ou número
+const paraInteiro = (v: unknown): number | null => {
+  if (v == null || v === '') return null;
+  const n = parseInt(String(v).replace(/\D/g, ''), 10);
+  return Number.isFinite(n) ? n : null;
+};
+
+/** Auditoria de vouchers (AuditoriaVouchers): por promotora, os números das séries recebidas que não constam nas entregas ao consumidor (anulados fora). Sem série numérica não há contagem (`semSerie`). Faixas acima de `maxFaixa` números não se percorrem (`truncado`). Mais lacunas primeiro, empate por nome. */
+export function lacunasPorPromotora(movimentos: readonly MovimentoEcra[], opcoes: { amostra?: number; maxFaixa?: number } = {}): LacunasPromotora[] {
+  const amostra = opcoes.amostra ?? 20;
+  const maxFaixa = opcoes.maxFaixa ?? 100000;
+  const anulados = idsAnulados(movimentos);
+  const por = new Map<string, { nome: string; series: Array<[number, number]>; entregas: number; consumidos: Set<number> }>();
+  for (const m of movimentos) {
+    if (!m.promotora_id || m.tipo === 'ANULACAO' || anulados.has(m.id)) continue;
+    const x = por.get(m.promotora_id) ?? { nome: m.promotora_nome || m.promotora_id, series: [], entregas: 0, consumidos: new Set<number>() };
+    if (m.promotora_nome) x.nome = m.promotora_nome;
+    if (m.tipo === 'ENTREGA_PROMOTORA') {
+      x.entregas += Number(m.quantidade) || 0;
+      const ini = paraInteiro(m.serie_inicial); const fim = paraInteiro(m.serie_final);
+      if (ini != null && fim != null && fim >= ini) x.series.push([ini, fim]);
+    } else if (m.tipo === 'ENTREGA_CONSUMIDOR') {
+      const n = paraInteiro(m.cupao_numero);
+      if (n != null) x.consumidos.add(n);
+    }
+    por.set(m.promotora_id, x);
+  }
+  const saida: LacunasPromotora[] = [];
+  for (const [promotora_id, x] of por) {
+    const semSerie = x.series.length === 0;
+    const em: number[] = []; let emFalta = 0; let truncado = false;
+    for (const [ini, fim] of x.series) {
+      if (fim - ini + 1 > maxFaixa) { truncado = true; continue; }
+      for (let n = ini; n <= fim; n++) {
+        if (x.consumidos.has(n)) continue;
+        emFalta += 1; if (em.length < amostra) em.push(n);
+      }
+    }
+    saida.push({ promotora_id, nome: x.nome, semSerie, entregues: x.entregas, consumidos: x.consumidos.size, emFalta, primeirosEmFalta: em, truncado });
+  }
+  return saida.sort((a, b) => b.emFalta - a.emFalta || a.nome.localeCompare(b.nome, 'pt'));
+}
