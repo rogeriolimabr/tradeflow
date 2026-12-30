@@ -75,3 +75,16 @@ test('auditoria de vouchers: números das séries sem entrega ao consumidor; anu
   assert.equal(lacunasPorPromotora([m('x', { promotora_id: 'P', tipo: 'ENTREGA_PROMOTORA', serie_inicial: 1, serie_final: 500 })], { maxFaixa: 100 })[0]?.truncado, true);
   assert.deepEqual(lacunasPorPromotora([]), []);
 });
+
+test('auditoria de vouchers: entrega com vários números e séries repetidas contam bem', async () => {
+  const { lacunasPorPromotora } = await import('../src/modulos/campo/cupoes-ecra.ts');
+  const mv: MovimentoEcra[] = [
+    m('a', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_PROMOTORA', quantidade: 5, serie_inicial: '50001', serie_final: '50005' }),
+    m('a2', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_PROMOTORA', quantidade: 5, serie_inicial: '50001', serie_final: '50005' }),
+    m('b', { promotora_id: 'P1', promotora_nome: 'Ana', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 4, cupao_numero: '50001 50002 50003 50004' }),
+  ];
+  const r = lacunasPorPromotora(mv)[0];
+  assert.equal(r?.consumidos, 4);
+  assert.equal(r?.emFalta, 1);
+  assert.deepEqual(r?.primeirosEmFalta, [50005]);
+});

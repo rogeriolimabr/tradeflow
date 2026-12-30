@@ -1,5 +1,5 @@
 /** Regras puras do ecrã de Cupões (o servidor guarda o razão e calcula o saldo; isto só agrupa e resume para mostrar). */
-import { saldoPromotora, type MovimentoCupao } from './cupoes.ts';
+import { parseNumerosCupoes, saldoPromotora, type MovimentoCupao } from './cupoes.ts';
 
 export type MovimentoEcra = MovimentoCupao & { promotora_nome?: string | null; loja_nome?: string | null; data?: string | null; hora?: string | null };
 
@@ -110,22 +110,20 @@ export function lacunasPorPromotora(movimentos: readonly MovimentoEcra[], opcoes
       const ini = paraInteiro(m.serie_inicial); const fim = paraInteiro(m.serie_final);
       if (ini != null && fim != null && fim >= ini) x.series.push([ini, fim]);
     } else if (m.tipo === 'ENTREGA_CONSUMIDOR') {
-      const n = paraInteiro(m.cupao_numero);
-      if (n != null) x.consumidos.add(n);
+      for (const t of parseNumerosCupoes(m.cupao_numero)) { const n = paraInteiro(t); if (n != null) x.consumidos.add(n); }
     }
     por.set(m.promotora_id, x);
   }
   const saida: LacunasPromotora[] = [];
   for (const [promotora_id, x] of por) {
     const semSerie = x.series.length === 0;
-    const em: number[] = []; let emFalta = 0; let truncado = false;
+    const faltam = new Set<number>(); let truncado = false;
     for (const [ini, fim] of x.series) {
       if (fim - ini + 1 > maxFaixa) { truncado = true; continue; }
-      for (let n = ini; n <= fim; n++) {
-        if (x.consumidos.has(n)) continue;
-        emFalta += 1; if (em.length < amostra) em.push(n);
-      }
+      for (let n = ini; n <= fim; n++) if (!x.consumidos.has(n)) faltam.add(n);
     }
+    const emFalta = faltam.size;
+    const em = [...faltam].sort((a, b) => a - b).slice(0, amostra);
     saida.push({ promotora_id, nome: x.nome, semSerie, entregues: x.entregas, consumidos: x.consumidos.size, emFalta, primeirosEmFalta: em, truncado });
   }
   return saida.sort((a, b) => b.emFalta - a.emFalta || a.nome.localeCompare(b.nome, 'pt'));
