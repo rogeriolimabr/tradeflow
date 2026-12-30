@@ -7,7 +7,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
-import { idsAnulados, resumoDeCupoes, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
+import { idsAnulados, resumoDeCupoes, resumoPorLoja, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 
@@ -18,6 +18,7 @@ export function PaginaCupoes() {
   const resumo = resumoDeCupoes(movimentos);
   const saldos = saldosPorPessoa(movimentos);
   const anulados = idsAnulados(movimentos);
+  const lojas = resumoPorLoja(movimentos);
   const recentes = ultimosMovimentos(movimentos, 15);
 
   return (
@@ -39,6 +40,17 @@ export function PaginaCupoes() {
                 <li key={p.promotora_id} className="bg-card flex items-center justify-between gap-2 rounded-xl border p-3">
                   <p className="text-sm font-medium">{p.nome}</p>
                   <p className={`text-sm ${p.saldo < 0 ? 'text-destructive' : ''}`}>{p.saldo}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="mb-4">
+            <h2 className="mb-2 text-sm font-medium">Por loja ({lojas.length})</h2>
+            <ul className="grid gap-2">
+              {lojas.map((l) => (
+                <li key={l.loja} className="bg-card rounded-xl border p-3">
+                  <p className="text-sm font-medium">{l.nome}</p>
+                  <p className="text-muted-foreground text-xs">{l.entregues} entregue(s) ao consumidor · {l.perdidos} perdido(s) · {l.devolvidos} devolvido(s)</p>
                 </li>
               ))}
             </ul>
