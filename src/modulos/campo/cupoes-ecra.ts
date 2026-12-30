@@ -64,3 +64,23 @@ export function resumoPorLoja(movimentos: readonly MovimentoEcra[]): ResumoLoja[
   }
   return [...por.values()].sort((a, b) => b.entregues - a.entregues || a.nome.localeCompare(b.nome, 'pt'));
 }
+
+export type ResumoPromotora = { promotora_id: string; nome: string; recebidos: number; entregues: number; perdidos: number; devolvidos: number };
+
+/** Relatório por promotora (RelatorioCupoes): cupões recebidos, entregues ao consumidor, perdidos e devolvidos por pessoa, sem os movimentos anulados nem as próprias anulações; mais entregas primeiro, empate por nome. */
+export function resumoPorPromotora(movimentos: readonly MovimentoEcra[]): ResumoPromotora[] {
+  const anulados = idsAnulados(movimentos);
+  const por = new Map<string, ResumoPromotora>();
+  for (const m of movimentos) {
+    if (!m.promotora_id || m.tipo === 'ANULACAO' || anulados.has(m.id)) continue;
+    const x = por.get(m.promotora_id) ?? { promotora_id: m.promotora_id, nome: m.promotora_nome || m.promotora_id, recebidos: 0, entregues: 0, perdidos: 0, devolvidos: 0 };
+    if (m.promotora_nome) x.nome = m.promotora_nome;
+    const q = Number(m.quantidade) || 0;
+    if (m.tipo === 'ENTREGA_PROMOTORA') x.recebidos += q;
+    else if (m.tipo === 'ENTREGA_CONSUMIDOR') x.entregues += q;
+    else if (m.tipo === 'PERDA') x.perdidos += q;
+    else if (m.tipo === 'DEVOLUCAO') x.devolvidos += q;
+    por.set(m.promotora_id, x);
+  }
+  return [...por.values()].sort((a, b) => b.entregues - a.entregues || a.nome.localeCompare(b.nome, 'pt'));
+}

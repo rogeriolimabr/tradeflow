@@ -7,7 +7,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
-import { idsAnulados, resumoDeCupoes, resumoPorLoja, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
+import { idsAnulados, resumoDeCupoes, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 
@@ -19,6 +19,7 @@ export function PaginaCupoes() {
   const saldos = saldosPorPessoa(movimentos);
   const anulados = idsAnulados(movimentos);
   const lojas = resumoPorLoja(movimentos);
+  const porPessoa = new Map(resumoPorPromotora(movimentos).map((r) => [r.promotora_id, r]));
   const recentes = ultimosMovimentos(movimentos, 15);
 
   return (
@@ -38,7 +39,10 @@ export function PaginaCupoes() {
             <ul className="grid gap-2">
               {saldos.map((p) => (
                 <li key={p.promotora_id} className="bg-card flex items-center justify-between gap-2 rounded-xl border p-3">
-                  <p className="text-sm font-medium">{p.nome}</p>
+                  <div>
+                    <p className="text-sm font-medium">{p.nome}</p>
+                    {porPessoa.get(p.promotora_id) && <p className="text-muted-foreground text-xs">{porPessoa.get(p.promotora_id)!.recebidos} recebido(s) · {porPessoa.get(p.promotora_id)!.entregues} entregue(s) ao consumidor · {porPessoa.get(p.promotora_id)!.perdidos} perdido(s) · {porPessoa.get(p.promotora_id)!.devolvidos} devolvido(s)</p>}
+                  </div>
                   <p className={`text-sm ${p.saldo < 0 ? 'text-destructive' : ''}`}>{p.saldo}</p>
                 </li>
               ))}

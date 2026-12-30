@@ -41,3 +41,18 @@ test('relatório por loja: entregas, perdas e devoluções; anulados fora; mais 
   assert.deepEqual(resumoPorLoja(mv).map((x) => [x.nome, x.entregues, x.perdidos, x.devolvidos, x.movimentos]), [['Loja Dois', 50, 0, 0, 1], ['Loja Um', 20, 3, 4, 3]]);
   assert.deepEqual(resumoPorLoja([]), []);
 });
+
+test('relatório por promotora: recebidos, entregas, perdas e devoluções; anulados fora; mais entregas primeiro', async () => {
+  const { resumoPorPromotora } = await import('../src/modulos/campo/cupoes-ecra.ts');
+  const mv: MovimentoEcra[] = [
+    m('a', { promotora_id: 'p1', promotora_nome: 'Ana', tipo: 'ENTREGA_PROMOTORA', quantidade: 100 }),
+    m('b', { promotora_id: 'p1', promotora_nome: 'Ana', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 20 }),
+    m('c', { promotora_id: 'p2', promotora_nome: 'Bia', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 50 }),
+    m('d', { promotora_id: 'p2', promotora_nome: 'Bia', tipo: 'ENTREGA_CONSUMIDOR', quantidade: 10 }),
+    m('e', { promotora_id: 'p2', tipo: 'ANULACAO', anula_movimento_id: 'd', quantidade: 10 }),
+    m('f', { promotora_id: 'p1', promotora_nome: 'Ana', tipo: 'PERDA', quantidade: 3 }),
+    m('g', { promotora_id: 'p1', promotora_nome: 'Ana', tipo: 'DEVOLUCAO', quantidade: 4 }),
+  ];
+  assert.deepEqual(resumoPorPromotora(mv).map((x) => [x.nome, x.recebidos, x.entregues, x.perdidos, x.devolvidos]), [['Bia', 0, 50, 0, 0], ['Ana', 100, 20, 3, 4]]);
+  assert.deepEqual(resumoPorPromotora([]), []);
+});
