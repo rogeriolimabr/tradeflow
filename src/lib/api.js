@@ -133,6 +133,8 @@ export const kubuka = {
 /** CRM: portal do cliente (modulo opcional; preview=true e conta_id só para a administração). */
 export const crm = {
   portal: (q) => api(`/crm/portal${consulta(q)}`),
+  /** Importar salão sem duplicar (corpo validado no servidor: nome ou telefone; completa só campos vazios do duplicado). */
+  importarSalao: (corpo) => api('/crm/importar-salao', { metodo: 'POST', corpo }),
 };
 
 /** Organização: ranking MAIS_ATIVO de uma campanha (campanha_id) e dossiê executivo da empresa. */
