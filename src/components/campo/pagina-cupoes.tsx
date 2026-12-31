@@ -7,7 +7,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
-import { idsAnulados, lacunasPorPromotora, resumoDeCupoes, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
+import { idsAnulados, lacunasPorPromotora, resumoDeCupoes, resumoPorDia, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 
@@ -21,6 +21,7 @@ export function PaginaCupoes() {
   const lojas = resumoPorLoja(movimentos);
   const promotoras = resumoPorPromotora(movimentos);
   const lacunas = lacunasPorPromotora(movimentos);
+  const dias = resumoPorDia(movimentos);
   const recentes = ultimosMovimentos(movimentos, 15);
 
   return (
@@ -77,6 +78,17 @@ export function PaginaCupoes() {
                 <li key={l.loja} className="bg-card rounded-xl border p-3">
                   <p className="text-sm font-medium">{l.nome}</p>
                   <p className="text-muted-foreground text-xs">{l.entregues} entregue(s) ao consumidor · {l.perdidos} perdido(s) · {l.devolvidos} devolvido(s)</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="mb-4">
+            <h2 className="mb-2 text-sm font-medium">Por dia ({dias.length})</h2>
+            <ul className="grid gap-2">
+              {dias.map((d) => (
+                <li key={d.data} className="bg-card rounded-xl border p-3">
+                  <p className="text-sm font-medium">{d.data}</p>
+                  <p className="text-muted-foreground text-xs">{d.entregues} entregue(s) ao consumidor · {d.recebidos} recebido(s) · {d.perdidos} perdido(s) · {d.devolvidos} devolvido(s)</p>
                 </li>
               ))}
             </ul>

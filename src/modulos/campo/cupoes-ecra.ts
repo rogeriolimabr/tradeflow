@@ -128,3 +128,23 @@ export function lacunasPorPromotora(movimentos: readonly MovimentoEcra[], opcoes
   }
   return saida.sort((a, b) => b.emFalta - a.emFalta || a.nome.localeCompare(b.nome, 'pt'));
 }
+
+export type ResumoDia = { data: string; entregues: number; recebidos: number; perdidos: number; devolvidos: number };
+
+/** Movimento diário (RelatorioCupoes: evolução e movimento por dia): cupões entregues ao consumidor, recebidos pelas promotoras, perdidos e devolvidos por dia, sem anulados nem anulações; dia mais recente primeiro; sem data fica de fora. */
+export function resumoPorDia(movimentos: readonly MovimentoEcra[]): ResumoDia[] {
+  const anulados = idsAnulados(movimentos);
+  const por = new Map<string, ResumoDia>();
+  for (const m of movimentos) {
+    const data = (m.data ?? '').trim();
+    if (!data || m.tipo === 'ANULACAO' || anulados.has(m.id)) continue;
+    const x = por.get(data) ?? { data, entregues: 0, recebidos: 0, perdidos: 0, devolvidos: 0 };
+    const q = Number(m.quantidade) || 0;
+    if (m.tipo === 'ENTREGA_CONSUMIDOR') x.entregues += q;
+    else if (m.tipo === 'ENTREGA_PROMOTORA') x.recebidos += q;
+    else if (m.tipo === 'PERDA') x.perdidos += q;
+    else if (m.tipo === 'DEVOLUCAO') x.devolvidos += q;
+    por.set(data, x);
+  }
+  return [...por.values()].sort((a, b) => b.data.localeCompare(a.data));
+}
