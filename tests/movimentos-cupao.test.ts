@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
+import { dataDeLuanda } from '../src/modulos/campo/regras.js';
 
 type ErroApi = { status: number; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -24,7 +25,7 @@ test('entrega: só a supervisão; número, efeito, saldo, autor e dia vêm do se
   const { t, acao, ana, promotor, entrega } = cenario();
   assert.ok(erroDe(() => t.registros.criar(promotor, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: ana.id, loja_nome: 'K', quantidade: 5 })).detalhes?.erros?.tipo);
   const e = entrega(100);
-  assert.equal(e.numero_registro, `CUP-${new Date().getFullYear()}-0001`);
+  assert.equal(e.numero_registro, `CUP-${dataDeLuanda().slice(0, 4)}-0001`);
   assert.equal(e.saldo_delta, 100); assert.equal(e.saldo_apos, 100); assert.equal(e.promotora_nome, 'Ana'); assert.equal(e.autor_nome, 'Gestor 1'); assert.equal(e.entregue_por_nome, 'Gestor 1');
   assert.equal(String(entrega(10, '50101', '50110').numero_registro).endsWith('0002'), true);
   const forjado = t.registros.criar(t.gestor1, 'movimentos_cupao', { acao_id: acao.id, tipo: 'ENTREGA_PROMOTORA', promotora_id: ana.id, loja_nome: 'K', quantidade: 3, saldo_delta: 999, numero_registro: 'X', autor_nome: 'Outro' });

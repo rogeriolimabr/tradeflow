@@ -132,4 +132,8 @@ test('relatório em CSV: cabeçalho, dias e lojas, aspas e fórmulas neutralizad
   assert.equal(linhas[1], 'Dia;2026-12-10;5;0;2;0');
   assert.equal(linhas[2], 'Loja;"\'=Loja; ""X""";5;;2;0');
   assert.ok(relatorioCupoesCsv([]).startsWith('\uFEFFTipo;'));
+  // Lista parcial: o ficheiro diz que é parcial (issue #570).
+  const parcial = relatorioCupoesCsv(mv, 'A mostrar 200 de 450 registos').replace('\uFEFF', '').trim().split('\r\n');
+  assert.equal(parcial.at(-1), 'Aviso;A mostrar 200 de 450 registos');
+  assert.equal(relatorioCupoesCsv(mv, null), relatorioCupoesCsv(mv));
 });

@@ -8,6 +8,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
+import { textoListaParcial } from '@/lib/lista-parcial';
 import { filtrarMovimentos, idsAnulados, lacunasPorPromotora, lojasDosMovimentos, relatorioCupoesCsv, resumoDeCupoes, resumoPorDia, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
@@ -29,7 +30,7 @@ export function PaginaCupoes() {
   const lacunas = lacunasPorPromotora(movimentos);
   const dias = resumoPorDia(filtrados);
   const descarregar = () => {
-    const url = URL.createObjectURL(new Blob([relatorioCupoesCsv(filtrados)], { type: 'text/csv;charset=utf-8' }));
+    const url = URL.createObjectURL(new Blob([relatorioCupoesCsv(filtrados, textoListaParcial(lista.dados?.total, lista.dados?.itens?.length))], { type: 'text/csv;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url; a.download = `cupoes-${de || 'inicio'}-${ate || 'hoje'}.csv`; a.click();
     URL.revokeObjectURL(url);
@@ -50,7 +51,7 @@ export function PaginaCupoes() {
           </p>
           <section className="mb-4">
             <h2 className="mb-2 text-sm font-medium">Período e loja</h2>
-            <p className="text-muted-foreground mb-2 text-xs">Aplica-se a «Por loja», «Por dia» e «Últimos movimentos»; saldos e auditoria usam sempre todo o razão.</p>
+            <p className="text-muted-foreground mb-2 text-xs">Aplica-se a «Por loja», «Por dia» e «Últimos movimentos»; saldos, «Por promotora» e auditoria usam todos os movimentos carregados.</p>
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-xs">De<input type="date" value={de} onChange={(e) => setDe(e.target.value)} className="bg-card mt-1 block rounded-md border p-2 text-sm" /></label>
               <label className="text-xs">Até<input type="date" value={ate} onChange={(e) => setAte(e.target.value)} className="bg-card mt-1 block rounded-md border p-2 text-sm" /></label>

@@ -1,5 +1,6 @@
 /** Regras puras do ecrã de Cupões (o servidor guarda o razão e calcula o saldo; isto só agrupa e resume para mostrar). */
 import { parseNumerosCupoes, saldoPromotora, type MovimentoCupao } from './cupoes.ts';
+import { escreverCsv } from '../../nucleo/csv.ts';
 
 export type MovimentoEcra = MovimentoCupao & { promotora_nome?: string | null; loja_nome?: string | null; data?: string | null; hora?: string | null };
 
@@ -174,17 +175,11 @@ export function filtrarMovimentos(movimentos: readonly MovimentoEcra[], f: Filtr
   return movimentos.filter((m) => ficam.includes(m) || anulacoes.includes(m));
 }
 
-// Célula de CSV: aspas duplicadas e texto que começa por = + - @ ganha apóstrofo para o Excel não o tratar como fórmula.
-const celulaCsv = (v: string | number): string => {
-  const t = String(v);
-  const seguro = /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
-  return /[";\n\r]/.test(seguro) ? `"${seguro.replace(/"/g, '""')}"` : seguro;
-};
-
-/** Relatório de cupões em CSV (separador «;» como o Excel em português; BOM para os acentos): uma linha por dia e por loja dos movimentos recebidos (use o resultado de `filtrarMovimentos`); anulados fora. */
-export function relatorioCupoesCsv(movimentos: readonly MovimentoEcra[]): string {
+/** Relatório de cupões em CSV (separador «;» como o Excel em português; BOM para os acentos): uma linha por dia e por loja dos movimentos recebidos (use o resultado de `filtrarMovimentos`); anulados fora. Com `aviso` (lista parcial), acrescenta uma linha final «Aviso» para o ficheiro não parecer completo. Escreve com `escreverCsv` do núcleo (aspas, BOM e proteção contra fórmulas). */
+export function relatorioCupoesCsv(movimentos: readonly MovimentoEcra[], aviso?: string | null): string {
   const linhas: Array<Array<string | number>> = [['Tipo', 'Nome', 'Entregues ao consumidor', 'Recebidos', 'Perdidos', 'Devolvidos']];
   for (const d of resumoPorDia(movimentos)) linhas.push(['Dia', d.data, d.entregues, d.recebidos, d.perdidos, d.devolvidos]);
   for (const l of resumoPorLoja(movimentos)) linhas.push(['Loja', l.nome, l.entregues, '', l.perdidos, l.devolvidos]);
-  return '\uFEFF' + linhas.map((l) => l.map(celulaCsv).join(';')).join('\r\n') + '\r\n';
+  if (aviso) linhas.push(['Aviso', aviso]);
+  return escreverCsv(linhas);
 }
