@@ -103,3 +103,20 @@ test('movimento diário: por dia, anulados fora, dia mais recente primeiro', asy
   assert.deepEqual(resumoPorDia(mv).map((x) => [x.data, x.recebidos, x.entregues, x.perdidos, x.devolvidos]), [['2026-12-11', 0, 20, 3, 0], ['2026-12-10', 100, 0, 0, 4]]);
   assert.deepEqual(resumoPorDia([]), []);
 });
+
+test('filtro do relatório: período inclusivo, loja, anulação acompanha o anulado', async () => {
+  const { filtrarMovimentos, lojasDosMovimentos, resumoPorDia } = await import('../src/modulos/campo/cupoes-ecra.ts');
+  const mv: MovimentoEcra[] = [
+    m('a', { tipo: 'ENTREGA_CONSUMIDOR', quantidade: 5, data: '2026-12-10', loja_nome: 'Loja Sol' }),
+    m('b', { tipo: 'ENTREGA_CONSUMIDOR', quantidade: 7, data: '2026-12-11', loja_nome: 'loja sol' }),
+    m('c', { tipo: 'ANULACAO', anula_movimento_id: 'b', quantidade: 7, data: '2026-12-13', loja_nome: 'Loja Sol' }),
+    m('d', { tipo: 'ENTREGA_CONSUMIDOR', quantidade: 9, data: '2026-12-12', loja_nome: 'Loja Mar' }),
+    m('e', { tipo: 'PERDA', quantidade: 1, loja_nome: 'Loja Mar' }),
+  ];
+  assert.deepEqual(lojasDosMovimentos(mv), ['Loja Mar', 'Loja Sol']);
+  assert.equal(filtrarMovimentos(mv, {}).length, 5);
+  assert.deepEqual(filtrarMovimentos(mv, { de: '2026-12-11', ate: '2026-12-12' }).map((x) => x.id), ['b', 'c', 'd']);
+  assert.deepEqual(filtrarMovimentos(mv, { loja: 'LOJA SOL' }).map((x) => x.id), ['a', 'b', 'c']);
+  assert.deepEqual(resumoPorDia(filtrarMovimentos(mv, { de: '2026-12-11', ate: '2026-12-11' })), []);
+  assert.deepEqual(filtrarMovimentos(mv, { de: '2026-12-13' }).map((x) => x.id), []);
+});

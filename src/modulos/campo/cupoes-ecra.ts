@@ -148,3 +148,28 @@ export function resumoPorDia(movimentos: readonly MovimentoEcra[]): ResumoDia[] 
   }
   return [...por.values()].sort((a, b) => b.data.localeCompare(a.data));
 }
+
+export type FiltroCupoes = { de?: string; ate?: string; loja?: string };
+
+/** Lojas com movimentos (sem repetir, ordem alfabética) para o filtro do relatório. */
+export function lojasDosMovimentos(movimentos: readonly MovimentoEcra[]): string[] {
+  const nomes = new Map<string, string>();
+  for (const m of movimentos) { const n = (m.loja_nome ?? '').trim(); if (n && !nomes.has(n.toLowerCase())) nomes.set(n.toLowerCase(), n); }
+  return [...nomes.values()].sort((a, b) => a.localeCompare(b, 'pt'));
+}
+
+/** Filtro de período (datas AAAA-MM-DD inclusivas) e loja do relatório. Movimento sem data sai quando há período. Uma anulação só fica se o movimento que anula também ficar, para não reaparecer como ativo. */
+export function filtrarMovimentos(movimentos: readonly MovimentoEcra[], f: FiltroCupoes): MovimentoEcra[] {
+  const loja = (f.loja ?? '').trim().toLowerCase();
+  const de = (f.de ?? '').trim(); const ate = (f.ate ?? '').trim();
+  const passa = (m: MovimentoEcra) => {
+    if (loja && (m.loja_nome ?? '').trim().toLowerCase() !== loja) return false;
+    const d = (m.data ?? '').trim();
+    if ((de || ate) && !d) return false;
+    return !(de && d < de) && !(ate && d > ate);
+  };
+  const ficam = movimentos.filter((m) => m.tipo !== 'ANULACAO' && passa(m));
+  const ids = new Set(ficam.map((m) => m.id));
+  const anulacoes = movimentos.filter((m) => m.tipo === 'ANULACAO' && m.anula_movimento_id && ids.has(m.anula_movimento_id));
+  return movimentos.filter((m) => ficam.includes(m) || anulacoes.includes(m));
+}
