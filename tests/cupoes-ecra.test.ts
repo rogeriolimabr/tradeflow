@@ -120,3 +120,16 @@ test('filtro do relatório: período inclusivo, loja, anulação acompanha o anu
   assert.deepEqual(resumoPorDia(filtrarMovimentos(mv, { de: '2026-12-11', ate: '2026-12-11' })), []);
   assert.deepEqual(filtrarMovimentos(mv, { de: '2026-12-13' }).map((x) => x.id), []);
 });
+
+test('relatório em CSV: cabeçalho, dias e lojas, aspas e fórmulas neutralizadas', async () => {
+  const { relatorioCupoesCsv } = await import('../src/modulos/campo/cupoes-ecra.ts');
+  const mv: MovimentoEcra[] = [
+    m('a', { tipo: 'ENTREGA_CONSUMIDOR', quantidade: 5, data: '2026-12-10', loja_nome: '=Loja; "X"' }),
+    m('b', { tipo: 'PERDA', quantidade: 2, data: '2026-12-10', loja_nome: '=Loja; "X"' }),
+  ];
+  const linhas = relatorioCupoesCsv(mv).replace('\uFEFF', '').trim().split('\r\n');
+  assert.equal(linhas[0], 'Tipo;Nome;Entregues ao consumidor;Recebidos;Perdidos;Devolvidos');
+  assert.equal(linhas[1], 'Dia;2026-12-10;5;0;2;0');
+  assert.equal(linhas[2], 'Loja;"\'=Loja; ""X""";5;;2;0');
+  assert.ok(relatorioCupoesCsv([]).startsWith('\uFEFFTipo;'));
+});

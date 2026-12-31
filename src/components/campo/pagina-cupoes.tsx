@@ -8,7 +8,7 @@ import { ErroCarga } from '@/components/comum/erro-carga';
 import { EstadoVazio } from '@/components/comum/estado-vazio';
 import { useCarregar } from '@/hooks/use-carregar';
 import { recursos } from '@/lib/api';
-import { filtrarMovimentos, idsAnulados, lacunasPorPromotora, lojasDosMovimentos, resumoDeCupoes, resumoPorDia, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
+import { filtrarMovimentos, idsAnulados, lacunasPorPromotora, lojasDosMovimentos, relatorioCupoesCsv, resumoDeCupoes, resumoPorDia, resumoPorLoja, resumoPorPromotora, ROTULO_TIPO_CUPAO, saldosPorPessoa, ultimosMovimentos, type MovimentoEcra } from '@/modulos/campo/cupoes-ecra';
 
 type Carga<T> = { dados: T | null; erro: Error | null; carregando: boolean; recarregar: () => void };
 
@@ -28,6 +28,12 @@ export function PaginaCupoes() {
   const promotoras = resumoPorPromotora(movimentos);
   const lacunas = lacunasPorPromotora(movimentos);
   const dias = resumoPorDia(filtrados);
+  const descarregar = () => {
+    const url = URL.createObjectURL(new Blob([relatorioCupoesCsv(filtrados)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `cupoes-${de || 'inicio'}-${ate || 'hoje'}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
   const recentes = ultimosMovimentos(filtrados, 15);
 
   return (
@@ -54,6 +60,7 @@ export function PaginaCupoes() {
                   {nomesLojas.map((n) => <option key={n} value={n}>{n}</option>)}
                 </select>
               </label>
+              <button type="button" onClick={descarregar} className="bg-card rounded-md border p-2 text-sm">Descarregar CSV (Excel)</button>
             </div>
           </section>
           <section className="mb-4">
