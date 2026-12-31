@@ -88,3 +88,18 @@ test('auditoria de vouchers: entrega com vários números e séries repetidas co
   assert.equal(r?.emFalta, 1);
   assert.deepEqual(r?.primeirosEmFalta, [50005]);
 });
+
+test('movimento diário: por dia, anulados fora, dia mais recente primeiro', async () => {
+  const { resumoPorDia } = await import('../src/modulos/campo/cupoes-ecra.ts');
+  const mv: MovimentoEcra[] = [
+    m('a', { tipo: 'ENTREGA_PROMOTORA', quantidade: 100, data: '2026-12-10' }),
+    m('b', { tipo: 'ENTREGA_CONSUMIDOR', quantidade: 20, data: '2026-12-11' }),
+    m('c', { tipo: 'ENTREGA_CONSUMIDOR', quantidade: 10, data: '2026-12-11' }),
+    m('d', { tipo: 'ANULACAO', anula_movimento_id: 'c', quantidade: 10, data: '2026-12-11' }),
+    m('e', { tipo: 'PERDA', quantidade: 3, data: '2026-12-11' }),
+    m('f', { tipo: 'DEVOLUCAO', quantidade: 4, data: '2026-12-10' }),
+    m('g', { tipo: 'PERDA', quantidade: 9 }),
+  ];
+  assert.deepEqual(resumoPorDia(mv).map((x) => [x.data, x.recebidos, x.entregues, x.perdidos, x.devolvidos]), [['2026-12-11', 0, 20, 3, 0], ['2026-12-10', 100, 0, 0, 4]]);
+  assert.deepEqual(resumoPorDia([]), []);
+});
