@@ -28,14 +28,14 @@ export const pesquisasSemanaisCampo = definirRecurso({
   acoes: [{
     chave: 'semear', rotulo: 'Semear perguntas do banco', icone: 'acao', permissao: 'editar', visivel: (r) => r.ativo !== false,
     executar: ({ registro, usuario, servicos, falhar }) => {
-      const ja = servicos.store.todos('perguntas_pesquisa_semanal').some((r) => !r.arquivado && r.empresa_id === usuario.empresa_id && r.pesquisa_id === registro.id);
+      const ja = servicos.store.todos('perguntas_pesquisa_semanal').some((r) => !r.arquivado && r.empresa_id === registro.empresa_id && r.pesquisa_id === registro.id);
       if (ja) { falhar(409, 'Esta pesquisa já tem perguntas.'); return; }
-      const banco = servicos.store.todos('banco_perguntas_pesquisa').filter((r) => !r.arquivado && r.empresa_id === usuario.empresa_id);
+      const banco = servicos.store.todos('banco_perguntas_pesquisa').filter((r) => !r.arquivado && r.empresa_id === registro.empresa_id);
       const escolhidas = perguntasDoDia(banco, diaDaSemana(dataDeLuanda()));
       if (!escolhidas.length) { falhar(422, 'O banco não tem perguntas para hoje.'); return; }
       const txt = (v: unknown) => (vazio(v) ? null : String(v)); // tipo-unknown: valor do armazém genérico
       escolhidas.forEach((q, i) => servicos.registros.criar(usuario, 'perguntas_pesquisa_semanal', {
-        pesquisa_id: String(registro.id), ordem: i + 1, tipo: txt(q.tipo) ?? 'DIA', tema: txt(q.tema), enunciado: txt(q.enunciado), funcao_alvo: txt(q.funcao_alvo),
+        empresa_id: registro.empresa_id, pesquisa_id: String(registro.id), ordem: i + 1, tipo: txt(q.tipo) ?? 'DIA', tema: txt(q.tema), enunciado: txt(q.enunciado), funcao_alvo: txt(q.funcao_alvo),
         bloco: Number(q.bloco ?? 1) || 1, versao_pergunta: 'atual', tipo_resposta: txt(q.tipo_resposta) ?? 'TEXTO', opcoes: txt(q.opcoes),
       }));
       return registro;

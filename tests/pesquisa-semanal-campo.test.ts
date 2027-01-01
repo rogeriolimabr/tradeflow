@@ -177,6 +177,8 @@ test('semear: copia do banco as perguntas do dia (TRADEFLOW sempre, rotação s�
     { enunciado: 'e', tema: 'TRADEFLOW', funcao_alvo: 'SUPERVISOR', ativo: false }, { enunciado: 'f', tema: 'VENDAS', funcao_alvo: 'CAMPO', dia_semana: 3, bloco: 1 },
   ];
   assert.deepEqual(perguntasDoDia(banco, 3).map((q) => q.enunciado), ['a', 'f', 'b']);
+  const extra = [...banco, { enunciado: 'g', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', versao_pergunta: 'antiga' }, { enunciado: 'h', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', acao_id: 'x' }];
+  assert.deepEqual(perguntasDoDia(extra, 3).map((q) => q.enunciado), ['a', 'f', 'b']); // versão antiga e pergunta de uma ação ficam de fora
   assert.equal(diaDaSemana('2027-01-03'), 7);
   assert.equal(diaDaSemana('2027-01-04'), 1);
   const t = ambiente();
@@ -189,5 +191,17 @@ test('semear: copia do banco as perguntas do dia (TRADEFLOW sempre, rotação s�
     assert.equal(criadas.length, 1);
     assert.equal(criadas[0]?.semana, '2026-W51');
     assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'pesquisas_semanais_campo', p.id, 'semear')).status, 409);
+  } finally { t.fechar(); }
+});
+
+test('semear: o admin (sem empresa própria) semeia com o banco da empresa da pesquisa', () => {
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.admin, 'pesquisas_semanais_campo', { empresa_id: t.emp1.id, semana: '2026-W52', titulo: 'Reflexão' });
+    t.registros.criar(t.admin, 'banco_perguntas_pesquisa', { empresa_id: t.emp1.id, enunciado: 'Como está o Tradeflow?', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', bloco: 1 });
+    t.registros.executarAcao(t.admin, 'pesquisas_semanais_campo', p.id, 'semear');
+    const criadas = t.store.todos('perguntas_pesquisa_semanal').filter((r) => r.pesquisa_id === p.id);
+    assert.equal(criadas.length, 1);
+    assert.equal(criadas[0]?.empresa_id, t.emp1.id);
   } finally { t.fechar(); }
 });
