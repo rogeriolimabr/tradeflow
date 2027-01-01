@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ambiente, erroDe as erroBruto } from './ajuda.js';
-import { conjuntoPorFuncao, errosPergunta, errosPesquisa, avaliarResposta, perguntasDoConjunto } from '../src/modulos/campo/pesquisa-semanal.ts';
+import { diaDaSemana, perguntasDoDia, conjuntoPorFuncao, errosPergunta, errosPesquisa, avaliarResposta, perguntasDoConjunto } from '../src/modulos/campo/pesquisa-semanal.ts';
 
 type ErroApi = { status: number; message?: string; detalhes?: { erros?: Record<string, string> } };
 // tipo-unknown: qualquer função de teste pode ser executada
@@ -167,5 +167,27 @@ test('trava: pesquisa do consumidor — nome, respostas completas, ação existe
     assert.equal(r.acao_nome, 'Degustação Kero'); assert.equal(r.colaborador_nome, 'Ana'); assert.notEqual(r.data, '2020-01-01');
     assert.ok(erroDe(() => t.registros.atualizar(user, 'pesquisas_consumidor', String(r.id), { observacoes: 'x' })).status >= 400);
     assert.ok(erroDe(() => t.registros.arquivar(t.gestor1, 'pesquisas_consumidor', String(r.id))).status >= 400);
+  } finally { t.fechar(); }
+});
+
+test('semear: copia do banco as perguntas do dia (TRADEFLOW sempre, rotação só no dia), uma só vez', () => {
+  const banco = [
+    { enunciado: 'a', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', ordem: 2 }, { enunciado: 'b', tema: 'VENDAS', funcao_alvo: 'CAMPO', dia_semana: 3, bloco: 2 },
+    { enunciado: 'c', tema: 'VENDAS', funcao_alvo: 'CAMPO', dia_semana: 4 }, { enunciado: 'd', tema: 'X', funcao_alvo: 'CONSUMIDOR', dia_semana: 3 },
+    { enunciado: 'e', tema: 'TRADEFLOW', funcao_alvo: 'SUPERVISOR', ativo: false }, { enunciado: 'f', tema: 'VENDAS', funcao_alvo: 'CAMPO', dia_semana: 3, bloco: 1 },
+  ];
+  assert.deepEqual(perguntasDoDia(banco, 3).map((q) => q.enunciado), ['a', 'f', 'b']);
+  assert.equal(diaDaSemana('2027-01-03'), 7);
+  assert.equal(diaDaSemana('2027-01-04'), 1);
+  const t = ambiente();
+  try {
+    const p = t.registros.criar(t.gestor1, 'pesquisas_semanais_campo', { semana: '2026-W51', titulo: 'Reflexão' });
+    assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'pesquisas_semanais_campo', p.id, 'semear')).status, 422);
+    t.registros.criar(t.gestor1, 'banco_perguntas_pesquisa', { enunciado: 'Como está o Tradeflow?', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', bloco: 1 });
+    t.registros.executarAcao(t.gestor1, 'pesquisas_semanais_campo', p.id, 'semear');
+    const criadas = t.store.todos('perguntas_pesquisa_semanal').filter((r) => r.pesquisa_id === p.id);
+    assert.equal(criadas.length, 1);
+    assert.equal(criadas[0]?.semana, '2026-W51');
+    assert.equal(erroDe(() => t.registros.executarAcao(t.gestor1, 'pesquisas_semanais_campo', p.id, 'semear')).status, 409);
   } finally { t.fechar(); }
 });

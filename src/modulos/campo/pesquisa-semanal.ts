@@ -91,3 +91,24 @@ export function avaliarResposta(perguntas: PerguntaResp[], dadas: Record<string,
   };
 }
 const BLOCOS_OBRIGATORIAS_INCLUI = (b: number): boolean => BLOCOS_OBRIGATORIOS.includes(b);
+
+/** Dia da semana (1 = segunda … 7 = domingo) de uma data AAAA-MM-DD. */
+export function diaDaSemana(data: string): number {
+  const d = new Date(`${data}T12:00:00Z`).getUTCDay();
+  return d === 0 ? 7 : d;
+}
+
+
+/**
+ * Perguntas do banco que entram na pesquisa do dia (réplica da semeadura de pesquisaCampo): só ativas, da versão «atual», sem ação
+ * e para um dos três conjuntos (o consumidor fica de fora); o tema TRADEFLOW entra sempre, as outras só no seu dia da rotação (por bloco e ordem).
+ */
+export function perguntasDoDia<T extends Record<string, unknown>>(banco: T[], dia: number): T[] { // tipo-unknown: linha genérica do armazém
+  const num = (v: unknown) => Number(v ?? 0) || 0; // tipo-unknown: valor do armazém genérico, convertido em número
+  const validas = banco.filter((q) => q.ativo !== false && String(q.versao_pergunta ?? 'atual') === 'atual' && !q.acao_id
+    && (CONJUNTOS as readonly string[]).includes(String(q.funcao_alvo ?? '')));
+  const ehTradeflow = (q: T) => String(q.tema ?? '').toUpperCase() === 'TRADEFLOW';
+  const tradeflow = validas.filter(ehTradeflow).sort((a, b) => num(a.ordem) - num(b.ordem));
+  const rotacao = validas.filter((q) => !ehTradeflow(q) && num(q.dia_semana) === dia).sort((a, b) => (num(a.bloco) || 1) - (num(b.bloco) || 1) || num(a.ordem) - num(b.ordem));
+  return [...tradeflow, ...rotacao];
+}
