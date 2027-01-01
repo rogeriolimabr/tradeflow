@@ -23,3 +23,8 @@ export function textoPeriodoPesquisa(inicio: string | null | undefined, fim: str
   const e = f(fim);
   return i && e ? `${i} a ${e}` : i ?? e ?? 'sem período';
 }
+
+/** O botão «Semear perguntas» só aparece em pesquisa ativa que ainda não tem perguntas (o servidor volta a travar com 409). */
+export function podeSemear(p: PesquisaSemanalEcra, idsComPerguntas: ReadonlySet<string>): boolean {
+  return pesquisaAtiva(p) && !idsComPerguntas.has(String(p.id));
+}
