@@ -5,18 +5,26 @@ import { vazio } from '../../../nucleo/texto.ts';
 import { escopoDoColaborador, fixarColaborador, veEquipa, dataDeLuanda } from '../regras.js';
 import { avaliarCheckin, janelaDoDia } from '../horario-dia.ts';
 import { erroPontoDoCheckin } from '../pontos-acao.ts';
-import { listaDeTextosJson, passoVisivel, pendenciasDoRoteiro, pendenciasAGravar } from '../itens-roteiro.ts';
+import { listaDeTextosJson, passoVisivel, pendenciasDoRoteiro, pendenciasAGravar, feedbackConsumidorObrigatorio, ID_FEEDBACK_CONSUMIDOR, TITULO_FEEDBACK_CONSUMIDOR } from '../itens-roteiro.ts';
 import { regraDaAcao } from '../regras-pontuacao.ts';
 import { chaveCheckin, chaveCheckout, chaveDiaCompleto, chaveSubstituicao, diaCompleto, estornosDoCheckout, pontosCheckin, pontosCheckout, pontual } from '../pontos-presenca.ts';
 import { erroForcarFecho, erroHoraCheckout, erroFecharDiaAnterior, erroReverterCheckout, erroMotivoSaida, erroDecidirPresenca, erroAnexarFotoCheckin, origemFotoCheckin, estadoCheckout } from '../presenca-acao.ts';
 
 // Passos obrigatórios do roteiro visíveis à pessoa e os que ela já concluiu nesta ação (uma só leitura para o bónus de dia completo e para o fecho de véspera).
-function passosDoRoteiro(servicos: Servicos, registro: Record<string, Valor>): { obrigatorios: Array<{ id: string; titulo: string }>; concluidos: Set<string> } {
+function passosDoRoteiro(servicos: Servicos, registro: Record<string, Valor>, comFeedback = false): { obrigatorios: Array<{ id: string; titulo: string }>; concluidos: Set<string> } {
   const colab = String(registro.colaborador_id); const acaoId = String(registro.acao_id);
   const pessoa = servicos.store.todos('colaboradores').find((c) => c.id === colab);
   const obrigatorios = servicos.store.todos('itens_roteiro_acao').filter((i) => !i.arquivado && i.empresa_id === registro.empresa_id && i.acao_id === acaoId && (i.obrigatorio === true || i.obrigatorio === 1)
     && passoVisivel(listaDeTextosJson(typeof i.publico === 'string' ? i.publico : null) ?? [], pessoa ? String(pessoa.funcao ?? '') : null)).map((i) => ({ id: String(i.id), titulo: String(i.titulo ?? '') }));
   const concluidos = new Set(servicos.store.todos('execucoes_roteiro_campo').filter((x) => !x.arquivado && x.empresa_id === registro.empresa_id && x.acao_id === acaoId && x.colaborador_id === colab && (x.concluido === true || x.concluido === 1)).map((x) => String(x.roteiro_item_id)));
+  // Feedback do consumidor (regra do dono 07/12/2026): com a ação a exigi-lo, conta como passo obrigatório nas pendências (nunca bloqueia o check-out).
+  if (comFeedback) {
+    const acao = servicos.store.todos('acoes_campo').find((a) => String(a.id) === acaoId && a.empresa_id === registro.empresa_id);
+    if (feedbackConsumidorObrigatorio(acao?.pesquisa_consumidor_obrigatoria)) {
+      obrigatorios.push({ id: ID_FEEDBACK_CONSUMIDOR, titulo: TITULO_FEEDBACK_CONSUMIDOR });
+      if (servicos.store.todos('pesquisas_consumidor').some((x) => !x.arquivado && x.empresa_id === registro.empresa_id && x.acao_id === acaoId && x.colaborador_id === colab && x.data === registro.data)) concluidos.add(ID_FEEDBACK_CONSUMIDOR);
+    }
+  }
   return { obrigatorios, concluidos };
 }
 
@@ -268,7 +276,7 @@ export const presencasAcao = definirRecurso({
         if (e) falhar(409, e);
         const agora = new Date().toISOString();
         // Pendências do roteiro (T44 já feito): passos obrigatórios visíveis à pessoa que ela não concluiu nesta ação.
-        const { obrigatorios, concluidos } = passosDoRoteiro(servicos, registro);
+        const { obrigatorios, concluidos } = passosDoRoteiro(servicos, registro, true);
         // Se a visita foi revertida e fechada de novo, o texto gerado antes refaz-se; o que a pessoa escreveu mantém-se.
         const pendencias = pendenciasAGravar(vazio(registro.pendencias_checkout) ? null : String(registro.pendencias_checkout), pendenciasDoRoteiro(obrigatorios, concluidos), obrigatorios.map((i) => i.titulo));
         // O check-in original mantém-se; conta como «saiu sem concluir» e fica marcada como fechada no dia seguinte.

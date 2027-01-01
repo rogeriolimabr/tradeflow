@@ -117,3 +117,8 @@ export function pendenciasDoRoteiro(obrigatorios: ReadonlyArray<{ id: string; ti
   if (em.length === 0) return '';
   return `${PREFIXO_PENDENCIAS} ${em.join('; ')}`.slice(0, LIMITE_PENDENCIAS);
 }
+
+export const ID_FEEDBACK_CONSUMIDOR = '__feedback_consumidor';
+export const TITULO_FEEDBACK_CONSUMIDOR = 'Feedback do consumidor';
+/** A ação exige pelo menos uma pesquisa do consumidor por dia (Acao.pesquisa_consumidor_obrigatoria do Base44). */
+export function feedbackConsumidorObrigatorio(v: unknown): boolean { return v === true || v === 1; } // tipo-unknown: valor cru guardado na ação (booleano ou 0/1)

@@ -34,6 +34,7 @@ export const acoes = definirRecurso({
     { nome: 'checkout_inicio', rotulo: 'Janela de check-out (de)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
     { nome: 'checkout_fim', rotulo: 'Janela de check-out (até)', tipo: 'texto', max: 5, ajuda: 'HH:MM.' },
     { nome: 'exige_validade_lacteos', rotulo: 'Validade dos lácteos obrigatória', tipo: 'booleano', padrao: false, ajuda: 'Ao fechar a visita à loja, os produtos lácteos têm de ter validade.' },
+    { nome: 'pesquisa_consumidor_obrigatoria', rotulo: 'Feedback do consumidor obrigatório', tipo: 'booleano', padrao: false, ajuda: 'Conta como passo obrigatório: se faltar ao fechar a visita da véspera, fica nas pendências.' },
     { nome: 'pesquisa_consumidor_exige_idade', rotulo: 'Pesquisa do consumidor exige idade', tipo: 'booleano', padrao: false },
     { nome: 'pesquisa_consumidor_exige_genero', rotulo: 'Pesquisa do consumidor exige género', tipo: 'booleano', padrao: false },
     { nome: 'permitir_fora_horario', rotulo: 'Permitir check-in fora do horário', tipo: 'booleano', padrao: false },

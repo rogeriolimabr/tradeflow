@@ -405,3 +405,24 @@ test('trava: foto de check-in pendente anexa-se depois; sem foto o check-in não
     assert.equal(t.registros.obter(promotor, 'presencas_acao', String(p.id)).foto_checkin_uri, 'https://exemplo.ao/foto1.jpg');
   } finally { t.fechar(); }
 });
+
+test('feedback do consumidor obrigatório: sem pesquisa do dia entra nas pendências da visita de véspera; com pesquisa não', () => {
+  for (const comPesquisa of [false, true]) {
+    const { t, acao, promotor } = cenario();
+    try {
+      t.registros.atualizar(t.gestor1, 'acoes_campo', String(acao.id), { pesquisa_consumidor_obrigatoria: true });
+      t.registros.criar(t.gestor1, 'itens_roteiro_acao', { acao_id: acao.id, titulo: 'Montar expositor', obrigatorio: true });
+      const p = t.registros.criar(promotor, 'presencas_acao', { acao_id: acao.id });
+      if (comPesquisa) {
+        const colab = String(t.store.todos('presencas_acao').find((r) => r.id === p.id)?.colaborador_id);
+        t.store.inserir('pesquisas_consumidor', { empresa_id: p.empresa_id, criado_por: promotor.id, criado_em: '2020-01-01T10:00:00.000Z', atualizado_em: '2020-01-01T10:00:00.000Z', arquivado: 0, versao: 1, acao_id: acao.id, colaborador_id: colab, data: '2020-01-01' });
+      }
+      const linha = t.store.todos('presencas_acao').find((r) => r.id === p.id);
+      assert.ok(linha);
+      linha.data = '2020-01-01';
+      t.registros.executarAcao(promotor, 'presencas_acao', String(p.id), 'fechar_dia_anterior');
+      const f = t.registros.obter(promotor, 'presencas_acao', String(p.id));
+      assert.equal(f.pendencias_checkout, comPesquisa ? 'Passos obrigatórios por concluir: Montar expositor' : 'Passos obrigatórios por concluir: Montar expositor; Feedback do consumidor');
+    } finally { t.fechar(); }
+  }
+});
