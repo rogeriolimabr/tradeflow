@@ -199,9 +199,11 @@ test('semear: o admin (sem empresa própria) semeia com o banco da empresa da pe
   try {
     const p = t.registros.criar(t.admin, 'pesquisas_semanais_campo', { empresa_id: t.emp1.id, semana: '2026-W52', titulo: 'Reflexão' });
     t.registros.criar(t.admin, 'banco_perguntas_pesquisa', { empresa_id: t.emp1.id, enunciado: 'Como está o Tradeflow?', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', bloco: 1 });
+    t.registros.criar(t.admin, 'banco_perguntas_pesquisa', { empresa_id: t.emp2.id, enunciado: 'Pergunta de outra empresa', tema: 'TRADEFLOW', funcao_alvo: 'CAMPO', bloco: 1 });
     t.registros.executarAcao(t.admin, 'pesquisas_semanais_campo', p.id, 'semear');
     const criadas = t.store.todos('perguntas_pesquisa_semanal').filter((r) => r.pesquisa_id === p.id);
-    assert.equal(criadas.length, 1);
+    assert.equal(criadas.length, 1); // a pergunta do banco de outra empresa não é copiada (#575)
+    assert.equal(criadas[0]?.enunciado, 'Como está o Tradeflow?');
     assert.equal(criadas[0]?.empresa_id, t.emp1.id);
   } finally { t.fechar(); }
 });
